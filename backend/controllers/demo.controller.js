@@ -3,10 +3,13 @@ const memoryStore = require('../services/memory-store.service');
 const logger = require('../utils/logger');
 
 exports.getMode = (req, res) => {
-  res.json({ success: true, enabled: isDemoMode() });
+  res.json({ success: true, enabled: isDemoMode(), locked: process.env.LOCK_DEMO_MODE === 'true' });
 };
 
 exports.setMode = (req, res) => {
+  if (process.env.LOCK_DEMO_MODE === 'true') {
+    return res.status(403).json({ success: false, error: 'Mode is fixed on this server.' });
+  }
   const { enabled } = req.body;
   if (typeof enabled !== 'boolean') {
     return res.status(400).json({ success: false, error: '`enabled` must be a boolean' });

@@ -1,0 +1,76 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography, Alert } from '@mui/material';
+import { setActiveProfile } from '../../services/activeProfile';
+
+const BASE = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
+
+/**
+ * Name + invite code sign-up / sign-in (trusted-tester scope, no password).
+ * Existing names sign in; new names create a profile (paper trading, empty or sample watchlist).
+ */
+export default function SignIn({ onDone, inline = false }) {
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [sample, setSample] = useState(true);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [cfg, setCfg] = useState({ needsCode: true, signupEnabled: true, guestEnabled: true });
+
+  useEffect(() => {
+    axios.get(`${BASE}/access/config`).then(r => setCfg(r.data.data)).catch(() => setError('Cannot reach the server. Is the backend running?'));
+  }, []);
+
+  const guest = async () => {
+    setBusy(true); setError(null);
+    try {
+      const { data } = await axios.post(`${BASE}/access/guest`);
+      setActiveProfile(data.data.name);
+      onDone ? onDone(data.data) : window.location.assign('/');
+    } catch (err) { setError(err.response?.data?.message || 'Could not reach the server.'); }
+    setBusy(false);
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      const { data } = await axios.post(`${BASE}/access/signup`, { name, inviteCode: code, sampleWatchlist: sample });
+      setActiveProfile(data.data.name);
+      onDone ? onDone(data.data) : window.location.assign('/');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not reach the server.');
+    }
+    setBusy(false);
+  };
+
+  const needsCodeText = cfg.needsCode ? ' and invite code' : '';
+  const form = (
+    <Box component="form" onSubmit={submit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Typography variant="h5" fontWeight="bold">Algo-X</Typography>
+      <Typography variant="body2" color="text.secondary">
+        Daily stock intelligence for your own watchlist. Sign in with your name{needsCodeText}, or explore instantly as a guest.
+        New name = new account; an existing name signs you back in.
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField label="Your name" value={name} onChange={e => setName(e.target.value)} size="small" required
+        helperText="Letters, numbers, - or _ (2–30 characters)" />
+      {cfg.needsCode && <TextField label="Invite code" value={code} onChange={e => setCode(e.target.value)} size="small" required type="password" />}
+      <FormControlLabel control={<Checkbox checked={sample} onChange={e => setSample(e.target.checked)} />}
+        label="Start with a sample watchlist (new accounts)" />
+      <Button type="submit" variant="contained" disabled={busy || !name || (cfg.needsCode && !code) || !cfg.signupEnabled}>Continue</Button>
+      {cfg.guestEnabled && (
+        <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
+      )}
+      <Typography variant="caption" color="text.secondary">
+        Market intelligence for research. Not investment advice. No real money is traded.
+      </Typography>
+    </Box>
+  );
+  if (inline) return form;
+  return (
+    <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
+      <Paper sx={{ p: 4, maxWidth: 420, width: '100%' }}>{form}</Paper>
+    </Box>
+  );
+}

@@ -13,6 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';
+import { track } from '../../services/usage';
 
 // ── small shared atoms ──────────────────────────────────────────────────────
 
@@ -126,7 +127,7 @@ function AttentionItem({ item }) {
         </Typography>
         <Box flexGrow={1} />
         <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />}
-          onClick={() => setOpen(o => !o)} sx={{ textTransform: 'none' }}>Why?</Button>
+          onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'today' }); setOpen(o => !o); }} sx={{ textTransform: 'none' }}>Why?</Button>
       </Box>
       <Box sx={{ pl: 3.5 }}>
         {item.events.map(e => (
@@ -681,7 +682,7 @@ export default function IntelligenceHome() {
     setLoading(true);
     setError(null);
     apiService.get('/today', { params: { profile: getActiveProfile() } })
-      .then(r => setData(r.data?.data || null))
+      .then(r => { setData(r.data?.data || null); track('today_opened', { needAttention: r.data?.data?.needAttention?.length }); })
       .catch(err => setError(err.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.'))
       .finally(() => setLoading(false));
   }, []);

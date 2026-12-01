@@ -177,3 +177,9 @@ Each profile has these files:
 | `.env.example` | Template showing required env vars |
 | `.kite_token` | Saved Kite access token (auto-managed, never commit) |
 | `public/auth.html` | Kite OAuth login page served by Express |
+
+| `backend/routes/access.routes.js` | Invite-code sign-up/sign-in and `POST /api/events` usage log (V1 Step 7) |
+| `scripts/usage-summary.js` | CLI: per-profile retention (D1/D7), watchlist size, event counts from `usage.jsonl` |
+| `client/src/components/Access/SignIn.js` | Name + invite code sign-in screen (production first screen) |
+| `client/src/services/usage.js` | `track(event)` helper + `FEEDBACK_URL` |
+| `Dockerfile`, `.dockerignore` | Single-host image: Express + built client, volumes for profiles/ and data/ |

@@ -1,20 +1,17 @@
-# Handover — Algo-X V1, continue after Step 6
+# Handover — Algo-X V1, after Step 7 (code complete, not deployed)
 
-Doc rule: CLAUDE.md "Documentation Sync Rule" — update all docs every session.
+Doc rule: CLAUDE.md "Documentation Sync Rule".
 
 ## Done
-- Steps 1–4 committed (Step 4 = b22e7fc).
-- Step 5 (UNCOMMITTED): `backend/services/profile-brief.service.js` (`buildBrief`, `previewFor`, `sendAll`); `server.js` 9:00 IST cron now calls `sendAll()`; `GET /api/today/brief-preview?profile=` (no send). Gate: full brief only on HIGH/MEDIUM changes, else one quiet line, empty list sends nothing. Research capped at 3. Verified in demo via preview; real Telegram send NOT tested.
+- Steps 1-6 committed (Step 6 = 76838bc).
+- Step 7 (UNCOMMITTED): invite-code sign-up (`backend/routes/access.routes.js`, env `INVITE_CODES`), `POST /api/events` usage log, client `SignIn.js` + `usage.js` tracking (today_opened, why_clicked, stocks_added/removed), footer feedback link (`REACT_APP_FEEDBACK_URL`), Express serves `client/build`, 2 AM IST profile backup cron, `Dockerfile`, `scripts/usage-summary.js`. Client API base URLs now default to same-origin in production builds. Production builds require sign-in (dev defaults to `amol`).
+- Backend verified on port 5055: wrong code, bad name, create + sample watchlist, re-sign-in, events whitelist, usage summary. Test profile removed.
 
-## Step 6 (UNCOMMITTED)
-- Footer in `client/src/App.js`; VIX regime text reworded in `morning-brief.service.js` + `mock.service.js` (`vix.service.js` recommendations still advice-style, used by strategy/Telegram alert at telegram.service ~240 — review); Attribution wording softened. Client not rebuilt/browser-checked.
-
-## Next
-1. Step 7 sign-up/invite codes, `/api/events`, deploy.
-2. Browser check of Today / My Stocks still pending.
+## Not done
+1. Real deploy to an always-on host; test Yahoo v8 from the host's IP (biggest risk). Docker build never run.
+2. Client build/browser check of sign-in, Today, My Stocks. Real Telegram send untested.
+3. Feedback form + the 10 post-use questions; `vix.service.js` advice-style recommendations still feed a Telegram alert.
+4. Name-only sign-in = anyone with a code can open any name (accepted for trusted testers).
 
 ## Gotchas
-- Use `POST /api/demo/mode {"enabled":true}` for demo; `DEMO_MODE` env doesn't force it.
-- Tests that edit `profiles/amol/watchlists.json` must restore it (`git checkout`) — don't `process.exit` before the restore.
-- Never touch `.env` / `.kite_token`. Never remove UI; collapse it.
-- Client build ~5+ min; run in background.
+- `POST /api/demo/mode {"enabled":true}` for demo. Restore `profiles/amol/watchlists.json` after tests; never touch `.env` / `.kite_token`; collapse, never delete UI. Client build ~5+ min.

@@ -1,0 +1,23 @@
+# One-click public demo on Render (https://render.com): New + > Blueprint > pick this repo.
+# Always-on web service (NOT serverless: the backend uses cron, Socket.io and files on disk).
+services:
+  - type: web
+    name: algo-x
+    runtime: docker
+    plan: starter            # free plan sleeps and has no disk; starter keeps it awake + allows a disk
+    healthCheckPath: /health
+    disk:
+      name: algox-profiles
+      mountPath: /app/profiles
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE        # sample data, no Kite credentials needed
+        value: "true"
+      - key: LOCK_DEMO_MODE   # visitors cannot flip the whole server between demo/live
+        value: "true"
+      - key: GUEST_ACCESS     # "Just let me explore" button, no sign-up
+        value: "true"
+      - key: INVITE_CODES     # optional named accounts; set your own value in the dashboard
+        sync: false

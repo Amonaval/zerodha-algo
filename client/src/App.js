@@ -60,6 +60,9 @@ import Attribution from './pages/Attribution';
 import PageHelp from './components/Help/PageHelp';
 import MyStocks from './components/MyStocks/MyStocks';
 import socketService from './services/socket.service';
+import SignIn from './components/Access/SignIn';
+import { getActiveProfile, clearActiveProfile } from './services/activeProfile';
+import { track, FEEDBACK_URL } from './services/usage';
 import apiService from './services/api.service';
 
 const drawerWidth = 240;
@@ -83,10 +86,12 @@ const theme = createTheme({
 });
 
 function App() {
+  const activeProfile = getActiveProfile();
   const [tickerStatus, setTickerStatus] = useState('disconnected');
   const [advancedOpen, setAdvancedOpen] = useState(() =>
     ['/strategies', '/backtest', '/journal', '/trades', '/attribution', '/dashboard'].includes(window.location.pathname)
   );
+  const [modeLocked, setModeLocked] = useState(false);
   const [vixData, setVixData] = useState(null); // { vix, condition }
   const [demoMode, setDemoMode] = useState(() => {
     // Optimistic local state from localStorage while we confirm with server
@@ -109,6 +114,7 @@ function App() {
       .then(res => {
         const serverEnabled = res.data.enabled;
         setDemoMode(serverEnabled);
+        setModeLocked(!!res.data.locked);
         localStorage.setItem('demoMode', serverEnabled);
       })
       .catch(() => {});
@@ -131,6 +137,7 @@ function App() {
   }, []);
 
   const toggleDemoMode = async () => {
+    if (modeLocked) { window.alert('This server runs in a fixed mode (sample data). Mode switching is disabled here.'); return; }
     const next = !demoMode;
     try {
       await apiService.setDemoMode(next);
@@ -140,6 +147,9 @@ function App() {
       window.location.reload();
     } catch (err) {
       console.error('Failed to toggle demo mode:', err);
+      window.alert(err.response?.data?.error
+        ? `Could not switch mode: ${err.response.data.error}`
+        : 'Could not switch mode - the backend is not reachable. Start it with "npm run dev" (port 5000) and try again.');
     }
   };
 
@@ -186,6 +196,15 @@ function App() {
     },
   ];
 
+  if (!activeProfile) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <SignIn />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -197,6 +216,11 @@ function App() {
                 Algo-X
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Tooltip title="Signed in as this profile. Click to sign out / switch profile.">
+                  <Chip label={activeProfile} size="small" variant="outlined"
+                    onClick={() => { clearActiveProfile(); window.location.reload(); }}
+                    sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.4)', cursor: 'pointer' }} />
+                </Tooltip>
                 <Tooltip title={demoMode ? 'Demo mode ON — using mock data. Click to switch to live.' : 'Live mode — click to enable mock/demo data.'}>
                   <Chip
                     label={demoMode ? '⚡ DEMO' : 'LIVE'}
@@ -328,6 +352,9 @@ function App() {
               </Routes>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Free-feed data may be ~15 minutes delayed.
+                {FEEDBACK_URL && (
+                  <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')} style={{ color: 'inherit' }}>Send feedback</a></>
+                )}
               </Typography>
             </Container>
           </Box>

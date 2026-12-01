@@ -66,6 +66,7 @@ app.use(
     },
   })
 );
+app.set('trust proxy', 1); // correct client IP behind Render/Railway proxies (rate limits)
 app.use(compression());
 app.use(cors());
 app.use(express.json());
@@ -154,6 +155,7 @@ app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/paper-trade', paperTradeRoutes);
 app.use('/api/attribution', attributionRoutes);
 app.use('/api/paper', require('./routes/paper-portfolio.routes'));
+app.use('/api', require('./routes/access.routes')); // /api/access/signup, /api/events
 // Health check
 app.get('/health', (req, res) => {
   res.json({ 
@@ -162,6 +164,13 @@ app.get('/health', (req, res) => {
     tickerConnected: tickerService.isConnected()
   });
 });
+
+// Production: serve the built React client from the same origin (SPA fallback for non-API paths)
+const clientBuild = require('path').join(__dirname, '../client/build');
+if (require('fs').existsSync(clientBuild)) {
+  app.use(express.static(clientBuild));
+  app.get(/^\/(?!api\/|health|socket\.io).*/, (req, res) => res.sendFile(require('path').join(clientBuild, 'index.html')));
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -261,6 +270,18 @@ server.listen(PORT, () => {
     cron.schedule('30 8,16 * * 1-5', runSnapshot, { timezone: 'Asia/Kolkata' });
     const latestSnap = snapshotService.getLatest();
     if (!latestSnap || latestSnap.date !== new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)) runSnapshot();
+
+    // Daily backup of profiles/ -> data/backups/YYYY-MM-DD (keep 7) - 2:00 AM IST
+    cron.schedule('0 2 * * *', () => {
+      try {
+        const fs = require('fs'); const path = require('path');
+        const root = path.join(__dirname, '../data/backups');
+        fs.mkdirSync(root, { recursive: true });
+        fs.cpSync(path.join(__dirname, '../profiles'), path.join(root, new Date().toISOString().slice(0, 10)), { recursive: true });
+        fs.readdirSync(root).sort().slice(0, -7).forEach(d => fs.rmSync(path.join(root, d), { recursive: true, force: true }));
+        logger.info('[Backup] profiles backed up');
+      } catch (err) { logger.error('[Backup] failed:', err.message); }
+    }, { timezone: 'Asia/Kolkata' });
 
     // Morning market brief — 9:00 AM IST, Mon–Fri
     cron.schedule('0 9 * * 1-5', async () => {

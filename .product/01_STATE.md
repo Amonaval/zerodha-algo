@@ -1,6 +1,6 @@
 # Current State — What's Built and Working
 
-*Last updated: 1 Dec 2026 — through V1 Step 6 (trust audit). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
+*Last updated: 1 Dec 2026 — through V1 Step 7 (access, usage events, deploy files). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
 
 ## Product Direction (Updated Nov 2026)
 
@@ -265,3 +265,5 @@ Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 
 - **Sector mapping was empty** — SECTOR_MAP was commented out in `sector-mapping.js`. Fixed: 50+ Nifty stocks across 10 sectors restored.
 
 - **Per-profile Telegram brief (Step 5)**: `profile-brief.service.js` builds market line -> stocks needing attention (max 5) -> unchanged count -> up to 3 research candidates -> disclaimer; only HIGH/MEDIUM changes trigger a full brief, otherwise one 'nothing material changed' line; empty watchlist sends nothing. 9:00 IST cron calls `sendAll()`. Preview: `GET /api/today/brief-preview?profile=`.
+
+- **Access (Step 7)**: `routes/access.routes.js` - invite-code sign-up (`INVITE_CODES`), `POST /api/events` -> `profiles/{name}/usage.jsonl`; client `Access/SignIn.js`, `services/usage.js`; production builds require sign-in; Express serves `client/build`; daily profile backup cron; `Dockerfile`; `scripts/usage-summary.js`.

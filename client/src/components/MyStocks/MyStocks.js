@@ -6,8 +6,9 @@ import {
 import { Delete, ExpandMore, ExpandLess } from '@mui/icons-material';
 import axios from 'axios';
 import { getActiveProfile } from '../../services/activeProfile';
+import { track } from '../../services/usage';
 
-const API = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const API = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
 
 const TREND = {
   uptrend: ['Uptrend', 'success'], above_sma20: ['Above 20-day avg', 'default'],
@@ -45,7 +46,7 @@ function Row({ item, onRemove }) {
         </TableCell>
         <TableCell><Typography variant="caption" color="text.secondary">Close of {item.candleDate}</Typography></TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-          <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => setOpen(!open)}>Why?</Button>
+          <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           <IconButton size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
         </TableCell>
       </TableRow>
@@ -89,13 +90,13 @@ export default function MyStocks() {
     e.preventDefault();
     if (!input.trim()) return;
     setBusy(true); setError(null);
-    try { setData((await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data); setInput(''); }
+    try { setData((await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data); setInput(''); track('stocks_added', { symbol: input.toUpperCase() }); }
     catch (err) { setError(err.response?.data?.error || 'Could not add that stock'); }
     setBusy(false);
   };
 
   const remove = async (symbol) => {
-    try { setData((await axios.delete(`${API}/profiles/${profile}/watchlist/${symbol}`)).data); }
+    try { setData((await axios.delete(`${API}/profiles/${profile}/watchlist/${symbol}`)).data); track('stocks_removed', { symbol }); }
     catch (err) { setError(err.response?.data?.error || 'Could not remove that stock'); }
   };
 

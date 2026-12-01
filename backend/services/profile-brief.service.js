@@ -38,7 +38,10 @@ function buildBrief(today) {
 
   if (!att.length) {
     const n = today.unchangedCount ?? today.unchanged.length;
-    return { send: true, kind: 'quiet', message: [head, `✅ Nothing material changed in your ${n} stock${n !== 1 ? 's' : ''}.`, FOOTER].join('\n\n') };
+    const wait = (today.pending || []).length;
+    const line = n ? `✅ Nothing material changed in your ${n} stock${n !== 1 ? 's' : ''}.` : '';
+    const waitLine = wait ? `⏳ ${wait} stock${wait !== 1 ? 's are' : ' is'} waiting for first data (available after the next snapshot).` : '';
+    return { send: true, kind: 'quiet', message: [head, line, waitLine, FOOTER].filter(Boolean).join('\n\n') };
   }
 
   const lines = att.slice(0, MAX_ATTENTION).map(s => {

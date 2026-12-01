@@ -1024,3 +1024,25 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 **What changed:** every page now ends with the footer "Market intelligence for research. Not investment advice." VIX regime text (Today, Telegram brief, demo brief) now describes volatility instead of claiming trading edge or giving sizing instructions. Attribution no longer says the score "has predictive value" from small paper samples. Remaining win-rate / Sharpe / profit-factor figures live only in Advanced pages and are labelled illustrative, simulation, synthetic, or are computed from your own paper trades.
 
 **What to test:** open any page and check the footer; Today regime line in demo shows "Volatility is in its normal range."
+
+## 25. Sign-up, usage events and deployment (V1 Step 7)
+
+**Sign-up:** in a production build the first screen asks for a name and an invite code (no password - trusted-tester scope). A new name creates a paper-trading profile (optionally pre-filled with RELIANCE, TCS, INFY, HDFCBANK, SBIN); an existing name signs back in. Click the name chip in the top bar to switch profile. Dev builds default to `amol`.
+
+**Server config:** set `INVITE_CODES=code1,code2` in `.env`. If unset, sign-up returns 503 (disabled). Sign-up is rate-limited to 10 attempts per IP per hour. API: `POST /api/access/signup {name, inviteCode, sampleWatchlist}`.
+
+**Usage events:** the app records `today_opened`, `why_clicked`, `stocks_added`, `stocks_removed`, `signed_up`, `signed_in`, `feedback_clicked` to `profiles/{name}/usage.jsonl` via `POST /api/events`. Run `node scripts/usage-summary.js` for days active, D1/D7 return, watchlist size and event counts per user.
+
+**Feedback:** set `REACT_APP_FEEDBACK_URL` (e.g. a Google Form) when building the client to show a 'Send feedback' link in the footer.
+
+**Deploy:** `Dockerfile` builds the client and runs the Express server on one port (API, Socket.io and UI on the same origin). Mount persistent disks at `/app/profiles` and `/app/data`. Use an always-on host (Render/Railway/Fly), not serverless. `/health` is the uptime-monitor endpoint. Profiles are copied to `data/backups/YYYY-MM-DD` daily at 2:00 AM IST (last 7 kept). Do not bake `.env` / `.kite_token` into the image; pass env vars on the host (`DEMO_MODE=true` is fine for a Kite-less deploy, though the demo toggle in the app can also be used).
+
+**What to test:** wrong code -> error; right code + new name -> lands on Today with the sample watchlist; same name again -> signs in; check `profiles/<name>/usage.jsonl`; run the usage summary. Remaining before wider release: actually deploy and check Yahoo works from the host's IP, write the 10 post-use feedback questions into the form.
+
+### 25b. Sign-out, guest access and public deploy (Step 7 fix-up)
+
+- **Sign out / switch:** click your name chip (top bar). It signs you out and shows the sign-in screen (also in dev, where you otherwise default to `amol`).
+- **Guest:** the sign-in screen has "Just let me explore" - creates a throwaway `guest-xxxxxx` profile with a sample watchlist, no code. Disable with `GUEST_ACCESS=false`. Capped at 500 guests.
+- **Dev:** with no `INVITE_CODES` set, name-only sign-up is open locally; in production it needs `INVITE_CODES`.
+- **Mode toggle:** the LIVE/DEMO chip switches the *whole server*. If the backend is down you now get an alert instead of silence. On a public server set `LOCK_DEMO_MODE=true` so visitors cannot flip it.
+- **Public deploy:** `render.yaml` is a Render Blueprint (Docker, 1 GB disk for profiles, `DEMO_MODE=true`, `LOCK_DEMO_MODE=true`, guests on). Push the repo to GitHub, Render > New > Blueprint, pick the repo; the URL it gives you is the public app. Railway/Fly work with the same Dockerfile and env vars.
