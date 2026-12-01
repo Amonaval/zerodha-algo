@@ -30,10 +30,10 @@ function scoreColor(score) {
 }
 
 function scoreLabel(score) {
-  if (score >= 75) return 'Strong';
-  if (score >= 60) return 'Moderate';
-  if (score >= 45) return 'Weak';
-  return 'Low';
+  if (score >= 75) return 'High priority';
+  if (score >= 60) return 'Medium priority';
+  if (score >= 45) return 'Low priority';
+  return 'Minimal';
 }
 
 function FactorBar({ factor, bd }) {
@@ -414,7 +414,7 @@ function PaperTradePanel({ opp, evidence, visible }) {
           </Typography>
         </Box>
         <Box sx={{ textAlign: 'center' }}>
-          <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.62rem', display: 'block' }}>Score</Typography>
+          <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.62rem', display: 'block' }}>Priority</Typography>
           <Typography variant="caption" sx={{ fontWeight: 'bold', fontSize: '0.72rem', color: '#42a5f5' }}>
             {opp.totalScore}/100
           </Typography>
@@ -600,7 +600,7 @@ function OpportunityCard({ opp, rank }) {
             '& .MuiTabs-indicator': { bgcolor: color },
           }}
         >
-          <Tab label="Score Breakdown" icon={<AccountTree sx={{ fontSize: 13 }} />} iconPosition="start" />
+          <Tab label="Factor scores" icon={<AccountTree sx={{ fontSize: 13 }} />} iconPosition="start" />
           <Tab label="Why This Stock"  icon={<Psychology  sx={{ fontSize: 13 }} />} iconPosition="start" />
           <Tab label="Paper Trade"     icon={<FlashOn     sx={{ fontSize: 13 }} />} iconPosition="start" />
         </Tabs>
@@ -663,10 +663,10 @@ export default function OpportunityRanking() {
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-            Opportunities
+            Research Priority
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.3 }}>
-            Stocks ranked by multi-factor score — expand a card for score breakdown or "Why this stock" evidence
+            Is this worth 5 minutes of your research time? Not a buy/sell signal — expand a card to see why it surfaced and the evidence.
           </Typography>
         </Box>
         <Stack direction="row" alignItems="center" spacing={1}>
@@ -693,10 +693,10 @@ export default function OpportunityRanking() {
       {/* Score legend */}
       <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
         {[
-          { label: '75–100 Strong',  color: '#4caf50' },
-          { label: '60–74 Moderate', color: '#ffa726' },
-          { label: '45–59 Weak',     color: '#757575' },
-          { label: '0–44 Low',       color: '#424242' },
+          { label: '75–100 High priority',   color: '#4caf50' },
+          { label: '60–74 Medium priority',  color: '#ffa726' },
+          { label: '45–59 Low priority',     color: '#757575' },
+          { label: '0–44 Minimal',           color: '#424242' },
         ].map(item => (
           <Box key={item.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: item.color }} />

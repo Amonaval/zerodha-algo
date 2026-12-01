@@ -17,7 +17,8 @@ import {
   createTheme,
   Chip,
   Tooltip,
-  Divider
+  Divider,
+  Collapse
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -35,7 +36,9 @@ import {
   LightbulbOutlined,
   ChangeHistory,
   AccountBalance as PortfolioIcon,
-  Analytics
+  Analytics,
+  ExpandMore,
+  ExpandLess
 } from '@mui/icons-material';
 import { ListSubheader } from '@mui/material';
 
@@ -79,6 +82,9 @@ const theme = createTheme({
 
 function App() {
   const [tickerStatus, setTickerStatus] = useState('disconnected');
+  const [advancedOpen, setAdvancedOpen] = useState(() =>
+    ['/strategies', '/backtest', '/journal', '/trades', '/attribution', '/dashboard'].includes(window.location.pathname)
+  );
   const [vixData, setVixData] = useState(null); // { vix, condition }
   const [demoMode, setDemoMode] = useState(() => {
     // Optimistic local state from localStorage while we confirm with server
@@ -138,36 +144,37 @@ function App() {
   const navSections = [
     {
       items: [
-        { text: 'Home', icon: <HomeIcon />, path: '/' },
+        { text: 'Today', icon: <HomeIcon />, path: '/' },
       ]
     },
     {
-      header: 'Intelligence',
+      header: 'My Stocks',
       items: [
-        { text: 'Opportunities',  icon: <LightbulbOutlined />, path: '/opportunities' },
-        { text: 'Portfolio',      icon: <PortfolioIcon />,     path: '/portfolio' },
-        { text: 'Attribution',    icon: <Analytics />,         path: '/attribution' },
-        { text: 'What Changed',   icon: <ChangeHistory />,     path: '/', soon: true },
+        { text: 'My Stocks',  icon: <ChangeHistory />,       path: '/', soon: true },
+        { text: 'Portfolio',  icon: <PortfolioIcon />,       path: '/portfolio' },
+        { text: 'Alerts',     icon: <NotificationsActive />, path: '/alerts' },
       ]
     },
     {
-      header: 'Market',
+      header: 'Discover',
       items: [
-        { text: 'Scanner', icon: <SearchIcon />, path: '/scanner' },
-        { text: 'Order Radar', icon: <RadarIcon />, path: '/radar' },
-        { text: 'Sector Heatmap', icon: <GridView />, path: '/heatmap' },
-        { text: 'Stock Filter', icon: <ShowChart />, path: '/filter' },
+        { text: 'Research Priority', icon: <LightbulbOutlined />, path: '/opportunities' },
+        { text: 'Scanner',           icon: <SearchIcon />,        path: '/scanner' },
+        { text: 'Order Radar',       icon: <RadarIcon />,         path: '/radar' },
+        { text: 'Sector Heatmap',    icon: <GridView />,          path: '/heatmap' },
+        { text: 'Stock Filter',      icon: <ShowChart />,         path: '/filter' },
       ]
     },
     {
-      header: 'Trading',
+      header: 'Advanced',
+      collapsible: true,
       items: [
-        { text: 'Strategies', icon: <TrendingUp />, path: '/strategies' },
-        { text: 'Backtest', icon: <ScienceIcon />, path: '/backtest' },
-        { text: 'Trade Journal', icon: <MenuBookIcon />, path: '/journal' },
-        { text: 'Trade History', icon: <History />, path: '/trades' },
-        { text: 'Alerts', icon: <NotificationsActive />, path: '/alerts' },
-        { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
+        { text: 'Strategies',    icon: <TrendingUp />,    path: '/strategies' },
+        { text: 'Backtest',      icon: <ScienceIcon />,   path: '/backtest' },
+        { text: 'Trade Journal', icon: <MenuBookIcon />,  path: '/journal' },
+        { text: 'Trade History', icon: <History />,       path: '/trades' },
+        { text: 'Attribution',   icon: <Analytics />,     path: '/attribution' },
+        { text: 'Dashboard',     icon: <DashboardIcon />, path: '/dashboard' },
       ]
     },
     {
@@ -255,10 +262,19 @@ function App() {
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
                     {section.header && (
-                      <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '28px', fontSize: '0.65rem', letterSpacing: 1.2, mt: si > 0 ? 0.5 : 0 }}>
+                      <ListSubheader
+                        onClick={section.collapsible ? () => setAdvancedOpen(o => !o) : undefined}
+                        sx={{
+                          bgcolor: 'transparent', lineHeight: '28px', fontSize: '0.65rem', letterSpacing: 1.2, mt: si > 0 ? 0.5 : 0,
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                          cursor: section.collapsible ? 'pointer' : 'default',
+                        }}
+                      >
                         {section.header}
+                        {section.collapsible && (advancedOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />)}
                       </ListSubheader>
                     )}
+                    <Collapse in={!section.collapsible || advancedOpen} timeout="auto" unmountOnExit={false}>
                     {section.items.map((item) => (
                       <ListItem key={item.text} disablePadding>
                         <ListItemButton
@@ -278,6 +294,7 @@ function App() {
                         </ListItemButton>
                       </ListItem>
                     ))}
+                    </Collapse>
                     {si < navSections.length - 1 && <Divider sx={{ my: 0.5 }} />}
                   </React.Fragment>
                 ))}

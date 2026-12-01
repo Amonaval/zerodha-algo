@@ -540,7 +540,7 @@ export default function IntelligenceHome() {
       <Box mb={3}>
         <Box display="flex" alignItems="center" gap={1} mb={0.5}>
           <WbSunny sx={{ color: 'warning.main', fontSize: '1.3rem' }} />
-          <Typography variant="h5" fontWeight="bold">Market Intelligence</Typography>
+          <Typography variant="h5" fontWeight="bold">Today — what should you know this morning?</Typography>
         </Box>
         <Box display="flex" alignItems="center" gap={1}>
           <AccessTime sx={{ fontSize: '0.9rem', color: 'text.secondary' }} />
