@@ -90,12 +90,12 @@ function insightText(data) {
   if (topBand && topBand.count >= 2 && intelTrades.winRate != null) {
     const diff = topBand.winRate != null ? topBand.winRate - intelTrades.winRate : null;
     if (diff != null && diff > 5) {
-      return `High-score trades (75+) show ${topBand.winRate}% win rate vs ${intelTrades.winRate}% overall — the score appears to have predictive value. Keep accumulating data.`;
+      return `High-score trades (75+) show ${topBand.winRate}% win rate vs ${intelTrades.winRate}% overall — in this small paper-trading sample only; it does not show the score predicts outcomes.`;
     }
   }
   if (manualTrades.count > 0 && intelTrades.winRate != null && manualTrades.winRate != null) {
     const diff = intelTrades.winRate - manualTrades.winRate;
-    if (diff > 10) return `Intelligence trades outperform manual by ${diff}pp win rate (${intelTrades.winRate}% vs ${manualTrades.winRate}%). Early signal that the intelligence layer adds value.`;
+    if (diff > 10) return `Intelligence trades outperform manual by ${diff}pp win rate (${intelTrades.winRate}% vs ${manualTrades.winRate}%). Small paper-trading sample; not evidence of a real edge.`;
     if (diff < -10) return `Manual trades currently outperform intelligence trades (${manualTrades.winRate}% vs ${intelTrades.winRate}% win rate). Review the opportunity scoring model.`;
     return `Intelligence and manual trades show similar win rates (${intelTrades.winRate}% vs ${manualTrades.winRate}%). Need more data to draw conclusions — target 20+ trades per group.`;
   }

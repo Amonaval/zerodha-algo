@@ -326,6 +326,9 @@ function App() {
                 <Route path="/portfolio" element={<PortfolioIntelligence />} />
                 <Route path="/attribution" element={<Attribution />} />
               </Routes>
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
+                Market intelligence for research. Not investment advice. Free-feed data may be ~15 minutes delayed.
+              </Typography>
             </Container>
           </Box>
         </Box>

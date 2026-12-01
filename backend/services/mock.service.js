@@ -398,7 +398,7 @@ class MockService {
         vix: 16.4,
         condition: 'NORMAL',
         description: 'Normal volatility — Typical market',
-        recommendation: 'Standard risk management. Momentum setups have a reasonable edge.',
+        recommendation: 'Volatility is in its normal range.',
         trend: 'STABLE',
       },
       marketSentiment: 'BULLISH',

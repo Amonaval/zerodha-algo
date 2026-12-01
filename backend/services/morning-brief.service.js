@@ -4,12 +4,12 @@ const freeMarketData = require('./free-market-data.service');
 
 // VIX condition bands — mirrors vix.service.js logic
 function vixCondition(vix) {
-  if (vix < 12)  return { condition: 'VERY_LOW',  recommendation: 'Extremely low volatility. Be cautious of sudden reversals.' };
-  if (vix < 15)  return { condition: 'LOW',       recommendation: 'Calm market. Normal trading conditions.' };
-  if (vix < 20)  return { condition: 'NORMAL',    recommendation: 'Standard risk management. Most setups have a reasonable edge.' };
-  if (vix < 25)  return { condition: 'ELEVATED',  recommendation: 'Elevated uncertainty. Widen stops, reduce position sizes.' };
-  if (vix < 35)  return { condition: 'HIGH',      recommendation: 'High volatility. Reduce exposure significantly or sit out.' };
-  return          { condition: 'EXTREME',          recommendation: 'Market panic. Avoid new positions or trade very small.' };
+  if (vix < 12)  return { condition: 'VERY_LOW',  recommendation: 'Volatility is extremely low; historically such calm has sometimes been followed by sharp moves.' };
+  if (vix < 15)  return { condition: 'LOW',       recommendation: 'Volatility is low; the market is calm.' };
+  if (vix < 20)  return { condition: 'NORMAL',    recommendation: 'Volatility is in its normal range.' };
+  if (vix < 25)  return { condition: 'ELEVATED',  recommendation: 'Volatility is elevated; price swings are likely to be larger than usual.' };
+  if (vix < 35)  return { condition: 'HIGH',      recommendation: 'Volatility is high; price swings are likely to be large.' };
+  return          { condition: 'EXTREME',          recommendation: 'Volatility is extreme; the market is under stress.' };
 }
 
 class MorningBriefService {

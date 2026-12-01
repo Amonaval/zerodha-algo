@@ -1,6 +1,6 @@
 # Current State — What's Built and Working
 
-*Last updated: 1 Dec 2026 — through V1 Step 5 (per-profile Telegram brief). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
+*Last updated: 1 Dec 2026 — through V1 Step 6 (trust audit). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
 
 ## Product Direction (Updated Nov 2026)
 
@@ -249,7 +249,7 @@ Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 
 
 ### Known gaps / pending
 - Today page and My Stocks not yet browser-verified.
-- Regime recommendation copy ("most setups have a reasonable edge") is an unsupported claim — Step 6 trust audit.
+- Trust audit done (Step 6): global footer, descriptive VIX regime copy.
 - Telegram brief is still global, not per-profile (Step 5). No sign-up, usage events or deployment (Step 7).
 
 ## Known Limitations / Not Working

@@ -124,7 +124,7 @@ Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The oppor
 | 3 | TODAY screen — `GET /api/today`, needs-attention / unchanged / research candidates | ✅ Built (committed; browser check pending) |
 | 4 | What Changed on watchlist | ✅ Done — `/api/today` adds `unchangedCount`, `asOf`, `previousAsOf` on top of snapshot `prevState` diff |
 | 5 | Per-profile brief + Telegram with materiality gate (`profile-brief.service.js`, `GET /api/today/brief-preview`) | ✅ Built (Telegram delivery untested live) |
-| 6 | Trust audit (unsupported claims, labels, footer) | Planned |
+| 6 | Trust audit (unsupported claims, labels, footer) | ✅ Done (footer in `App.js`, VIX regime copy descriptive) |
 | 7 | Sign-up/invite codes, `/api/events` usage log, deploy | Planned |
 
 **Today screen / snapshot model:** `snapshot.service.js` writes `data/snapshots/{demo,live}/YYYY-MM-DD.json` (union of all watchlists + holdings; Yahoo v8 daily candles live, deterministic mock in demo). Each entry has `state` (latest close) and `prevState` (previous close). `today.service.js` diffs them: HIGH/MEDIUM change = "needs attention", else "unchanged"; LOW changes never surface a stock alone. Active profile comes from `client/src/services/activeProfile.js` (localStorage, default `amol`). Today page keeps the old Morning Brief/Top Setups/Scan Summary/What Changed cards under a collapsed "More market detail" section.

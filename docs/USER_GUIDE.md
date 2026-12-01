@@ -1018,3 +1018,9 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 **How to use / test in demo mode:** open `GET /api/today/brief-preview?profile=amol` to see exactly what would be sent without sending. Add SBIN/DIXON to My Stocks to see the 'material' version; an all-unchanged list shows the 'quiet' version.
 
 **Config:** profile `config.json` `trading.notifications.telegram` (`enabled`, `botToken`, `chatId`).
+
+## 24. Trust audit (V1 Step 6)
+
+**What changed:** every page now ends with the footer "Market intelligence for research. Not investment advice." VIX regime text (Today, Telegram brief, demo brief) now describes volatility instead of claiming trading edge or giving sizing instructions. Attribution no longer says the score "has predictive value" from small paper samples. Remaining win-rate / Sharpe / profit-factor figures live only in Advanced pages and are labelled illustrative, simulation, synthetic, or are computed from your own paper trades.
+
+**What to test:** open any page and check the footer; Today regime line in demo shows "Volatility is in its normal range."

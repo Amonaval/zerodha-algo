@@ -13,8 +13,8 @@ Active plan: `.plans/V1_EXECUTION_PLAN.md` (7 steps; stop after Step 7, release 
 | 3 TODAY screen (`/api/today`) | ✅ Done, committed (browser check pending) |
 | 4 What Changed on watchlist | ✅ Done — `/api/today` returns `unchangedCount`, `asOf`, `previousAsOf`; verified in demo (8 stocks: 2 need attention, 6 unchanged). Browser check pending |
 | 5 Per-profile brief + Telegram, materiality gate | ✅ Built — live Telegram send untested |
-| **6 Trust audit** | **▶ NEXT** |
-| 7 Sign-up/invite, usage events, deploy | Planned |
+| 6 Trust audit | ✅ Done (primary journey; Advanced pages reviewed) |
+| **7 Sign-up/invite, usage events, deploy** | **▶ NEXT** |
 
 Also done outside the numbered steps: paper portfolio (`/api/paper`), in-app help panels, heatmap fix, demo/live data separation. See `.product/01_STATE.md` (V1 Layer) and `.plans/HANDOVER_NEXT_SESSION.md`.
 
