@@ -76,7 +76,8 @@ const setAccessToken = (accessToken) => {
 // Runtime override — null means "use env vars", true/false overrides both flags
 let runtimeDemoOverride = null;
 
-const isDemoModeDb = () => runtimeDemoOverride !== null ? runtimeDemoOverride : kiteConfig.demoModeDb;
+// Switching to demo may force the in-memory store; switching to live never forces MongoDB on.
+const isDemoModeDb = () => runtimeDemoOverride === true ? true : kiteConfig.demoModeDb;
 const isDemoMode    = () => runtimeDemoOverride !== null ? runtimeDemoOverride : kiteConfig.demoMode;
 
 /**

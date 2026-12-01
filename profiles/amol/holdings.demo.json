@@ -1,0 +1,7 @@
+[
+  { "symbol": "INFY", "qty": 10, "avgPrice": 1420 },
+  { "symbol": "SBIN", "qty": 15, "avgPrice": 635 },
+  { "symbol": "RELIANCE", "qty": 5, "avgPrice": 2390 },
+  { "symbol": "TCS", "qty": 2, "avgPrice": 3752 },
+  { "symbol": "ICICIBANK", "qty": 8, "avgPrice": 1001 }
+]

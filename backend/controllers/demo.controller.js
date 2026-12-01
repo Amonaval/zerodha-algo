@@ -14,18 +14,29 @@ exports.setMode = (req, res) => {
 
   setDemoModeOverride(enabled);
 
-  // If enabling demo mode and MemoryStore is empty, re-seed now
-  if (enabled) {
-    const tradeCount = memoryStore.trades.size;
-    if (tradeCount === 0) {
-      try {
-        const seedDemo = require('../services/demo-seed.service');
-        seedDemo();
-        logger.info('🌱 Re-seeded demo data via runtime toggle');
-      } catch (err) {
-        logger.warn('Could not re-seed demo data:', err.message);
-      }
-    }
+  // Sample and real data must never mix: wipe the in-memory store, then seed only for demo.
+  try {
+    memoryStore.reset();
+    if (enabled) require('../services/demo-seed.service')();
+  } catch (err) {
+    logger.warn('Could not reset data store on mode switch:', err.message);
+  }
+
+  // Drop every cache / feed that was built in the previous mode.
+  const { tickerService, scannerService, heatmapService } = req.app.locals;
+  try {
+    tickerService?.switchMode();
+    scannerService?.switchMode();
+    require('../services/opportunity.service')._cache = null;
+    require('../services/evidence.service')._cache.clear();
+    const changes = require('../services/change-detection.service');
+    changes._snapshot.clear();
+    changes._snapshotAt = null;
+    changes.takeSnapshot().catch(() => {});
+    heatmapService?.update().catch(() => {});
+    require('../services/free-market-data.service').invalidateCache();
+  } catch (err) {
+    logger.warn('Mode-switch cleanup error:', err.message);
   }
 
   res.json({ success: true, enabled });

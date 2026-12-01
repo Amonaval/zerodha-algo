@@ -12,7 +12,7 @@ const logger = require('../utils/logger');
 function seedDemo() {
   // ── Trades ───────────────────────────────────────────────────────────────
   try {
-    const tradesPath = path.join(__dirname, '../../profiles/amol/trades.json');
+    const tradesPath = path.join(__dirname, '../../profiles/amol/trades.demo.json');
     if (fs.existsSync(tradesPath)) {
       const trades = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
       memoryStore.seed('trades', trades.map(t => ({ ...t, userId: 'default' })));

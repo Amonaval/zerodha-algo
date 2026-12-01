@@ -20,13 +20,25 @@ class ScannerService {
     this.results = [];
     this.watchSymbols = [];
     this.priceHistory = new Map(); // symbol -> [{price, volume}]
-    this.demoMode = isDemoMode();
 
     // Watch mode state
     this.watchedTemplates = new Set();
     this.lastMatchMap = new Map();   // templateId -> Set<symbol>
     this.watchInterval = null;
     this.radarService = null;        // injected via setRadarService()
+  }
+
+  get demoMode() { return isDemoMode(); }
+
+  /** Called after the demo/live toggle: sample prices must never survive into live (and vice versa). */
+  switchMode() {
+    this.stop();
+    this.results = [];
+    this.watchSymbols = [];
+    this.priceHistory.clear();
+    this.lastMatchMap.clear();
+    this.watchedTemplates.clear();
+    this.start();
   }
 
   setRadarService(service) {

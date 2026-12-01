@@ -1,4 +1,5 @@
 const path = require('path');
+const { tradesFile } = require('../utils/profile-paths');
 const fs   = require('fs');
 const logger = require('../utils/logger');
 const { isDemoMode, isDemoModeDb } = require('../config/kite.config');
@@ -70,7 +71,7 @@ exports.quickTrade = async (req, res) => {
       const created = await memoryStore.create('trades', tradeData);
 
       try {
-        const tradesPath = path.join(__dirname, '../../profiles/amol/trades.json');
+        const tradesPath = tradesFile('amol');
         const existing = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
         existing.push({ ...tradeData, _id: created._id });
         fs.writeFileSync(tradesPath, JSON.stringify(existing, null, 2));
@@ -130,7 +131,7 @@ exports.quickTrade = async (req, res) => {
     const created = await memoryStore.create('trades', tradeRecord);
 
     try {
-      const tradesPath = path.join(__dirname, '../../profiles/amol/trades.json');
+      const tradesPath = tradesFile('amol');
       const existing = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
       existing.push({ ...tradeRecord, _id: created._id });
       fs.writeFileSync(tradesPath, JSON.stringify(existing, null, 2));

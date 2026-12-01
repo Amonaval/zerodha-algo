@@ -120,6 +120,10 @@ Old Dashboard moved from `/` to `/dashboard`. Items with `soon: true` render as 
 - Indicators live in `backend/services/indicators.service.js` — add new ones there
 - Scan templates live in `backend/config/scan-templates.js` — array of condition objects
 
+## Demo / Live Data Separation (Rule Added Dec 2026)
+
+Sample data must never appear in live mode. Profile data files are mode-aware via `backend/utils/profile-paths.js`: demo reads/writes `trades.demo.json`, `holdings.demo.json`; live uses `trades.json`, `holdings.json` (empty by default). Snapshots live in `data/snapshots/{demo,live}/`. Never read `profiles/*/trades.json` directly — use the helper. Live code paths must not fall back to `mock.service`. The runtime toggle (`demo.controller.js`) resets MemoryStore, ticker, scanner and caches; any new cached/stateful service must be reset there.
+
 ## Feature Shipping Checklist (Rule Added Nov 2026)
 
 Every new feature **must ship with**:

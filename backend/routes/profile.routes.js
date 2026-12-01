@@ -3,6 +3,7 @@
 const express = require('express');
 const router = express.Router();
 const profileController = require('../controllers/profile.controller');
+const watchlist = require('../controllers/watchlist.controller');
 
 // Static routes MUST come before parameterized /:name routes or Express matches them as profile names
 
@@ -23,6 +24,11 @@ router.delete('/:name', profileController.deleteProfile);
 router.get('/:name/strategies', profileController.getStrategies);
 router.post('/:name/strategies', profileController.addStrategy);
 router.post('/:name/strategies/adopt', profileController.adoptStrategy);
+
+// Watchlist (single default list per profile)
+router.get('/:name/watchlist', watchlist.get);
+router.post('/:name/watchlist', watchlist.add);
+router.delete('/:name/watchlist/:symbol', watchlist.remove);
 
 // Trades
 router.get('/:name/trades', profileController.getTrades);

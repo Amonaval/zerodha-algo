@@ -102,9 +102,10 @@ class MorningBriefService {
       };
 
     } catch (err) {
-      logger.warn('Morning brief: live data unavailable, using demo mock:', err.message);
-      const mock = require('./mock.service');
-      return mock.getMorningBrief();
+      // Sample data is for demo mode only — in live mode surface the failure instead of faking a brief.
+      if (!isDemoMode()) throw err;
+      logger.warn('Morning brief: using demo mock:', err.message);
+      return require('./mock.service').getMorningBrief();
     }
   }
 

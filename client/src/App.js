@@ -57,6 +57,7 @@ import Backtest from './components/Backtest/Backtest';
 import OpportunityRanking from './components/Opportunities/OpportunityRanking';
 import PortfolioIntelligence from './components/Portfolio/PortfolioIntelligence';
 import Attribution from './pages/Attribution';
+import MyStocks from './components/MyStocks/MyStocks';
 import socketService from './services/socket.service';
 import apiService from './services/api.service';
 
@@ -150,7 +151,7 @@ function App() {
     {
       header: 'My Stocks',
       items: [
-        { text: 'My Stocks',  icon: <ChangeHistory />,       path: '/', soon: true },
+        { text: 'My Stocks',  icon: <ChangeHistory />,       path: '/my-stocks' },
         { text: 'Portfolio',  icon: <PortfolioIcon />,       path: '/portfolio' },
         { text: 'Alerts',     icon: <NotificationsActive />, path: '/alerts' },
       ]
@@ -307,6 +308,7 @@ function App() {
             <Container maxWidth="xl">
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />
+                <Route path="/my-stocks" element={<MyStocks />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/filter" element={<StockFilter />} />
                 <Route path="/strategies" element={<StrategyBuilder />} />

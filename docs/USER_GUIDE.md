@@ -959,3 +959,27 @@ Response: {
 2. Demo mode serves 22 synthetic trades (labelled SYNTHETIC DEMO via the page chip) through the same analysis code used for real data.
 3. Check: scatter renders with green/red dots, all four VIX regimes have rows, strategy × regime lists combos, holding buckets are populated.
 4. Place a paper trade from Opportunities (live mode) and check `profiles/amol/trades.json` gains `intelligence.vixAtEntry` and `marketRegime`.
+
+---
+
+## 19. My Stocks (V1 Step 2) — watchlist + shared daily snapshot
+
+**What it does:** Lets you follow up to 25 NSE stocks and shows where each one stands (trend, momentum, day change) with a "Why?" drill-down. Numbers come from one shared daily snapshot (`data/snapshots/YYYY-MM-DD.json`) built from Yahoo daily candles for the union of all profiles' watchlists — so every user sees consistent numbers and each symbol is fetched once. Refreshes at 8:30 AM and 4:30 PM IST (Mon–Fri) and at startup if today's snapshot is missing.
+
+**How to use:** Sidebar → My Stocks → type an NSE symbol (e.g. `INFY`) → Add. Click **Why?** for the plain-English summary and signals. "As of" shows the date of the last close used.
+
+**Demo mode:** any valid-looking symbol works and gets deterministic synthetic candles (source shows `demo`). Unknown symbols are only rejected in live mode (Yahoo 404).
+
+**What to test:** add/remove symbols; add an invalid one in live mode (expect "not found on NSE"); add the 26th (expect cap message); stop internet then add a valid symbol (it is added as "Waiting for data"); restart the server (list persists).
+
+**Config:** none. Active profile defaults to `amol` (`localStorage.activeProfile`); real sign-up arrives in Step 7.
+
+---
+
+## 20. Demo vs Live data, and Portfolio holdings
+
+**Separation:** Demo mode shows sample data only (sample trades, sample holdings SBIN/TCS/INFY/RELIANCE/ICICIBANK, synthetic prices). Live mode shows only your real data and starts empty. They are stored in separate files (`*.demo.json`) and separate snapshot folders. Toggling the AppBar chip resets feeds and caches; if a live source is unavailable you now see an error or empty state, never sample data.
+
+**Portfolio holdings:** Portfolio → "My holdings": enter symbol, quantity and average buy price → *Add / update*. Click a holding chip to edit it; the ✕ removes it. Health, sector concentration and P&L are computed from the daily snapshot (as of last close).
+
+**Test:** Live → Portfolio is empty; add a holding (e.g. INFY 10 @ 1400) and it appears with real price. Invalid symbol is rejected in live. Switch to Demo → sample holdings appear; switch back → your live holding is intact and no sample trades show in Journal/Attribution.

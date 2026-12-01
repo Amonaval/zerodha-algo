@@ -49,7 +49,7 @@ class EvidenceService {
     return this._computeEvidence(symbol, symbol, history, ohlcHistory, 'live');
   }
 
-  _computeEvidence(symbol, name, history, ohlcHistory, dataSource) {
+  _computeEvidence(symbol, name, history, ohlcHistory, dataSource, opts = {}) {
     const prices = history.map(h => h.price);
     const volumes = history.map(h => h.volume);
     const latestPrice = prices[prices.length - 1];
@@ -61,7 +61,8 @@ class EvidenceService {
     const stochRsi   = indicatorsService.calculateStochasticRSI(prices);
     const bb         = indicatorsService.calculateBollingerBands(prices);
     const atr        = indicatorsService.calculateATR(ohlcHistory);
-    const vwap       = indicatorsService.calculateVWAP(history);
+    // VWAP is an intraday concept; over multi-month daily candles it is meaningless.
+    const vwap       = opts.noVwap ? null : indicatorsService.calculateVWAP(history);
     const supportRes = indicatorsService.detectSupportResistance(prices);
 
     const slice     = volumes.slice(-20);
@@ -205,18 +206,18 @@ class EvidenceService {
     const rCount = signals.filter(s => s.type === 'risk').length;
 
     if (pCount >= 4 && rCount === 0) {
-      return `${symbol} shows strong technical alignment — ${pCount} bullish signals active with no major risks flagged. High-conviction setup.`;
+      return `${symbol} has ${pCount} positive signals and none of the risk signals we track — the picture is unusually consistent right now.`;
     }
     if (pCount >= 3 && rCount <= 1) {
-      return `${symbol} has a favorable technical setup with ${pCount} positive signals${rCount === 1 ? ' and one risk to monitor' : ''}.`;
+      return `${symbol} has ${pCount} positive signals${rCount === 1 ? ' and one risk signal' : ''} at the moment.`;
     }
     if (rCount >= 3 && pCount <= 1) {
-      return `${symbol} carries ${rCount} active risk signals — approach with caution or wait for a cleaner setup before entering.`;
+      return `${symbol} has ${rCount} risk signals and few positives at the moment.`;
     }
     if (pCount >= rCount) {
-      return `${symbol} leans bullish with ${pCount} positive and ${rCount} risk signals — defined risk management recommended.`;
+      return `${symbol} has ${pCount} positive and ${rCount} risk signals — slightly more going for it than against.`;
     }
-    return `${symbol} shows mixed technicals (${pCount} positive, ${rCount} risk) — wait for signal alignment or use tight stops.`;
+    return `${symbol} shows mixed signals (${pCount} positive, ${rCount} risk) — no clear lean.`;
   }
 
   _notFoundEvidence(symbol) {

@@ -1,4 +1,5 @@
 const path = require('path');
+const { tradesFile } = require('../utils/profile-paths');
 const fs   = require('fs');
 const logger = require('../utils/logger');
 const { VIX_BANDS } = require('../utils/vix-band');
@@ -170,7 +171,7 @@ function computeOutcomeAnalysis(trades) {
 class AttributionService {
   getAttribution(profile = 'amol') {
     try {
-      const tradesPath = path.join(__dirname, '../../profiles', profile, 'trades.json');
+      const tradesPath = tradesFile(profile);
       if (!fs.existsSync(tradesPath)) {
         return { success: false, message: 'No trades file found for profile' };
       }
@@ -219,7 +220,7 @@ class AttributionService {
 
   getOutcomes(profile = 'amol') {
     try {
-      const tradesPath = path.join(__dirname, '../../profiles', profile, 'trades.json');
+      const tradesPath = tradesFile(profile);
       if (!fs.existsSync(tradesPath)) {
         return { success: false, message: 'No trades file found for profile' };
       }

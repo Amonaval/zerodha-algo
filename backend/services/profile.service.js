@@ -3,6 +3,7 @@
 
 const fs = require('fs').promises;
 const path = require('path');
+const { tradesFile } = require('../utils/profile-paths');
 const logger = require('../utils/logger');
 
 class ProfileService {
@@ -313,9 +314,12 @@ class ProfileService {
    * Get profile trades
    */
   async getTrades(name) {
-    const tradesPath = path.join(this.profilesDir, name, 'trades.json');
-    const data = await fs.readFile(tradesPath, 'utf8');
-    return JSON.parse(data);
+    try {
+      return JSON.parse(await fs.readFile(tradesFile(name), 'utf8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') return [];
+      throw err;
+    }
   }
 
   /**
@@ -328,8 +332,7 @@ class ProfileService {
       timestamp: new Date().toISOString()
     });
     
-    const tradesPath = path.join(this.profilesDir, name, 'trades.json');
-    await fs.writeFile(tradesPath, JSON.stringify(trades, null, 2));
+    await fs.writeFile(tradesFile(name), JSON.stringify(trades, null, 2));
     
     // Update statistics if trade is closed
     if (trade.status === 'COMPLETE' && trade.pnl !== undefined) {

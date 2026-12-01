@@ -68,9 +68,8 @@ exports.run = async (req, res) => {
         }));
         dataSource = 'HISTORICAL_KITE';
       } catch (err) {
-        // Kite unavailable — fall back to synthetic and label clearly
-        candles = mockService.getHistoricalOHLCV(symbol, parseInt(days));
-        dataSource = 'SYNTHETIC_FALLBACK';
+        // Live mode never substitutes synthetic candles for real ones.
+        return res.status(502).json({ success: false, message: `Could not fetch historical data from Kite: ${err.message}` });
       }
     }
 

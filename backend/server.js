@@ -111,7 +111,8 @@ setTimeout(initializeAuth, 1000);
 
 // Seed demo data into MemoryStore before services start (runs when either demo flag is set)
 const { isDemoModeDb, isDemoMode } = require('./config/kite.config');
-if (isDemoModeDb() || isDemoMode()) {
+// Seed sample data only in demo mode — live must start with real (possibly empty) data
+if (isDemoMode()) {
   const seedDemo = require('./services/demo-seed.service');
   seedDemo();
 }
@@ -131,6 +132,7 @@ app.locals.strategyService = strategyService;
 app.locals.radarService = radarService;
 app.locals.scannerService = scannerService;
 app.locals.alertService = alertService;
+app.locals.heatmapService = heatmapService;
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -250,6 +252,13 @@ server.listen(PORT, () => {
     changeDetectionService.takeSnapshot().catch(err =>
       logger.warn('[ChangeDetection] Initial snapshot failed:', err.message)
     );
+
+    // Shared daily watchlist snapshot — 8:30 AM and 4:30 PM IST, Mon–Fri (+ once at startup if none today)
+    const snapshotService = require('./services/snapshot.service');
+    const runSnapshot = () => snapshotService.refresh().catch(err => logger.warn('[Snapshot] refresh failed:', err.message));
+    cron.schedule('30 8,16 * * 1-5', runSnapshot, { timezone: 'Asia/Kolkata' });
+    const latestSnap = snapshotService.getLatest();
+    if (!latestSnap || latestSnap.date !== new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)) runSnapshot();
 
     // Morning market brief — 9:00 AM IST, Mon–Fri
     cron.schedule('0 9 * * 1-5', async () => {

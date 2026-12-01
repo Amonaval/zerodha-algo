@@ -177,7 +177,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                           Win Rate <span style={{ fontStyle: 'italic', opacity: 0.6 }}>(illustrative)</span>
                         </Typography>
                         <Typography variant="h6" color="success.main" fontWeight="bold">
-                          {strategy.backtest && strategy.backtest.winRate}%
+                          {strategy.backtest?.winRate ?? '—'}{strategy.backtest?.winRate != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
@@ -187,7 +187,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                           Avg Return
                         </Typography>
                         <Typography variant="h6" color="primary.main" fontWeight="bold">
-                          {strategy.backtest && strategy.backtest.avgReturn > 0 ? '+' : ''}{strategy.backtest.avgReturn}%
+                          {strategy.backtest?.avgReturn > 0 ? '+' : ''}{strategy.backtest?.avgReturn ?? '—'}{strategy.backtest?.avgReturn != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
@@ -197,7 +197,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                           Max Drawdown
                         </Typography>
                         <Typography variant="body2" color="error.main">
-                          {strategy.backtest && strategy.backtest.maxDrawdown}%
+                          {strategy.backtest?.maxDrawdown ?? '—'}{strategy.backtest?.maxDrawdown != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
@@ -207,7 +207,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                           Total Trades
                         </Typography>
                         <Typography variant="body2">
-                          {strategy.backtest && strategy.backtest.totalTrades}
+                          {strategy.backtest?.totalTrades ?? '—'}
                         </Typography>
                       </Box>
                     </Grid>

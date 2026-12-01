@@ -1,8 +1,9 @@
 const { isDemoMode } = require('../config/kite.config');
 const { computeMarketState } = require('../utils/market-state');
 const { SECTOR_MAP } = require('../config/sector-mapping');
-const profileService = require('./profile.service');
-const mockService = require('./mock.service');
+const fs = require('fs');
+const { holdingsFile } = require('../utils/profile-paths');
+const snapshotService = require('./snapshot.service');
 const logger = require('../utils/logger');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -91,34 +92,38 @@ class PortfolioIntelligenceService {
   setEvidenceService(e) { this.evidenceService = e; }
   setScannerService(s)  { this.scannerService  = s; }
 
-  async analyze(profileName = 'amol') {
-    if (this._cache && Date.now() - this._cacheTs < this._cacheTTL) return this._cache;
+  // ── Holdings (user-entered; demo mode uses a separate sample file) ─────────
 
-    const result = isDemoMode()
-      ? mockService.getPortfolioIntelligence()
-      : await this._analyzeLive(profileName);
-
-    this._cache  = result;
-    this._cacheTs = Date.now();
-    return result;
+  getHoldings(profileName) {
+    try { return JSON.parse(fs.readFileSync(holdingsFile(profileName), 'utf8')); }
+    catch (_) { return []; }
   }
 
-  async _analyzeLive(profileName) {
-    // ── 1. Load open positions ────────────────────────────────────────────
-    let allTrades = [];
-    try {
-      allTrades = await profileService.getTrades(profileName);
-    } catch (err) {
-      logger.warn('[Portfolio] Could not load trades:', err.message);
-    }
-    const openTrades = allTrades.filter(t => t.status === 'OPEN' && t.transactionType === 'BUY');
+  _saveHoldings(profileName, holdings) {
+    const file = holdingsFile(profileName);
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(holdings, null, 2));
+    fs.renameSync(`${file}.tmp`, file);
+  }
 
-    if (!openTrades.length) {
-      return this._emptyResponse(profileName);
-    }
+  /** Add or edit (same symbol replaces). */
+  async upsertHolding(profileName, symbol, qty, avgPrice) {
+    await snapshotService.ensureSymbol(symbol);   // throws {notFound} for unknown symbols
+    const holdings = this.getHoldings(profileName).filter(h => h.symbol !== symbol);
+    holdings.push({ symbol, qty, avgPrice });
+    this._saveHoldings(profileName, holdings);
+  }
+
+  removeHolding(profileName, symbol) {
+    this._saveHoldings(profileName, this.getHoldings(profileName).filter(h => h.symbol !== symbol));
+  }
+
+  async analyze(profileName = 'amol') {
+    const holdingsIn = this.getHoldings(profileName);
+    if (!holdingsIn.length) return this._emptyResponse(profileName);
+    const snap = snapshotService.getLatest();
 
     // ── 2. For each holding, compute health ───────────────────────────────
-    const holdings = await Promise.all(openTrades.map(t => this._analyzeHolding(t)));
+    const holdings = holdingsIn.map(h => this._analyzeHolding(h, snap));
 
     // ── 3. Sector concentration ───────────────────────────────────────────
     const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0) || 1;
@@ -166,29 +171,29 @@ class PortfolioIntelligenceService {
         totalPnL:    Math.round(totalPnL),
         totalPnLPct,
         topRisk,
-        dataSource: 'live',
+        dataSource: isDemoMode() ? 'demo' : 'live',
       },
     };
   }
 
-  async _analyzeHolding(trade) {
-    const symbol     = trade.tradingSymbol;
-    const qty        = trade.quantity;
-    const entryPrice = trade.entryPrice;
+  _analyzeHolding(h, snap) {
+    const symbol     = h.symbol;
+    const qty        = h.qty;
+    const entryPrice = h.avgPrice;
     const sector     = SECTOR_MAP[symbol] || 'Other';
+    const entry      = snap?.symbols?.[symbol];
 
-    // Get current price + technicals from evidence service
-    let currentPrice = entryPrice;
-    let technicals   = {};
-    try {
-      if (this.evidenceService) {
-        const ev = await this.evidenceService.getEvidence(symbol);
-        currentPrice = ev?.technicals?.latestPrice ?? entryPrice;
-        technicals   = ev?.technicals ?? {};
-      }
-    } catch (err) {
-      logger.warn(`[Portfolio] Evidence unavailable for ${symbol}:`, err.message);
+    if (!entry) {
+      return {
+        symbol, sector, qty, entryPrice, currentPrice: entryPrice,
+        pnlAbs: 0, pnlPct: 0, currentValue: entryPrice * qty,
+        health: 'REVIEW', healthReason: 'No market data yet for this stock — it will appear after the next update',
+        signals: [], riskFlags: [], noData: true,
+        marketState: computeMarketState(symbol, {}, entryPrice),
+      };
     }
+    const currentPrice = entry.price;
+    const technicals   = entry.technicals || {};
 
     const pnlAbs    = Math.round((currentPrice - entryPrice) * qty * 100) / 100;
     const pnlPct    = entryPrice > 0 ? Math.round(((currentPrice - entryPrice) / entryPrice) * 10000) / 100 : 0;
@@ -247,8 +252,8 @@ class PortfolioIntelligenceService {
         totalPnL: 0,
         totalPnLPct: 0,
         topRisk: null,
-        dataSource: 'live',
-        note: `No open positions found in profile "${profileName}".`,
+        dataSource: isDemoMode() ? 'demo' : 'live',
+        note: 'No holdings yet — add the stocks you own.',
       },
     };
   }

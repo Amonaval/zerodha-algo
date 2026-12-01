@@ -15,8 +15,22 @@ class TickerService {
     this.reconnectAttempts = 0;
     this.maxReconnectAttempts = parseInt(process.env.MAX_RECONNECT_ATTEMPTS) || 10;
     this.reconnectInterval = parseInt(process.env.WS_RECONNECT_INTERVAL) || 5000;
-    this.demoMode = isDemoMode();
     this.mockTickInterval = null;
+  }
+
+  // Always reflects the current mode (the AppBar toggle can flip it at runtime).
+  get demoMode() { return isDemoMode(); }
+
+  /** Called after the demo/live toggle: drop the old feed and start the right one. */
+  switchMode() {
+    this.stopMockTicker();
+    if (this.ticker) {
+      try { this.ticker.disconnect(); } catch (_) { /* already closed */ }
+      this.ticker = null;
+    }
+    this.allSubscribedTokens.clear();
+    this.isConnectedFlag = false;
+    this.connect();
   }
 
   /**

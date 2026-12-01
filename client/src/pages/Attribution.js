@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { Refresh, Analytics } from '@mui/icons-material';
 import apiService from '../services/api.service.js';
+import { getActiveProfile } from '../services/activeProfile.js';
 import OutcomeAnalysis from './OutcomeAnalysis.js';
 
 const SAMPLE_COLORS = {
@@ -112,8 +113,8 @@ export default function Attribution() {
     setError(null);
     try {
       const [res, outRes] = await Promise.all([
-        apiService.get('/attribution?profile=amol'),
-        apiService.get('/attribution/outcomes?profile=amol'),
+        apiService.get(`/attribution?profile=${getActiveProfile()}`),
+        apiService.get(`/attribution/outcomes?profile=${getActiveProfile()}`),
       ]);
       setData(res.data.data);
       setOutcomes(outRes.data.data);

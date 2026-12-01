@@ -11,6 +11,8 @@ import {
   Visibility, AccountBalance, Hub
 } from '@mui/icons-material';
 import apiService from '../../services/api.service';
+import HoldingsEditor from './HoldingsEditor';
+import { getActiveProfile } from '../../services/activeProfile';
 
 const HEALTH_CONFIG = {
   URGENT: { color: 'error',   label: 'URGENT', icon: <Warning sx={{ fontSize: 14 }} />,       chip: 'error'   },
@@ -125,7 +127,7 @@ export default function PortfolioIntelligence() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const res = await apiService.get('/portfolio/intelligence');
+      const res = await apiService.get(`/portfolio/intelligence?profile=${getActiveProfile()}`);
       if (res.data?.success) setData(res.data.data);
       else setError(res.data?.message || 'Failed to load');
     } catch (err) {
@@ -150,9 +152,11 @@ export default function PortfolioIntelligence() {
 
       {isDemo && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          Demo mode — showing 5 synthetic holdings covering all health states. Connect a Kite API key and open real paper trades to see live analysis.
+          Demo mode — these are sample holdings on synthetic prices. Switch to Live to enter and analyse your real portfolio.
         </Alert>
       )}
+
+      <HoldingsEditor onChange={load} />
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
@@ -244,7 +248,7 @@ export default function PortfolioIntelligence() {
           ) : (
             <Paper sx={{ p: 4, mb: 3, textAlign: 'center' }}>
               <AccountBalance sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
-              <Typography color="textSecondary">No open positions found in your portfolio.</Typography>
+              <Typography color="textSecondary">No holdings yet — add the stocks you own above.</Typography>
             </Paper>
           )}
 

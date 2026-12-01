@@ -10,11 +10,12 @@ const profileService = require('./profile.service');
 
 class OrderService {
   constructor() {
-    this.kite = getKiteInstance();
     this.rateLimiter = new RateLimiter(10, 1000);
     this.pendingOrders = new Map();
-    this.demoMode = isDemoMode();
   }
+
+  get kite() { return getKiteInstance(); }
+  get demoMode() { return isDemoMode(); }
 
   /**
    * Place an order

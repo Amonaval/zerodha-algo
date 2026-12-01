@@ -124,6 +124,36 @@ class FreeMarketDataService {
     return data;
   }
 
+  /**
+   * Daily candles for one NSE equity (~6 months). Used by SnapshotService.
+   * Throws an error with `.notFound = true` when Yahoo says the symbol doesn't exist.
+   * Returns [{ date, open, high, low, close, volume }] oldest → newest.
+   */
+  async getDailyCandles(nseSymbol) {
+    const path = `${encodeURIComponent(nseSymbol + '.NS')}?interval=1d&range=6mo`;
+    let res;
+    try {
+      res = await axios.get(`${BASE_URL}/${path}`, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    } catch (err) {
+      if (err.response?.status === 404) {
+        const e = new Error(`${nseSymbol} not found`); e.notFound = true; throw e;
+      }
+      res = await axios.get(`${FALLBACK_URL}/${path}`, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+    }
+    const r = res.data?.chart?.result?.[0];
+    const q = r?.indicators?.quote?.[0];
+    if (!r?.timestamp || !q) throw new Error(`no candles for ${nseSymbol}`);
+    const out = [];
+    r.timestamp.forEach((t, i) => {
+      if (q.close[i] == null || q.volume[i] == null) return;
+      out.push({
+        date: new Date(t * 1000).toISOString().slice(0, 10),
+        open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i], volume: q.volume[i],
+      });
+    });
+    return out;
+  }
+
   invalidateCache() {
     this._cache = null;
     this._cacheTime = 0;

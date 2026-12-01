@@ -32,6 +32,20 @@ const logger = winston.createLogger({
   ],
 });
 
+// Logging must never crash the process: metadata can contain circular objects (e.g. axios errors).
+function safeStringify(obj) {
+  const seen = new WeakSet();
+  try {
+    return JSON.stringify(obj, (k, v) => {
+      if (typeof v === 'object' && v !== null) {
+        if (seen.has(v)) return '[Circular]';
+        seen.add(v);
+      }
+      return v;
+    });
+  } catch (_) { return '[unserializable metadata]'; }
+}
+
 // If we're not in production, log to the console as well
 if (process.env.NODE_ENV !== 'production') {
   logger.add(new winston.transports.Console({
@@ -41,7 +55,7 @@ if (process.env.NODE_ENV !== 'production') {
       winston.format.printf(({ level, message, timestamp, ...metadata }) => {
         let msg = `${timestamp} [${level}]: ${message}`;
         if (Object.keys(metadata).length > 0) {
-          msg += ` ${JSON.stringify(metadata)}`;
+          msg += ` ${safeStringify(metadata)}`;
         }
         return msg;
       })
