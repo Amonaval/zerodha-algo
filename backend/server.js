@@ -266,27 +266,8 @@ server.listen(PORT, () => {
     cron.schedule('0 9 * * 1-5', async () => {
       logger.info('🌅 Running morning brief...');
       try {
-        const telegramService = require('./services/telegram.service');
-        const fs = require('fs');
-        const path = require('path');
-
-        const brief = await morningBriefService.assembleBrief();
-
-        const profilesDir = path.join(__dirname, '../profiles');
-        if (!fs.existsSync(profilesDir)) return;
-        const profiles = fs.readdirSync(profilesDir);
-
-        for (const name of profiles) {
-          const cfgPath = path.join(profilesDir, name, 'config.json');
-          if (!fs.existsSync(cfgPath)) continue;
-          const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-          const tg = cfg?.trading?.notifications?.telegram;
-          if (!tg?.enabled || !tg.botToken || !tg.chatId) continue;
-          telegramService.registerBot(tg.chatId, tg.botToken, true);
-          await telegramService.sendMorningBrief(tg.chatId, brief);
-        }
-
-        logger.info('🌅 Morning brief sent');
+        const results = await require('./services/profile-brief.service').sendAll();
+        logger.info(`🌅 Morning brief done: ${JSON.stringify(results)}`);
       } catch (err) {
         logger.error('Morning brief error:', err.message);
       }

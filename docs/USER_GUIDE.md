@@ -1010,3 +1010,11 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 **What to test:** empty list → prompt; add SBIN/INFY/TCS → one needs attention, two are "unchanged"; remove all; add an unknown symbol in live mode; stop the backend and expect the Retry banner.
 
 **Config:** none. API: `GET /api/today?profile=<name>` — besides `needAttention`, `unchanged`, `pending` it returns `unchangedCount`, `asOf` (latest close compared) and `previousAsOf` (the close before it) (Step 4). Research candidates exclude stocks already on your list. Snapshots written before this step are refreshed automatically on first load.
+
+## 23. Per-profile Telegram brief (V1 Step 5)
+
+**What it does:** at 9:00 AM IST Mon–Fri each profile with Telegram enabled gets a brief built from its own watchlist: market line, stocks needing attention (HIGH/MEDIUM changes only, max 5), count of unchanged stocks, up to 3 research candidates. If nothing material changed it sends one short line instead. Empty watchlist: nothing sent. Plain price moves never trigger a message.
+
+**How to use / test in demo mode:** open `GET /api/today/brief-preview?profile=amol` to see exactly what would be sent without sending. Add SBIN/DIXON to My Stocks to see the 'material' version; an all-unchanged list shows the 'quiet' version.
+
+**Config:** profile `config.json` `trading.notifications.telegram` (`enabled`, `botToken`, `chatId`).

@@ -65,6 +65,7 @@
 | `backend/services/change-detection.service.js` | Snapshots categorical market state per symbol; detects state transitions (rsi_zone, macd_flip, trend_bias, volume_band, vwap_cross); returns sorted ChangeEvents by significance |
 | `backend/services/snapshot.service.js` | Shared daily snapshot of union of all watchlists+holdings: Yahoo daily candles (live) / mock (demo) → `data/snapshots/{demo,live}/`; entries hold `state` + `prevState`; `refresh()`, `getLatest()`, `ensureSymbol()` |
 | `backend/services/today.service.js` | Builds `GET /api/today`: diffs `state` vs `prevState` per watchlist stock (HIGH/MEDIUM = needs attention), market context from MorningBrief, up to 3 research candidates from OpportunityService |
+| `backend/services/profile-brief.service.js` | Per-profile Telegram morning brief: builds from today data, materiality gate, sendAll() for cron (V1 Step 5) |
 | `backend/services/free-market-data.service.js` | Yahoo Finance v8 chart client: market data, sector indices, `getDailyCandles(symbol)` |
 | `backend/services/morning-brief.service.js` | Assembles daily brief (Yahoo market data + scanner opportunities) |
 | `backend/services/portfolio-intelligence.service.js` | Holding health, sector concentration, correlations (mode-aware holdings) |

@@ -11,4 +11,12 @@ router.get('/', async (req, res) => {
   catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
 
+// Preview the per-profile Telegram brief (no message is sent)
+router.get('/brief-preview', async (req, res) => {
+  const profile = String(req.query.profile || 'amol');
+  if (!NAME_RE.test(profile)) return res.status(400).json({ success: false, message: 'Invalid profile' });
+  try { res.json({ success: true, data: await require('../services/profile-brief.service').previewFor(profile) }); }
+  catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+
 module.exports = router;
