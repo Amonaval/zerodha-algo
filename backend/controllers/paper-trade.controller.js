@@ -4,6 +4,8 @@ const logger = require('../utils/logger');
 const { isDemoMode, isDemoModeDb } = require('../config/kite.config');
 const memoryStore = require('../services/memory-store.service');
 const paperTradingService = require('../services/paper-trading.service');
+const vixService = require('../services/vix.service');
+const { vixBand } = require('../utils/vix-band');
 
 /**
  * POST /api/paper-trade/quick
@@ -27,7 +29,15 @@ exports.quickTrade = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid quantity or entryPrice' });
     }
 
+    let vixAtEntry = null;
+    try {
+      const v = vixService.getCurrentVIX();
+      if (typeof v === 'number' && v > 0) vixAtEntry = parseFloat(v.toFixed(2));
+    } catch (_) {}
+
     const intelligence = {
+      vixAtEntry,
+      marketRegime: vixBand(vixAtEntry),
       opportunityScore: opportunityScore || null,
       scoreFactors: scoreFactors || null,
       matchedStrategy: matchedStrategy || null,

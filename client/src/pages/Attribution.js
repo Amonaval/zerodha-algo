@@ -5,7 +5,8 @@ import {
   Paper, Button, Divider,
 } from '@mui/material';
 import { Refresh, Analytics } from '@mui/icons-material';
-import apiService from '../services/api';
+import apiService from '../services/api.service.js';
+import OutcomeAnalysis from './OutcomeAnalysis.js';
 
 const SAMPLE_COLORS = {
   'Strong personal dataset':          '#4caf50',
@@ -104,13 +105,18 @@ export default function Attribution() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [data,    setData]    = useState(null);
+  const [outcomes, setOutcomes] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiService.get('/attribution?profile=amol');
+      const [res, outRes] = await Promise.all([
+        apiService.get('/attribution?profile=amol'),
+        apiService.get('/attribution/outcomes?profile=amol'),
+      ]);
       setData(res.data.data);
+      setOutcomes(outRes.data.data);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to load attribution data');
     } finally {
@@ -263,6 +269,8 @@ export default function Attribution() {
           <Typography variant="body2">{insightText(data)}</Typography>
         </CardContent>
       </Card>
+
+      <OutcomeAnalysis outcomes={outcomes} />
     </Box>
   );
 }

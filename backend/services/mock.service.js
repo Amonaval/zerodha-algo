@@ -652,6 +652,62 @@ class MockService {
       },
     };
   }
+  getOutcomeAnalysis() {
+    // [symbol, strategy, score, vixAtEntry, entry, exit, holdDays]
+    const rows = [
+      ['SBIN','RSI Oversold Reversal',82,13.2,622.5,638.4,2.1],
+      ['INFY','VWAP Breakout',79,14.1,1510,1548,1.0],
+      ['TCS','Golden Cross Momentum',76,16.4,3820,3745,4.2],
+      ['HDFCBANK','Support Bounce',77,13.8,1655,1690,3.0],
+      ['RELIANCE','VWAP Breakout',74,17.2,2480,2522,0.6],
+      ['ITC','Volume Spike Catcher',71,15.5,462,470,1.5],
+      ['ICICIBANK','Mean Reversion',68,18.3,1120,1146,5.0],
+      ['SBIN','Resistance Breakout',66,19.0,640,634,2.4],
+      ['INFY','Mean Reversion',65,21.5,1498,1531,6.1],
+      ['TCS','VWAP Breakout',63,22.4,3790,3762,0.8],
+      ['RELIANCE','Support Bounce',61,16.1,2455,2486,3.3],
+      ['HDFCBANK','Mean Reversion',58,20.7,1642,1671,7.5],
+      ['ITC','Trend Following',55,14.6,455,461,8.2],
+      ['ICICIBANK','Golden Cross Momentum',52,23.9,1098,1071,4.8],
+      ['INFY','VWAP Breakout',49,25.8,1480,1522,0.9],
+      ['SBIN','Volume Spike Catcher',47,27.1,615,603,1.2],
+      ['TCS','Mean Reversion',44,26.3,3702,3668,9.0],
+      ['RELIANCE','RSI Oversold Reversal',72,24.2,2430,2395,2.7],
+      ['HDFCBANK','RSI Oversold Reversal',69,12.9,1630,1662,2.2],
+      ['ITC','Support Bounce',64,18.8,458,463,3.9],
+      ['ICICIBANK','Mean Reversion',60,28.4,1085,1119,6.4],
+      ['SBIN','Mean Reversion',57,15.2,628,636,5.5],
+    ];
+    const bandOf = (v) => (v < 15 ? 'LOW' : v < 20 ? 'NORMAL' : v < 25 ? 'HIGH' : 'EXTREME');
+    const base = new Date('2026-10-05T10:00:00.000Z').getTime();
+    const trades = rows.map(([symbol, strategy, score, vix, entry, exit, days], i) => {
+      const qty = 20;
+      const entryTs = new Date(base + i * 86400000);
+      return {
+        _id: `demo_out_${i}`,
+        tradingSymbol: symbol,
+        strategyName: strategy,
+        entryPrice: entry,
+        exitPrice: exit,
+        quantity: qty,
+        status: 'COMPLETE',
+        pnl: parseFloat(((exit - entry) * qty).toFixed(2)),
+        pnlPercentage: parseFloat((((exit - entry) / entry) * 100).toFixed(2)),
+        timestamp: entryTs.toISOString(),
+        exitTimestamp: new Date(entryTs.getTime() + days * 86400000).toISOString(),
+        intelligence: { sourceFlow: 'opportunity', opportunityScore: score, vixAtEntry: vix, marketRegime: bandOf(vix) },
+      };
+    });
+    const attribution = require('./attribution.service');
+    return {
+      success: true,
+      data: {
+        generatedAt: new Date().toISOString(),
+        dataSource: 'SYNTHETIC_DEMO',
+        ...attribution.computeOutcomeAnalysis(trades),
+      },
+    };
+  }
 }
 
 module.exports = new MockService();

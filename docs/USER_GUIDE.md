@@ -936,3 +936,26 @@ Response: {
 4. The comparison section shows Intel Trades outperforming Manual Trades (illustrative)
 
 **Important:** With fewer than 20 trades per group, treat all numbers as directional only. The goal is to accumulate 50+ intelligence-sourced paper trades over 30 market sessions before drawing conclusions.
+
+
+## 18. Outcome Analysis (P2) — Attribution page, below the score-band table
+
+**What it does:** Digs into *why* intelligence trades won or lost, using only completed intelligence-sourced paper trades.
+
+- **Score → Outcome** — scatter of Opportunity Score at entry vs % return, plus a Pearson correlation. Positive = higher scores tend to return more.
+- **Regime Performance** — results grouped by India VIX at entry: LOW (<15), NORMAL (15–20), HIGH (20–25), EXTREME (25+).
+- **Strategy × Regime** — win rate / avg P&L per strategy within each regime, with a provisional best and weakest combo (needs 2+ trades each).
+- **Holding Period** — outcomes bucketed by time in trade (intraday, 1–3d, 3–7d, 7d+) and average hold for winners vs losers.
+
+**Endpoint:** `GET /api/attribution/outcomes?profile=amol`
+
+**Data requirements:**
+- New intelligence trades automatically record `vixAtEntry` and `marketRegime` at placement. Older trades are listed as "excluded" in the regime section rather than guessed.
+- Holding period needs an `exitTimestamp` on the trade. Quick paper trades don't have a close flow yet, so trades without it are excluded and counted.
+- An info banner shows until 20 completed intelligence trades exist; treat everything as anecdotal before that.
+
+**How to test in demo mode:**
+1. Enable Demo Mode, open Intelligence → Attribution, scroll to "Outcome Analysis".
+2. Demo mode serves 22 synthetic trades (labelled SYNTHETIC DEMO via the page chip) through the same analysis code used for real data.
+3. Check: scatter renders with green/red dots, all four VIX regimes have rows, strategy × regime lists combos, holding buckets are populated.
+4. Place a paper trade from Opportunities (live mode) and check `profiles/amol/trades.json` gains `intelligence.vixAtEntry` and `marketRegime`.

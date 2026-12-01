@@ -235,11 +235,11 @@ This completes the full product loop.
 
 ---
 
-## 🔜 P2 — Score → Outcome Analysis + Deeper Journal Analytics
+## ✅ P2 — Score → Outcome Analysis + Deeper Journal Analytics — IMPLEMENTED (validation pending)
 
 **Objective:** As real trade data accumulates, surface patterns in what works.
 
-**When to build:** After 20+ real intelligence-sourced paper trades exist.
+**Built:** `GET /api/attribution/outcomes`, `OutcomeAnalysis.js` section on Attribution page, `vixAtEntry`/`marketRegime` on new trades, `utils/vix-band.js`, mock `getOutcomeAnalysis()`, USER_GUIDE §18. Holding period needs `exitTimestamp` (no quick-trade close flow yet). UI shows an anecdotal banner until 20 completed trades.
 
 **What to build:**
 - Score → Outcome scatter (intelligence trades only): does higher score correlate with better P&L?

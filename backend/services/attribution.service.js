@@ -1,6 +1,7 @@
 const path = require('path');
 const fs   = require('fs');
 const logger = require('../utils/logger');
+const { VIX_BANDS } = require('../utils/vix-band');
 
 const SAMPLE_LABEL = (n) => {
   if (n >= 100) return 'Strong personal dataset';
@@ -45,6 +46,124 @@ function computeMetrics(trades) {
     profitFactor,
     avgRR,
     sampleLabel: SAMPLE_LABEL(count),
+  };
+}
+
+function pearson(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0, dx = 0, dy = 0;
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - mx) * (ys[i] - my);
+    dx  += (xs[i] - mx) ** 2;
+    dy  += (ys[i] - my) ** 2;
+  }
+  if (dx === 0 || dy === 0) return null;
+  return parseFloat((num / Math.sqrt(dx * dy)).toFixed(2));
+}
+
+function correlationLabel(r, n) {
+  if (r == null) return 'Not enough data';
+  const a = Math.abs(r);
+  const strength = a >= 0.6 ? 'Strong' : a >= 0.3 ? 'Moderate' : 'Weak';
+  const dir = r >= 0 ? 'positive' : 'negative';
+  return `${strength} ${dir} (n=${n})`;
+}
+
+function pnlPct(t) {
+  if (t.pnlPercentage != null) return t.pnlPercentage;
+  if (t.entryPrice && t.exitPrice) return parseFloat((((t.exitPrice - t.entryPrice) / t.entryPrice) * 100).toFixed(2));
+  return null;
+}
+
+const HOLD_BUCKETS = [
+  { bucket: 'intraday', label: 'Intraday (<1 day)', maxDays: 1 },
+  { bucket: '1-3d',     label: '1–3 days',          maxDays: 3 },
+  { bucket: '3-7d',     label: '3–7 days',          maxDays: 7 },
+  { bucket: '7d+',      label: '7+ days',           maxDays: Infinity },
+];
+
+function holdingDays(t) {
+  const start = t.timestamp || t.createdAt;
+  if (!start || !t.exitTimestamp) return null;
+  const ms = new Date(t.exitTimestamp) - new Date(start);
+  return isNaN(ms) || ms < 0 ? null : ms / 86400000;
+}
+
+function computeOutcomeAnalysis(trades) {
+  const intel = trades.filter(t => t.intelligence?.sourceFlow === 'opportunity');
+  const completed = intel.filter(t => t.status === 'COMPLETE' && t.pnl != null);
+
+  // Score -> outcome scatter
+  const scatter = completed
+    .filter(t => t.intelligence.opportunityScore != null)
+    .map(t => ({
+      symbol: t.tradingSymbol,
+      score: t.intelligence.opportunityScore,
+      pnl: t.pnl,
+      pnlPct: pnlPct(t),
+      strategy: t.strategyName || null,
+    }));
+  const withPct = scatter.filter(p => p.pnlPct != null);
+  const r = pearson(withPct.map(p => p.score), withPct.map(p => p.pnlPct));
+
+  // Regime performance
+  const tagged = completed.filter(t => t.intelligence.vixAtEntry != null && t.intelligence.marketRegime);
+  const regimes = VIX_BANDS.map(band => ({
+    regime: band,
+    ...computeMetrics(tagged.filter(t => t.intelligence.marketRegime === band)),
+  }));
+
+  // Strategy x regime
+  const combos = new Map();
+  tagged.forEach(t => {
+    const key = `${t.strategyName || 'Unknown'}||${t.intelligence.marketRegime}`;
+    if (!combos.has(key)) combos.set(key, []);
+    combos.get(key).push(t);
+  });
+  const strategyRegime = [...combos.entries()]
+    .map(([key, list]) => {
+      const [strategy, regime] = key.split('||');
+      return { strategy, regime, ...computeMetrics(list) };
+    })
+    .sort((a, b) => b.avgPnl - a.avgPnl);
+  const ranked = strategyRegime.filter(c => c.count >= 2);
+  const bestCombo  = ranked.length ? ranked[0] : null;
+  const worstCombo = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+
+  // Holding period
+  const timed = completed.map(t => ({ t, days: holdingDays(t) })).filter(x => x.days != null);
+  const buckets = HOLD_BUCKETS.map((b, i) => {
+    const min = i === 0 ? -Infinity : HOLD_BUCKETS[i - 1].maxDays;
+    const list = timed.filter(x => x.days >= min && x.days < b.maxDays).map(x => x.t);
+    return { bucket: b.bucket, label: b.label, ...computeMetrics(list) };
+  });
+  const avgDays = (list) => list.length
+    ? parseFloat((list.reduce((s, x) => s + x.days, 0) / list.length).toFixed(1))
+    : null;
+
+  return {
+    completedCount: completed.length,
+    openCount: intel.filter(t => t.status === 'OPEN').length,
+    unlockThreshold: 20,
+    scoreOutcome: {
+      points: scatter,
+      correlation: r,
+      correlationLabel: correlationLabel(r, withPct.length),
+    },
+    regimePerformance: {
+      regimes,
+      untaggedCount: completed.length - tagged.length,
+    },
+    strategyRegime: { combos: strategyRegime, best: bestCombo, worst: worstCombo },
+    holdingPeriod: {
+      buckets,
+      avgDaysWinners: avgDays(timed.filter(x => x.t.pnl > 0)),
+      avgDaysLosers:  avgDays(timed.filter(x => x.t.pnl <= 0)),
+      untimedCount: completed.length - timed.length,
+    },
   };
 }
 
@@ -97,6 +216,26 @@ class AttributionService {
       return { success: false, message: err.message };
     }
   }
+
+  getOutcomes(profile = 'amol') {
+    try {
+      const tradesPath = path.join(__dirname, '../../profiles', profile, 'trades.json');
+      if (!fs.existsSync(tradesPath)) {
+        return { success: false, message: 'No trades file found for profile' };
+      }
+      const trades = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
+      return {
+        success: true,
+        data: { generatedAt: new Date().toISOString(), dataSource: 'LIVE', ...computeOutcomeAnalysis(trades) },
+      };
+    } catch (err) {
+      logger.error('[attribution] getOutcomes error:', err.message);
+      return { success: false, message: err.message };
+    }
+  }
 }
 
-module.exports = new AttributionService();
+
+const instance = new AttributionService();
+instance.computeOutcomeAnalysis = computeOutcomeAnalysis;
+module.exports = instance;

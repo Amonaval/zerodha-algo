@@ -14,3 +14,15 @@ exports.getAttribution = (req, res) => {
   if (!result.success) return res.status(400).json(result);
   res.json(result);
 };
+
+exports.getOutcomes = (req, res) => {
+  const profile = req.query.profile || 'amol';
+
+  if (isDemoMode()) {
+    return res.json(mockService.getOutcomeAnalysis());
+  }
+
+  const result = attributionService.getOutcomes(profile);
+  if (!result.success) return res.status(400).json(result);
+  res.json(result);
+};
