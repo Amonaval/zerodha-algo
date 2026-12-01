@@ -73,9 +73,17 @@ class TodayService {
       profile,
       watchlistCount: symbols.length,
       needAttention, unchanged, pending,
+      unchangedCount: unchanged.length,
+      asOf: snap?.symbols ? this._latestDate(symbols, snap, 'candleDate') : null,
+      previousAsOf: snap?.symbols ? this._latestDate(symbols, snap, 'prevCandleDate') : null,
       snapshot: snap ? { date: snap.date, generatedAt: snap.generatedAt } : null,
       market, research,
     };
+  }
+
+  _latestDate(symbols, snap, field) {
+    const dates = symbols.map(s => snap.symbols[s]?.[field]).filter(Boolean).sort();
+    return dates.length ? dates[dates.length - 1] : null;
   }
 
   async _market() {

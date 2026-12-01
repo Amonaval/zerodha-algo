@@ -1009,4 +1009,4 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 
 **What to test:** empty list → prompt; add SBIN/INFY/TCS → one needs attention, two are "unchanged"; remove all; add an unknown symbol in live mode; stop the backend and expect the Retry banner.
 
-**Config:** none. API: `GET /api/today?profile=<name>`. Research candidates exclude stocks already on your list. Snapshots written before this step are refreshed automatically on first load.
+**Config:** none. API: `GET /api/today?profile=<name>` — besides `needAttention`, `unchanged`, `pending` it returns `unchangedCount`, `asOf` (latest close compared) and `previousAsOf` (the close before it) (Step 4). Research candidates exclude stocks already on your list. Snapshots written before this step are refreshed automatically on first load.

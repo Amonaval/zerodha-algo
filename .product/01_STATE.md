@@ -1,6 +1,6 @@
 # Current State — What's Built and Working
 
-*Last updated: 1 Dec 2026 — through V1 Step 3 (TODAY screen). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
+*Last updated: 1 Dec 2026 — through V1 Step 4 (What Changed on watchlist). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
 
 ## Product Direction (Updated Nov 2026)
 
@@ -248,7 +248,7 @@ Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 
 - **Active profile** on the client: `client/src/services/activeProfile.js` (localStorage, default `amol`); sign-up/switching planned for Step 7.
 
 ### Known gaps / pending
-- Today page and My Stocks not yet browser-verified after Step 3; Step 3 may be uncommitted.
+- Today page and My Stocks not yet browser-verified.
 - Regime recommendation copy ("most setups have a reasonable edge") is an unsupported claim — Step 6 trust audit.
 - Telegram brief is still global, not per-profile (Step 5). No sign-up, usage events or deployment (Step 7).
 

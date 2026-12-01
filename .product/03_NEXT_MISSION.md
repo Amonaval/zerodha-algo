@@ -10,9 +10,9 @@ Active plan: `.plans/V1_EXECUTION_PLAN.md` (7 steps; stop after Step 7, release 
 |---------|--------|
 | 1 Nav + Research Priority copy | ✅ Done |
 | 2 My Stocks + shared daily snapshot | ✅ Done |
-| 3 TODAY screen (`/api/today`) | ✅ Built — browser verification + commit pending |
-| 4 What Changed on watchlist | Mostly covered by snapshot `prevState`; polish only |
-| **5 Per-profile brief + Telegram, materiality gate** | **▶ NEXT after confirming Step 3** |
+| 3 TODAY screen (`/api/today`) | ✅ Done, committed (browser check pending) |
+| 4 What Changed on watchlist | ✅ Done — `/api/today` returns `unchangedCount`, `asOf`, `previousAsOf`; verified in demo (8 stocks: 2 need attention, 6 unchanged). Browser check pending |
+| **5 Per-profile brief + Telegram, materiality gate** | **▶ NEXT** |
 | 6 Trust audit | Planned |
 | 7 Sign-up/invite, usage events, deploy | Planned |
 

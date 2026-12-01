@@ -121,8 +121,8 @@ Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The oppor
 | 1 | Nav regroup + Research Priority copy | ✅ Done |
 | 2 | My Stocks watchlist + shared daily snapshot (`snapshot.service.js`) | ✅ Done |
 | — | Paper portfolio with virtual money (`/api/paper`), per-page help panels, heatmap Yahoo fallback, demo/live data separation | ✅ Done |
-| 3 | TODAY screen — `GET /api/today`, needs-attention / unchanged / research candidates | ✅ Built (uncommitted at time of writing, browser check pending) |
-| 4 | What Changed on watchlist | Mostly covered: snapshot entries carry `prevState` (previous close); remaining polish only |
+| 3 | TODAY screen — `GET /api/today`, needs-attention / unchanged / research candidates | ✅ Built (committed; browser check pending) |
+| 4 | What Changed on watchlist | ✅ Done — `/api/today` adds `unchangedCount`, `asOf`, `previousAsOf` on top of snapshot `prevState` diff |
 | 5 | Per-profile brief + Telegram with materiality gate | Planned |
 | 6 | Trust audit (unsupported claims, labels, footer) | Planned |
 | 7 | Sign-up/invite codes, `/api/events` usage log, deploy | Planned |
