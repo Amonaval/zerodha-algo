@@ -1,6 +1,6 @@
 # Current State — What's Built and Working
 
-*Last updated: November 2026 — Post Reorientation*
+*Last updated: 1 Dec 2026 — through V1 Step 3 (TODAY screen). Older sections below describe Nov 2026 missions; the V1 section is the newest.*
 
 ## Product Direction (Updated Nov 2026)
 
@@ -73,7 +73,7 @@ The platform is fully functional in demo/paper trading mode. No real money execu
 
 | Page | Route | Component | What It Shows |
 |------|-------|-----------|---------------|
-| Dashboard | `/` | `Dashboard.js` | Watchlist with live prices, indicators, strategy signals |
+| Dashboard | `/dashboard` | `Dashboard.js` | Watchlist with live prices, indicators, strategy signals |
 | Stock Filter | `/filter` | `StockFilter.js` | Filter stocks by RSI, volume, buyer ratio, price range |
 | Strategies | `/strategies` | `StrategyBuilder.js` | Create, activate, deactivate, delete strategies |
 | Trade History | `/trades` | `TradeHistory.js` | All executed trades (paper + real) with P&L |
@@ -229,6 +229,28 @@ Every intelligence-sourced paper trade now stores full entry context.
 - 15 existing demo trades retroactively seeded with intelligence metadata across all 4 score bands (scores 38–82)
 
 ---
+
+---
+
+## V1 Layer (Dec 2026) — newest, read this first
+
+Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 testers.
+
+- **Nav** regrouped: Today · My Stocks (My Stocks, Portfolio, Alerts) · Discover (Research Priority, Scanner, Order Radar, Heatmap, Filter) · Advanced (collapsible) · Settings. Score is labelled "Research Priority", not a buy/sell signal.
+- **My Stocks** (`/my-stocks`, `MyStocks.js`): watchlist per profile (`profiles/{name}/watchlists.json`, cap 25) via `GET/POST/DELETE /api/profiles/:name/watchlist` (`watchlist.controller.js`). Table with state, as-of close, Why? drill-down.
+- **Shared daily snapshot** (`snapshot.service.js`): union of all watchlists + holdings → one Yahoo v8 daily-candle pull per symbol (live) or deterministic mock (demo) → `data/snapshots/{demo,live}/YYYY-MM-DD.json`. Entry = `state`, `prevState` (previous close), summary, signals, technicals, keyLevels, sector. Cron 8:30 and 16:30 IST Mon–Fri, once at startup if none today, on-demand `ensureSymbol()` when a symbol is added. Last good entry kept on fetch failure. 14 files retained.
+- **TODAY screen** (`/`, `IntelligenceHome.js`, `GET /api/today?profile=`, `today.service.js`): market strip (NIFTY, BANK NIFTY, VIX regime, sentiment) → "N need attention" (HIGH/MEDIUM change vs previous close, with Why?) → "M unchanged" → up to 3 research candidates outside the watchlist → collapsed "More market detail" (Sectors, Top Setups, Scan Summary, global What Changed) → Advanced tools tiles. Empty watchlist shows an "Add stocks" prompt. Old snapshots lacking `prevState` auto-refresh once.
+- **Demo vs live data separation**: `backend/utils/profile-paths.js` — demo reads/writes `trades.demo.json`, `holdings.demo.json`; live uses `trades.json`, `holdings.json`. Never read `profiles/*/trades.json` directly. Runtime demo toggle resets caches in `demo.controller.js`.
+- **Portfolio holdings editor** (`HoldingsEditor.js`) on `/portfolio`; portfolio intelligence reads mode-aware holdings.
+- **Paper portfolio** (`/api/paper`, `paper-portfolio.service.js`, `PaperPortfolio.js` in Trade Journal): virtual capital, open/edit/close/delete paper trades with live prices, cash/realised/unrealised P&L.
+- **In-app help**: collapsed "How it works" panel per page (`components/Help/PageHelp.js`, text in `helpContent.js`) incl. Scanner watch and Order Radar explanations.
+- **Heatmap**: live mode falls back to Yahoo sector indices; real error states; resets on demo/live switch.
+- **Active profile** on the client: `client/src/services/activeProfile.js` (localStorage, default `amol`); sign-up/switching planned for Step 7.
+
+### Known gaps / pending
+- Today page and My Stocks not yet browser-verified after Step 3; Step 3 may be uncommitted.
+- Regime recommendation copy ("most setups have a reasonable edge") is an unsupported claim — Step 6 trust audit.
+- Telegram brief is still global, not per-profile (Step 5). No sign-up, usage events or deployment (Step 7).
 
 ## Known Limitations / Not Working
 

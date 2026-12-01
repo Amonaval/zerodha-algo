@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, Chip, Divider,
-  Button, Alert, Skeleton, Paper, Tooltip, List, ListItem,
+  Button, Alert, Skeleton, Paper, Collapse, Tooltip, List, ListItem,
   ListItemText, ListItemIcon
 } from '@mui/material';
 import {
-  TrendingUp, TrendingDown, TrendingFlat, Search, Radar as RadarIcon,
+  TrendingUp, TrendingFlat, Search, Radar as RadarIcon,
   GridView, NotificationsActive, ArrowForward, LightbulbOutlined,
-  ChangeHistory, WbSunny, AccessTime, Refresh, ErrorOutline,
-  WarningAmber, InfoOutlined, FiberNewOutlined
+  WbSunny, AccessTime, Refresh, ErrorOutline, WarningAmber,
+  ExpandMore, ExpandLess, ChangeHistory, InfoOutlined, FiberNewOutlined
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import apiService from '../../services/api.service';
+import { getActiveProfile } from '../../services/activeProfile';
 
 // ── small shared atoms ──────────────────────────────────────────────────────
 
@@ -50,25 +51,203 @@ function SectionLabel({ children }) {
   );
 }
 
-// ── Morning Brief card ──────────────────────────────────────────────────────
+// ── Market strip ────────────────────────────────────────────────────────────
 
-function IndexRow({ label, data }) {
+function IndexInline({ label, data }) {
   if (!data) return null;
   const up = data.changePct >= 0;
   return (
-    <Box display="flex" justifyContent="space-between" alignItems="center">
+    <Box display="flex" gap={0.75} alignItems="baseline">
       <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Box display="flex" gap={1} alignItems="center">
-        <Typography variant="caption" fontWeight="bold">
-          {data.price?.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+      <Typography variant="body2" fontWeight="bold">
+        {data.price?.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+      </Typography>
+      <Typography variant="caption" fontWeight="bold" color={up ? 'success.light' : 'error.light'}>
+        {up ? '+' : ''}{data.changePct?.toFixed(2)}%
+      </Typography>
+    </Box>
+  );
+}
+
+function MarketStrip({ market }) {
+  if (!market) return null;
+  const { nifty, bankNifty, regime, marketSentiment, marketDataSource } = market;
+  return (
+    <Paper variant="outlined" sx={{ p: 1.5, mb: 2.5 }}>
+      <Box display="flex" gap={3} alignItems="center" flexWrap="wrap">
+        <IndexInline label="NIFTY 50" data={nifty} />
+        <IndexInline label="BANK NIFTY" data={bankNifty} />
+        <Box display="flex" gap={0.75} alignItems="center">
+          <Typography variant="caption" color="text.secondary">India VIX</Typography>
+          <Typography variant="body2" fontWeight="bold">{regime?.vix?.toFixed(1) ?? '—'}</Typography>
+          <RegimePill condition={regime?.condition} />
+          {regime?.trend && regime.trend !== 'STABLE' && (
+            <Chip label={regime.trend === 'RISING' ? 'VIX ↑' : 'VIX ↓'} size="small" variant="outlined"
+              color={regime.trend === 'RISING' ? 'warning' : 'success'} sx={{ fontSize: '0.65rem' }} />
+          )}
+        </Box>
+        <SentimentPill sentiment={marketSentiment} />
+        {marketDataSource && (
+          <Typography variant="caption" color="text.disabled" sx={{ ml: 'auto' }}>{marketDataSource}</Typography>
+        )}
+      </Box>
+      {regime?.recommendation && (
+        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+          {regime.recommendation}
         </Typography>
-        <Typography variant="caption" color={up ? 'success.light' : 'error.light'} fontWeight="bold">
-          {up ? '+' : ''}{data.changePct?.toFixed(2)}%
+      )}
+    </Paper>
+  );
+}
+
+// ── Needs attention ─────────────────────────────────────────────────────────
+
+const SIG_COLOR = { high: '#ef5350', medium: '#ffa726', low: '#757575' };
+const SIGNAL_COLOR = { positive: 'success', risk: 'error', neutral: 'default' };
+const CHANGE_TYPE_LABEL = {
+  rsi_zone: 'RSI', volume_band: 'Volume', trend_bias: 'Trend', macd_flip: 'MACD', vwap_cross: 'VWAP',
+};
+
+function AttentionItem({ item }) {
+  const [open, setOpen] = useState(false);
+  const top = item.events[0];
+  const up = item.changePct >= 0;
+  return (
+    <Box sx={{ py: 1.25 }}>
+      <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+        {top.significance === 'high'
+          ? <ErrorOutline sx={{ fontSize: 17, color: SIG_COLOR.high }} />
+          : <WarningAmber sx={{ fontSize: 17, color: SIG_COLOR.medium }} />}
+        <Typography fontWeight="bold">{item.symbol}</Typography>
+        {item.sector && <Typography variant="caption" color="text.disabled">{item.sector}</Typography>}
+        <Typography variant="body2">₹{item.price?.toLocaleString('en-IN')}</Typography>
+        <Typography variant="caption" fontWeight="bold" color={up ? 'success.light' : 'error.light'}>
+          {up ? '+' : ''}{item.changePct}%
+        </Typography>
+        <Box flexGrow={1} />
+        <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />}
+          onClick={() => setOpen(o => !o)} sx={{ textTransform: 'none' }}>Why?</Button>
+      </Box>
+      <Box sx={{ pl: 3.5 }}>
+        {item.events.map(e => (
+          <Box key={e.changeType} display="flex" gap={0.75} alignItems="flex-start" mt={0.5}>
+            <Chip label={CHANGE_TYPE_LABEL[e.changeType] || e.changeType} size="small"
+              sx={{ fontSize: '0.6rem', height: 16, bgcolor: 'rgba(255,255,255,0.08)', color: SIG_COLOR[e.significance] }} />
+            <Typography variant="caption" color={e.significance === 'low' ? 'text.disabled' : 'text.secondary'}>
+              {e.detail}
+            </Typography>
+          </Box>
+        ))}
+        <Collapse in={open} unmountOnExit>
+          <Box sx={{ mt: 1.25 }}>
+            <Typography variant="body2" sx={{ mb: 0.75 }}>{item.summary}</Typography>
+            {item.signals.map((sg, i) => (
+              <Box key={i} sx={{ mb: 0.5 }}>
+                <Chip size="small" label={sg.label} color={SIGNAL_COLOR[sg.type]} variant="outlined" sx={{ mr: 1 }} />
+                <Typography variant="caption" color="text.secondary">{sg.detail}</Typography>
+              </Box>
+            ))}
+          </Box>
+        </Collapse>
+        <Typography variant="caption" color="text.disabled" display="block" mt={0.5}>
+          Close of {item.asOf} vs {item.previousAsOf} · {item.source}
         </Typography>
       </Box>
     </Box>
   );
 }
+
+function AttentionSection({ data }) {
+  const n = data.needAttention.length;
+  return (
+    <Card sx={{ mb: 2.5 }}>
+      <CardContent>
+        <SectionLabel>{n > 0 ? `${n} of your stocks need attention` : 'Your stocks'}</SectionLabel>
+        {n === 0 && data.unchanged.length + data.pending.length > 0 && (
+          <Typography variant="body2" color="text.secondary">
+            Nothing material changed since the previous close. That is a result, not a gap — nothing here needs your time today.
+          </Typography>
+        )}
+        {data.needAttention.map((it, i) => (
+          <React.Fragment key={it.symbol}>
+            {i > 0 && <Divider />}
+            <AttentionItem item={it} />
+          </React.Fragment>
+        ))}
+        {data.unchanged.length > 0 && (
+          <Box mt={n > 0 ? 1.5 : 1}>
+            <Typography variant="body2" color="text.secondary">
+              {n > 0 ? `${data.unchanged.length} other` : `${data.unchanged.length}`} of your stocks — nothing material changed
+            </Typography>
+            <Typography variant="caption" color="text.disabled">{data.unchanged.join(' · ')}</Typography>
+          </Box>
+        )}
+        {data.pending.length > 0 && (
+          <Typography variant="caption" color="text.disabled" display="block" mt={1}>
+            Waiting for data on {data.pending.join(', ')} — it will appear after the next update.
+          </Typography>
+        )}
+        {data.snapshot && (
+          <Typography variant="caption" color="text.disabled" display="block" mt={1}>
+            Based on daily closes · updated {new Date(data.snapshot.generatedAt).toLocaleString('en-IN')}
+          </Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function EmptyWatchlist() {
+  const navigate = useNavigate();
+  return (
+    <Card sx={{ mb: 2.5 }}>
+      <CardContent>
+        <Typography variant="subtitle1" fontWeight="bold" gutterBottom>Add the stocks you follow</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Each morning this page tells you which of your stocks changed in a way worth your time —
+          and which didn't need a look. Start with a few you already own or track.
+        </Typography>
+        <Button variant="contained" onClick={() => navigate('/my-stocks')}>Add stocks</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Research candidates ─────────────────────────────────────────────────────
+
+function ResearchSection({ research }) {
+  const navigate = useNavigate();
+  if (!research?.length) return null;
+  return (
+    <Card sx={{ mb: 2.5 }}>
+      <CardContent>
+        <Box display="flex" alignItems="center" gap={1} mb={1}>
+          <LightbulbOutlined sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
+          <SectionLabel>{research.length} research candidates outside your list</SectionLabel>
+        </Box>
+        {research.map((r, i) => (
+          <Box key={r.symbol} sx={{ py: 0.75 }}>
+            {i > 0 && <Divider sx={{ mb: 0.75 }} />}
+            <Box display="flex" gap={1} alignItems="center">
+              <Typography fontWeight="bold">{r.symbol}</Typography>
+              <Chip label={`Research priority ${r.score}`} size="small" variant="outlined" sx={{ fontSize: '0.65rem' }} />
+            </Box>
+            {r.reasons.map((reason, j) => (
+              <Typography key={j} variant="caption" color="text.secondary" display="block">{reason}</Typography>
+            ))}
+          </Box>
+        ))}
+        <Typography variant="caption" color="text.disabled" display="block" mt={1}>
+          Worth a few minutes of research — not a buy or sell signal.
+        </Typography>
+        <Button size="small" endIcon={<ArrowForward />} onClick={() => navigate('/opportunities')}
+          sx={{ textTransform: 'none', mt: 0.5 }}>See all research priorities</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Morning Brief card ──────────────────────────────────────────────────────
 
 function MorningBriefCard({ brief, loading, onRetry }) {
   const navigate = useNavigate();
@@ -103,7 +282,7 @@ function MorningBriefCard({ brief, loading, onRetry }) {
     </Card>
   );
 
-  const { regime, marketSentiment, breadth, sectorLeaders = [], sectorLaggers = [], noSetup, dataSource, nifty, bankNifty, marketDataSource } = brief;
+  const { breadth, sectorLeaders = [], sectorLaggers = [], noSetup, dataSource, marketDataSource } = brief;
 
   return (
     <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -111,7 +290,7 @@ function MorningBriefCard({ brief, loading, onRetry }) {
         <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1.5}>
           <Box display="flex" alignItems="center" gap={1}>
             <WbSunny sx={{ color: 'warning.main', fontSize: '1.1rem' }} />
-            <Typography variant="subtitle1" fontWeight="bold">Morning Brief</Typography>
+            <Typography variant="subtitle1" fontWeight="bold">Sectors</Typography>
           </Box>
           <Tooltip title={marketDataSource ?? 'Live data'}>
             <Chip
@@ -126,46 +305,11 @@ function MorningBriefCard({ brief, loading, onRetry }) {
           </Tooltip>
         </Box>
 
-        {/* NIFTY + BANK NIFTY */}
-        {(nifty || bankNifty) && (
-          <Box mb={1.5} sx={{ bgcolor: 'rgba(255,255,255,0.04)', borderRadius: 1, p: 1 }}>
-            {nifty    && <IndexRow label="NIFTY 50"    data={nifty} />}
-            {bankNifty && <IndexRow label="BANK NIFTY" data={bankNifty} />}
-          </Box>
-        )}
-
-        {/* VIX + Regime */}
-        <Box display="flex" alignItems="center" gap={1} mb={1.5} flexWrap="wrap">
-          <Typography variant="body2" color="text.secondary">India VIX</Typography>
-          <Typography variant="body1" fontWeight="bold">{regime?.vix?.toFixed(1) ?? '—'}</Typography>
-          <RegimePill condition={regime?.condition} />
-          {regime?.trend && regime.trend !== 'STABLE' && (
-            <Chip
-              label={regime.trend === 'RISING' ? 'VIX ↑' : 'VIX ↓'}
-              size="small"
-              color={regime.trend === 'RISING' ? 'warning' : 'success'}
-              variant="outlined"
-              sx={{ fontSize: '0.65rem' }}
-            />
-          )}
-        </Box>
-
-        {regime?.recommendation && (
-          <Typography variant="caption" color="text.secondary" display="block" mb={1.5}
-            sx={{ fontStyle: 'italic', borderLeft: '2px solid', borderColor: 'divider', pl: 1 }}>
-            {regime.recommendation}
+        {breadth && (
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
+            {breadth.advancing}↑ {breadth.declining}↓ of {breadth.total} sectors
           </Typography>
         )}
-
-        {/* Sentiment + Breadth */}
-        <Box display="flex" alignItems="center" gap={1.5} mb={1.5} flexWrap="wrap">
-          <SentimentPill sentiment={marketSentiment} />
-          {breadth && (
-            <Typography variant="caption" color="text.secondary">
-              {breadth.advancing}↑ {breadth.declining}↓ of {breadth.total} sectors
-            </Typography>
-          )}
-        </Box>
 
         {/* Sector Leaders */}
         {sectorLeaders.length > 0 && (
@@ -350,7 +494,7 @@ function ScanSummaryCard({ brief, loading }) {
 
 // ── What Changed card ───────────────────────────────────────────────────────
 
-const SIG_COLOR = {
+const OLD_SIG_COLOR = {
   high:   '#ef5350',
   medium: '#ffa726',
   low:    'text.secondary',
@@ -362,7 +506,7 @@ const SIG_ICON = {
   low:    <InfoOutlined   sx={{ fontSize: 15, color: '#757575' }} />,
 };
 
-const CHANGE_TYPE_LABEL = {
+const OLD_CHANGE_TYPE_LABEL = {
   rsi_zone:    'RSI',
   volume_band: 'Volume',
   trend_bias:  'Trend',
@@ -479,12 +623,12 @@ function WhatChangedCard() {
                         <Typography
                           variant="caption"
                           fontWeight="bold"
-                          sx={{ color: SIG_COLOR[c.significance] || 'text.primary', fontSize: '0.78rem' }}
+                          sx={{ color: OLD_SIG_COLOR[c.significance] || 'text.primary', fontSize: '0.78rem' }}
                         >
                           {c.symbol}
                         </Typography>
                         <Chip
-                          label={CHANGE_TYPE_LABEL[c.changeType] || c.changeType}
+                          label={OLD_CHANGE_TYPE_LABEL[c.changeType] || c.changeType}
                           size="small"
                           sx={{ fontSize: '0.6rem', height: 16, bgcolor: 'rgba(255,255,255,0.08)' }}
                         />
@@ -516,19 +660,33 @@ function WhatChangedCard() {
 
 export default function IntelligenceHome() {
   const navigate = useNavigate();
-  const [brief, setBrief] = useState(null);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [retryCount, setRetryCount] = useState(0);
+  const [error, setError] = useState(null);
+  const [showMore, setShowMore] = useState(false);
+  const [brief, setBrief] = useState(null);
+  const [briefLoading, setBriefLoading] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
+  // Legacy detail cards are fetched only when the section is opened.
+  const loadBrief = useCallback(() => {
+    setBriefLoading(true);
     apiService.get('/morning-brief')
       .then(r => setBrief(r.data?.data || null))
       .catch(() => setBrief(null))
-      .finally(() => setLoading(false));
-  }, [retryCount]);
+      .finally(() => setBriefLoading(false));
+  }, []);
+  useEffect(() => { if (showMore && !brief) loadBrief(); }, [showMore, brief, loadBrief]);
 
-  const handleRetry = () => setRetryCount(c => c + 1);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    apiService.get('/today', { params: { profile: getActiveProfile() } })
+      .then(r => setData(r.data?.data || null))
+      .catch(err => setError(err.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -536,91 +694,74 @@ export default function IntelligenceHome() {
 
   return (
     <Box>
-      {/* Page header */}
-      <Box mb={3}>
-        <Box display="flex" alignItems="center" gap={1} mb={0.5}>
-          <WbSunny sx={{ color: 'warning.main', fontSize: '1.3rem' }} />
-          <Typography variant="h5" fontWeight="bold">Today — what should you know this morning?</Typography>
+      <Box mb={3} display="flex" justifyContent="space-between" alignItems="flex-start">
+        <Box>
+          <Box display="flex" alignItems="center" gap={1} mb={0.5}>
+            <WbSunny sx={{ color: 'warning.main', fontSize: '1.3rem' }} />
+            <Typography variant="h5" fontWeight="bold">Today — what should you know this morning?</Typography>
+          </Box>
+          <Box display="flex" alignItems="center" gap={1}>
+            <AccessTime sx={{ fontSize: '0.9rem', color: 'text.secondary' }} />
+            <Typography variant="caption" color="text.secondary">{dateStr} · {timeStr} IST</Typography>
+          </Box>
         </Box>
-        <Box display="flex" alignItems="center" gap={1}>
-          <AccessTime sx={{ fontSize: '0.9rem', color: 'text.secondary' }} />
-          <Typography variant="caption" color="text.secondary">
-            {dateStr} · {timeStr} IST
-          </Typography>
-        </Box>
+        <Button size="small" startIcon={<Refresh />} onClick={load} disabled={loading} sx={{ textTransform: 'none' }}>
+          Refresh
+        </Button>
       </Box>
 
-      <Grid container spacing={2.5}>
+      {error && <Alert severity="warning" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ mb: 2.5 }}>{error}</Alert>}
 
-        {/* Row 1: three main cards */}
-        <Grid item xs={12} md={4}>
-          <MorningBriefCard brief={brief} loading={loading} onRetry={handleRetry} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <OpportunitiesCard brief={brief} loading={loading} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <ScanSummaryCard brief={brief} loading={loading} />
-        </Grid>
+      {loading && !data && (
+        <Box>
+          <Skeleton height={56} sx={{ mb: 1 }} />
+          <Skeleton height={140} sx={{ mb: 1 }} />
+          <Skeleton height={100} />
+        </Box>
+      )}
 
-        {/* What Changed — Mission 4 */}
-        <Grid item xs={12}>
-          <WhatChangedCard />
-        </Grid>
+      {data && (
+        <>
+          <MarketStrip market={data.market} />
+          {data.watchlistCount === 0 ? <EmptyWatchlist /> : <AttentionSection data={data} />}
+          <ResearchSection research={data.research} />
+        </>
+      )}
 
-        {/* Quick access tiles */}
-        <Grid item xs={12}>
-          <SectionLabel>Advanced Tools</SectionLabel>
-          <Grid container spacing={1.5}>
-            {[
-              { label: 'Scanner',       desc: 'Template-based scans',          icon: <Search fontSize="small" />,             path: '/scanner' },
-              { label: 'Order Radar',   desc: 'Buyer/seller imbalance',        icon: <RadarIcon fontSize="small" />,          path: '/radar' },
-              { label: 'Sector Heatmap',desc: 'Sector performance grid',       icon: <GridView fontSize="small" />,           path: '/heatmap' },
-              { label: 'Strategies',    desc: 'Builder + paper trading',       icon: <TrendingUp fontSize="small" />,         path: '/strategies' },
-              { label: 'Backtest',      desc: 'Strategy simulation',           icon: <TrendingFlat fontSize="small" />,       path: '/backtest' },
-              { label: 'Alerts',        desc: 'Price & indicator watches',     icon: <NotificationsActive fontSize="small" />,path: '/alerts' },
-            ].map(item => (
-              <Grid item xs={6} sm={4} md={2} key={item.label}>
-                <Paper
-                  onClick={() => navigate(item.path)}
-                  sx={{ p: 1.5, cursor: 'pointer', textAlign: 'center',
-                    '&:hover': { bgcolor: 'action.hover' }, transition: 'background 0.15s' }}
-                >
-                  <Box sx={{ color: 'primary.main', mb: 0.5 }}>{item.icon}</Box>
-                  <Typography variant="caption" fontWeight="bold" display="block">{item.label}</Typography>
-                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>{item.desc}</Typography>
-                </Paper>
-              </Grid>
-            ))}
+      <Box sx={{ mb: 2.5 }}>
+        <Button size="small" onClick={() => setShowMore(v => !v)} sx={{ textTransform: 'none' }}
+          endIcon={showMore ? <ExpandLess /> : <ExpandMore />}>
+          More market detail (sectors, setups, scans, what changed)
+        </Button>
+        <Collapse in={showMore} unmountOnExit>
+          <Grid container spacing={2.5} sx={{ mt: 0 }}>
+            <Grid item xs={12} md={4}><MorningBriefCard brief={brief} loading={briefLoading} onRetry={loadBrief} /></Grid>
+            <Grid item xs={12} md={4}><OpportunitiesCard brief={brief} loading={briefLoading} /></Grid>
+            <Grid item xs={12} md={4}><ScanSummaryCard brief={brief} loading={briefLoading} /></Grid>
+            <Grid item xs={12}><WhatChangedCard /></Grid>
           </Grid>
-        </Grid>
+        </Collapse>
+      </Box>
 
-        {/* Mission roadmap strip */}
-        <Grid item xs={12}>
-          <SectionLabel>Roadmap</SectionLabel>
-          <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
-            {[
-              { label: '✓ Morning Brief',       done: true  },
-              { label: '✓ Opportunities',        done: true  },
-              { label: '✓ Why This Stock',       done: true  },
-              { label: '✓ What Changed',         done: true  },
-              { label: 'Historical Evidence',    done: false },
-              { label: 'Portfolio Intelligence', done: false },
-            ].map((m, i) => (
-              <React.Fragment key={m.label}>
-                {i > 0 && <Typography color="text.disabled" sx={{ fontSize: '0.8rem' }}>→</Typography>}
-                <Chip
-                  label={m.label}
-                  size="small"
-                  variant={m.done ? 'filled' : 'outlined'}
-                  color={m.done ? 'success' : 'default'}
-                  sx={{ fontSize: '0.68rem', opacity: m.done ? 1 : 0.45 }}
-                />
-              </React.Fragment>
-            ))}
-          </Box>
-        </Grid>
-
+      <SectionLabel>Advanced tools</SectionLabel>
+      <Grid container spacing={1.5}>
+        {[
+          { label: 'Scanner',        desc: 'Template-based scans',      icon: <Search fontSize="small" />,              path: '/scanner' },
+          { label: 'Order Radar',    desc: 'Buyer/seller imbalance',    icon: <RadarIcon fontSize="small" />,           path: '/radar' },
+          { label: 'Sector Heatmap', desc: 'Sector performance grid',   icon: <GridView fontSize="small" />,            path: '/heatmap' },
+          { label: 'Strategies',     desc: 'Builder + paper trading',   icon: <TrendingUp fontSize="small" />,          path: '/strategies' },
+          { label: 'Backtest',       desc: 'Strategy simulation',       icon: <TrendingFlat fontSize="small" />,        path: '/backtest' },
+          { label: 'Alerts',         desc: 'Price & indicator watches', icon: <NotificationsActive fontSize="small" />, path: '/alerts' },
+        ].map(item => (
+          <Grid item xs={6} sm={4} md={2} key={item.label}>
+            <Paper onClick={() => navigate(item.path)}
+              sx={{ p: 1.5, cursor: 'pointer', textAlign: 'center', '&:hover': { bgcolor: 'action.hover' }, transition: 'background 0.15s' }}>
+              <Box sx={{ color: 'primary.main', mb: 0.5 }}>{item.icon}</Box>
+              <Typography variant="caption" fontWeight="bold" display="block">{item.label}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>{item.desc}</Typography>
+            </Paper>
+          </Grid>
+        ))}
       </Grid>
     </Box>
   );

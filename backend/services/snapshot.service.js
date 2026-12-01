@@ -83,6 +83,8 @@ class SnapshotService {
     const ev = evidenceService._computeEvidence(symbol, symbol, history, ohlc, 'snapshot', { noVwap: true });
     const last = candles[candles.length - 1];
     const prev = candles[candles.length - 2];
+    // State as of the previous close, so "what changed" works from a single pull.
+    const prevEv = evidenceService._computeEvidence(symbol, symbol, history.slice(0, -1), ohlc.slice(0, -1), 'snapshot', { noVwap: true });
     return {
       symbol,
       price: ev.price,
@@ -91,6 +93,8 @@ class SnapshotService {
       fetchedAt: new Date().toISOString(),
       source,
       state: computeMarketState(symbol, ev.technicals, ev.price),
+      prevState: computeMarketState(symbol, prevEv.technicals, prevEv.price),
+      prevCandleDate: prev.date,
       summary: ev.summary,
       signals: ev.signals,
       technicals: ev.technicals,

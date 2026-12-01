@@ -2,19 +2,29 @@
 
 *Updated Nov 2026 — Product Reorientation. See `ALGO_X_PRODUCT_REORIENTATION_AND_EXECUTION_PLAN.md`.*
 
-## Just Completed (this session)
+## ▶ Current Direction: V1 (Dec 2026)
 
-**Demo Infrastructure, Trade Journal UI, Backtesting Engine, Dashboard P&L Chart, Browser Notifications** — all done. See `01_STATE.md` for full details.
+Active plan: `.plans/V1_EXECUTION_PLAN.md` (7 steps; stop after Step 7, release to 20–50 testers, observe 30 days, then decide the next mission from data). Missions 0–7 and P1/P2 below are complete; they are the foundation V1 packages.
+
+| V1 Step | Status |
+|---------|--------|
+| 1 Nav + Research Priority copy | ✅ Done |
+| 2 My Stocks + shared daily snapshot | ✅ Done |
+| 3 TODAY screen (`/api/today`) | ✅ Built — browser verification + commit pending |
+| 4 What Changed on watchlist | Mostly covered by snapshot `prevState`; polish only |
+| **5 Per-profile brief + Telegram, materiality gate** | **▶ NEXT after confirming Step 3** |
+| 6 Trust audit | Planned |
+| 7 Sign-up/invite, usage events, deploy | Planned |
+
+Also done outside the numbered steps: paper portfolio (`/api/paper`), in-app help panels, heatmap fix, demo/live data separation. See `.product/01_STATE.md` (V1 Layer) and `.plans/HANDOVER_NEXT_SESSION.md`.
+
+Do not build payments, multi-tenancy, mobile, ML prediction, chatbot, new indicators, options or broker execution (V1 out-of-scope list).
 
 ---
 
-## Current Direction: Reorientation to Market Intelligence
+## Earlier Direction: Reorientation to Market Intelligence (Nov 2026)
 
-The product is shifting from "algo trading platform" to "personal Indian market intelligence engine."
-
-Primary user question: **"What deserves my attention today, and why?"**
-
-Do not build new trading features until Mission 0–3 are validated.
+The product shifted from "algorithmic trading platform" to "personal Indian market intelligence engine." Primary user question: **"What deserves my attention today, and why?"**
 
 ---
 

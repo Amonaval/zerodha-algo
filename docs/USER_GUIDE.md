@@ -996,3 +996,17 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 **Sector Heatmap:** Demo shows sample sectors. Live uses Kite stock quotes when connected, otherwise real sector-index changes from Yahoo Finance (no stock drill-down). Failures now show an error with a Refresh hint instead of "Loading…" forever.
 
 **Test:** Live → Journal: buy INFY ×5 at market, edit the stop loss, sell, check cash/realised P&L, delete the trade and confirm cash restores. Try an unknown symbol (rejected) and qty too large (cash error). Heatmap: both modes show tiles. Open each page and expand the help panel.
+
+---
+
+## 22. Today screen (V1 Step 3)
+
+**What it does:** the home page answers "what should I know this morning?" in one scroll: a market strip (NIFTY, BANK NIFTY, India VIX regime), then *N of your stocks need attention* (each with what changed and a **Why?** drill-down), then *M of your stocks — nothing material changed*, then up to 3 research candidates from outside your list. A stock needs attention only on a HIGH or MEDIUM change (RSI zone extreme, trend flip, MACD flip, volume spike) between the previous close and the latest close; LOW changes are shown under a stock but never surface it alone.
+
+**How to use:** open the app (Today is `/`). Add stocks first in My Stocks — an empty list shows an "Add stocks" prompt. Click **Why?** for the summary and signals. "Close of X vs Y" shows exactly which two days were compared.
+
+**Demo mode:** works without Kite. Synthetic candles are deterministic, so the same symbols give the same changes (e.g. SBIN → RSI into extreme oversold). Market strip uses Yahoo Finance in both modes.
+
+**What to test:** empty list → prompt; add SBIN/INFY/TCS → one needs attention, two are "unchanged"; remove all; add an unknown symbol in live mode; stop the backend and expect the Retry banner.
+
+**Config:** none. API: `GET /api/today?profile=<name>`. Research candidates exclude stocks already on your list. Snapshots written before this step are refreshed automatically on first load.

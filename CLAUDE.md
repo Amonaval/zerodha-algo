@@ -18,6 +18,20 @@ Before making any change, read:
 - `.product/01_STATE.md` — what's built and working
 - `.product/03_NEXT_MISSION.md` — what we're building next
 - `.engineering/MODULE_INDEX.md` — where every file lives
+- `.plans/V1_EXECUTION_PLAN.md` — the active V1 plan (Steps 1–7) and `.plans/HANDOVER_NEXT_SESSION.md` if present
+
+## Documentation Sync Rule (MANDATORY — added Dec 2026)
+
+Docs lagged the code for many sessions, so the next session worked from wrong context. **Before ending any session or committing, update every doc the change touches. A change is not done until these are current:**
+
+1. `CLAUDE.md` — nav structure, mission/step status, architecture paragraph, "What Does Not Exist", any new rule or gotcha.
+2. `.product/01_STATE.md` — what is built and working (new services, pages, endpoints, behaviour).
+3. `.product/03_NEXT_MISSION.md` — mark the finished mission/step, state what is next and what is pending validation.
+4. `.engineering/MODULE_INDEX.md` — every new/renamed/removed file (controller, route, service, util, component) with a one-line role.
+5. `docs/USER_GUIDE.md` — section per feature (also required by the Feature Shipping Checklist).
+6. `.plans/HANDOVER_NEXT_SESSION.md` — overwrite with done / not done / gotchas for the next session.
+
+If a doc is stale for something you did not change, fix it anyway or list it in the handover. Never remove implemented UI without asking — collapse it instead. Never commit unless the user asks.
 
 ## Key Rules
 
@@ -48,7 +62,7 @@ Access: Frontend http://localhost:3000 | Backend API http://localhost:5000 | Aut
 
 ## Architecture in One Paragraph
 
-The backend is a single Express server (`backend/server.js`) that initializes 9 services at startup: TickerService (Kite WebSocket), StrategyService (evaluates rules every second), VixService (fetches India VIX every 5 min), RadarService (scans order book imbalance every 2s), ScannerService (runs template-based scans on demand + background watch mode), HeatmapService (sector aggregation), AlertService (price/indicator watches), MorningBriefService (assembles daily intelligence brief from Yahoo Finance + scanner), and OpportunityService (multi-factor opportunity ranking). FreeMarketDataService is a singleton helper (not a started service) used by MorningBriefService. All services receive a shared Socket.io instance and broadcast real-time updates to the React client.
+The backend is a single Express server (`backend/server.js`) that initializes 9 services at startup (plus shared singletons: SnapshotService, TodayService, PaperPortfolioService, PortfolioIntelligenceService, AttributionService): TickerService (Kite WebSocket), StrategyService (evaluates rules every second), VixService (fetches India VIX every 5 min), RadarService (scans order book imbalance every 2s), ScannerService (runs template-based scans on demand + background watch mode), HeatmapService (sector aggregation), AlertService (price/indicator watches), MorningBriefService (assembles daily intelligence brief from Yahoo Finance + scanner), and OpportunityService (multi-factor opportunity ranking). FreeMarketDataService is a singleton helper (not a started service) used by MorningBriefService. All services receive a shared Socket.io instance and broadcast real-time updates to the React client.
 
 ## Free Market Data — Yahoo Finance
 
@@ -72,19 +86,19 @@ The backend is a single Express server (`backend/server.js`) that initializes 9 
 - **Cron**: fires at 9:00 AM IST Mon–Fri; calls `morningBriefService.assembleBrief()` and sends Telegram to each profile with notifications enabled
 - Cross-service deps wired via `setVixService()`, `setHeatmapService()`, `setScannerService()`
 
-## Navigation Structure (Updated Nov 2026)
+## Navigation Structure (Updated Dec 2026 — V1 Step 1)
 
-App is titled **Algo-X**. Navigation is grouped into sections:
+App is titled **Algo-X**. Navigation (`navSections` in `client/src/App.js`):
 
 | Section | Items |
 |---------|-------|
-| Home | Intelligence Home (`/`) |
-| Intelligence | Opportunities (`/opportunities`), What Changed *(soon)* |
-| Market | Scanner, Order Radar, Sector Heatmap, Stock Filter |
-| Trading | Strategies, Backtest, Trade Journal, Trade History, Alerts, Dashboard |
+| (top) | Today (`/`) |
+| My Stocks | My Stocks (`/my-stocks`), Portfolio (`/portfolio`), Alerts |
+| Discover | Research Priority (`/opportunities`), Scanner, Order Radar, Sector Heatmap, Stock Filter |
+| Advanced *(collapsible, auto-opens on its paths)* | Strategies, Backtest, Journal (incl. paper portfolio), History, Attribution, Dashboard (`/dashboard`) |
 | Settings | Settings |
 
-Old Dashboard moved from `/` to `/dashboard`. Items with `soon: true` render as disabled `<div>` with a "soon" Chip, not a Link.
+Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The opportunity score is presented as **Research Priority** ("worth 5 minutes of research", not a buy/sell signal).
 
 ## Mission Status (Nov 2026)
 
@@ -97,7 +111,23 @@ Old Dashboard moved from `/` to `/dashboard`. Items with `soon: true` render as 
 | Mission 4 | What Changed — categorical state-transition detection, WhatChangedCard | ✅ Done |
 | Mission 5 | Real Historical Backtesting — Kite data, IS/OOS split, overfitting warning | ✅ Done |
 | Mission 6 | Portfolio Intelligence — holding health, sector concentration, correlations | ✅ Done |
-| Mission 7 | Strategy/Paper Trading integration with intelligence layer | Planned |
+| Mission 7 | Strategy/Paper Trading integration with intelligence layer | ✅ Done |
+| P1 / P2 | Performance Attribution, immutable entry snapshot, outcome analysis | ✅ Implemented (validation pending) |
+
+## V1 Plan Status (Dec 2026) — see `.plans/V1_EXECUTION_PLAN.md`
+
+| Step | Description | Status |
+|------|-------------|--------|
+| 1 | Nav regroup + Research Priority copy | ✅ Done |
+| 2 | My Stocks watchlist + shared daily snapshot (`snapshot.service.js`) | ✅ Done |
+| — | Paper portfolio with virtual money (`/api/paper`), per-page help panels, heatmap Yahoo fallback, demo/live data separation | ✅ Done |
+| 3 | TODAY screen — `GET /api/today`, needs-attention / unchanged / research candidates | ✅ Built (uncommitted at time of writing, browser check pending) |
+| 4 | What Changed on watchlist | Mostly covered: snapshot entries carry `prevState` (previous close); remaining polish only |
+| 5 | Per-profile brief + Telegram with materiality gate | Planned |
+| 6 | Trust audit (unsupported claims, labels, footer) | Planned |
+| 7 | Sign-up/invite codes, `/api/events` usage log, deploy | Planned |
+
+**Today screen / snapshot model:** `snapshot.service.js` writes `data/snapshots/{demo,live}/YYYY-MM-DD.json` (union of all watchlists + holdings; Yahoo v8 daily candles live, deterministic mock in demo). Each entry has `state` (latest close) and `prevState` (previous close). `today.service.js` diffs them: HIGH/MEDIUM change = "needs attention", else "unchanged"; LOW changes never surface a stock alone. Active profile comes from `client/src/services/activeProfile.js` (localStorage, default `amol`). Today page keeps the old Morning Brief/Top Setups/Scan Summary/What Changed cards under a collapsed "More market detail" section.
 
 ## ⚠️ Integrity Warning — Backtesting & Win Rates
 
@@ -107,8 +137,8 @@ Old Dashboard moved from `/` to `/dashboard`. Items with `soon: true` render as 
 
 ## What Does NOT Exist Yet
 
-- What Changed — portfolio/watchlist diff since last session (Mission 4 — next)
-- Real historical backtesting with Kite `getHistoricalData()` (Mission 5)
+- Per-profile Telegram brief with materiality gate (V1 Step 5)
+- Sign-up / invite codes, usage events, hosted deployment (V1 Step 7)
 - Group dashboard / leaderboard
 - Real money execution (paper trading only)
 

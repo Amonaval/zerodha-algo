@@ -211,3 +211,5 @@ class ChangeDetectionService {
 }
 
 module.exports = new ChangeDetectionService();
+module.exports.significanceFor = significanceFor;
+module.exports.buildDetail = buildDetail;

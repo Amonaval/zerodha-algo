@@ -149,6 +149,7 @@ app.use('/api/backtest', backtestRoutes);
 app.use('/api/morning-brief', morningBriefRoutes);
 app.use('/api/opportunities', opportunitiesRoutes);
 app.use('/api/changes', changesRoutes);
+app.use('/api/today', require('./routes/today.routes'));
 app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/paper-trade', paperTradeRoutes);
 app.use('/api/attribution', attributionRoutes);

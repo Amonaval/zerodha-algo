@@ -31,6 +31,12 @@
 | `backend/controllers/backtest.controller.js` | POST `/api/backtest/run` — run backtest; GET `/api/backtest/strategies` — list strategies |
 | `backend/controllers/opportunities.controller.js` | GET `/api/opportunities` — ranked opportunity list; GET `/api/opportunities/:symbol/evidence` — per-stock evidence card |
 | `backend/controllers/changes.controller.js` | GET `/api/changes` — ChangeEvent list; POST `/api/changes/snapshot` — reset baseline |
+| `backend/controllers/watchlist.controller.js` | GET/POST/DELETE `/api/profiles/:name/watchlist` — per-profile watchlist (cap 25), triggers `snapshotService.ensureSymbol()` |
+| `backend/controllers/portfolio.controller.js` | `/api/portfolio` — portfolio intelligence + holdings editing |
+| `backend/controllers/paper-trade.controller.js` | `POST /api/paper-trade/quick` — paper trade from an opportunity with intelligence snapshot |
+| `backend/controllers/paper-portfolio.controller.js` | `/api/paper` — virtual-money paper portfolio (open/edit/close/delete/summary) |
+| `backend/controllers/attribution.controller.js` | `/api/attribution` — intel vs manual performance, score bands, outcomes |
+| `backend/controllers/morning-brief.controller.js` | `GET /api/morning-brief` |
 
 ### Services (business logic)
 
@@ -57,6 +63,13 @@
 | `backend/services/opportunity.service.js` | Scores instruments across 5 factors (Trend 25%, Momentum 20%, Volume 20%, Rel. Strength 20%, VIX 15%); returns ranked list with per-factor reasons |
 | `backend/services/evidence.service.js` | Builds per-stock evidence card: 7 signal types (RSI, MACD, SMA, Bollinger, Volume, StochRSI, VWAP), plain-English summary, raw indicator values, key levels, sector |
 | `backend/services/change-detection.service.js` | Snapshots categorical market state per symbol; detects state transitions (rsi_zone, macd_flip, trend_bias, volume_band, vwap_cross); returns sorted ChangeEvents by significance |
+| `backend/services/snapshot.service.js` | Shared daily snapshot of union of all watchlists+holdings: Yahoo daily candles (live) / mock (demo) → `data/snapshots/{demo,live}/`; entries hold `state` + `prevState`; `refresh()`, `getLatest()`, `ensureSymbol()` |
+| `backend/services/today.service.js` | Builds `GET /api/today`: diffs `state` vs `prevState` per watchlist stock (HIGH/MEDIUM = needs attention), market context from MorningBrief, up to 3 research candidates from OpportunityService |
+| `backend/services/free-market-data.service.js` | Yahoo Finance v8 chart client: market data, sector indices, `getDailyCandles(symbol)` |
+| `backend/services/morning-brief.service.js` | Assembles daily brief (Yahoo market data + scanner opportunities) |
+| `backend/services/portfolio-intelligence.service.js` | Holding health, sector concentration, correlations (mode-aware holdings) |
+| `backend/services/paper-portfolio.service.js` | Virtual-money paper portfolio over the mode-aware trades file |
+| `backend/services/attribution.service.js` | Intel-vs-manual attribution, score bands, outcome analysis |
 
 ### Models (MongoDB Schemas)
 
@@ -84,6 +97,12 @@
 | `backend/routes/backtest.routes.js` | `/api/backtest` |
 | `backend/routes/opportunities.routes.js` | `/api/opportunities` |
 | `backend/routes/changes.routes.js` | `/api/changes` |
+| `backend/routes/today.routes.js` | `/api/today` |
+| `backend/routes/portfolio.routes.js` | `/api/portfolio` |
+| `backend/routes/paper-trade.routes.js` | `/api/paper-trade` |
+| `backend/routes/paper-portfolio.routes.js` | `/api/paper` |
+| `backend/routes/attribution.routes.js` | `/api/attribution` |
+| `backend/routes/morning-brief.routes.js` | `/api/morning-brief` |
 
 ### Utils
 
@@ -91,6 +110,8 @@
 |------|---------|
 | `backend/utils/logger.js` | Winston logger; writes to `logs/combined.log` and `logs/error.log` |
 | `backend/utils/market-state.js` | Shared intelligence primitive: `computeMarketState(symbol, technicals, price)` → categorical state (rsiZone, volumeBand, trendBias, macdBias, vwapPosition). Used by ChangeDetectionService and future PortfolioIntelligence. |
+| `backend/utils/profile-paths.js` | Mode-aware profile files: demo → `*.demo.json`, live → `*.json` (`tradesFile`, `holdingsFile`). Never read `profiles/*/trades.json` directly |
+| `backend/utils/vix-band.js` | VIX → LOW/NORMAL/HIGH/EXTREME band for entry snapshots |
 | `backend/utils/helpers.js` | `average(arr)` and other math helpers used by indicators |
 
 ## Frontend (`client/src/`)
@@ -117,6 +138,14 @@
 | `components/TradeJournal/TradeJournal.js` | Paper/Live/All tabs; stat cards; equity curve; strategy table; filterable trade log; CSV export |
 | `components/Backtest/Backtest.js` | Backtest config (strategy, symbol, days, capital); equity curve; monthly P&L bars; 6 metric cards; trade log accordion |
 | `components/Opportunities/OpportunityRanking.js` | Ranked opportunity cards with score ring, mini factor bars, expandable 5-factor breakdown panel |
+| `components/IntelligenceHome/IntelligenceHome.js` | **Today** (`/`): market strip, needs-attention, unchanged, research candidates, collapsed "More market detail" (legacy brief/setups/scan/what-changed cards), advanced tiles |
+| `components/MyStocks/MyStocks.js` | `/my-stocks`: watchlist add/remove, state table, Why? drill-down |
+| `components/Portfolio/PortfolioIntelligence.js` | `/portfolio`: holding health, sectors, correlations |
+| `components/Portfolio/HoldingsEditor.js` | Add/edit/remove holdings (mode-aware) |
+| `components/TradeJournal/PaperPortfolio.js` | Virtual-money panel + edit/sell/delete in Journal |
+| `components/Help/PageHelp.js`, `components/Help/helpContent.js` | Collapsed "How it works" panel per page; content in helpContent |
+| `pages/Attribution.js`, `pages/OutcomeAnalysis.js` | `/attribution` intel-vs-manual and score-to-outcome analysis |
+| `services/activeProfile.js` | Active profile in localStorage (default `amol`) |
 
 ## Profile Data (`profiles/`)
 
@@ -126,9 +155,16 @@ Each profile has these files:
 |------|---------|
 | `config.json` | Capital, risk level, paper trading flag, Telegram config, trading hours, limits |
 | `strategies.json` | Adopted strategies array (from library or custom) |
-| `trades.json` | All trade records for this profile |
+| `trades.json` / `trades.demo.json` | Trade records (live / demo — use `profile-paths.js`) |
+| `holdings.json` / `holdings.demo.json` | Portfolio holdings (live / demo) |
 | `watchlists.json` | Saved watchlists |
 | `journal.json` | Trade notes/journal entries |
+
+## Data (`data/`)
+
+| Path | Contents |
+|------|---------|
+| `data/snapshots/{demo,live}/YYYY-MM-DD.json` | Shared daily watchlist snapshot (last 14 kept) |
 
 ## Root Files
 
