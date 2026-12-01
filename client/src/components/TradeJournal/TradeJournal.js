@@ -1,14 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   FormControl, InputLabel, Select, MenuItem, TextField,
   ToggleButton, ToggleButtonGroup, Divider, Tooltip,
-  Tab, Tabs
+  Tab, Tabs, IconButton
 } from '@mui/material';
 import {
-  TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download
+  TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download, Edit as EditIcon, Delete as DeleteIcon, CheckCircleOutline
 } from '@mui/icons-material';
+import { PaperPortfolioPanel, PaperTradeDialog } from './PaperPortfolio';
+import { getActiveProfile } from '../../services/activeProfile';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip,
   ResponsiveContainer, ReferenceLine, Area, AreaChart
@@ -184,15 +186,27 @@ export default function TradeJournal() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  useEffect(() => {
-    apiService.getJournalTrades('amol')
-      .then(res => {
-        const data = res.data?.trades || res.data?.data || [];
-        setTrades(data);
-      })
+  const [dialog, setDialog] = useState(null);          // { mode, trade }
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const load = useCallback(() => {
+    return apiService.getJournalTrades(getActiveProfile())
+      .then(res => setTrades(res.data?.trades || res.data?.data || []))
       .catch(err => console.error('Journal load error:', err))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const changed = () => { setDialog(null); setRefreshKey(k => k + 1); load(); };
+  const findTrade = (id) => trades.find(t => t._id === id);
+  const deleteTrade = async (id) => {
+    const t = findTrade(id);
+    if (!window.confirm(`Delete this paper trade${t ? ` (${t.tradingSymbol})` : ''}? This removes it from your history and restores the virtual cash.`)) return;
+    try { await apiService.delete(`/paper/trades/${id}?profile=${getActiveProfile()}`); changed(); }
+    catch (e) { window.alert(e.response?.data?.message || 'Could not delete'); }
+  };
+  const openDialog = (mode, id) => setDialog({ mode, trade: id ? findTrade(id) : undefined });
 
   // ── Tab filter ─────────────────────────────────────────────────────────────
   const tabTrades = useMemo(() => {
@@ -258,6 +272,16 @@ export default function TradeJournal() {
   return (
     <Box>
       <Typography variant="h4" gutterBottom>Trade Journal</Typography>
+      {tradeTab !== 'live' && (
+        <PaperPortfolioPanel
+          refreshKey={refreshKey}
+          onNew={() => openDialog('new')}
+          onClose={(id) => openDialog('close', id)}
+          onEdit={(id) => openDialog('edit', id)}
+          onDelete={deleteTrade}
+        />
+      )}
+      <PaperTradeDialog state={dialog} onDone={changed} onCancel={() => setDialog(null)} />
       {/* ── Paper / Live / All tabs ── */}
       <Tabs
         value={tradeTab}
@@ -396,12 +420,13 @@ export default function TradeJournal() {
                 <TableCell>Status</TableCell>
                 <TableCell align="right">P&amp;L</TableCell>
                 <TableCell align="right">P&amp;L %</TableCell>
+                <TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                  <TableCell colSpan={11} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                     No trades match the current filters
                   </TableCell>
                 </TableRow>
@@ -473,6 +498,15 @@ export default function TradeJournal() {
                           color={(trade.pnlPercentage || 0) >= 0 ? 'success' : 'error'}
                         />
                       )}
+                    </TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      {trade.isPaperTrade !== false && (<>
+                        {trade.status === 'OPEN' && (
+                          <Tooltip title="Sell / close"><IconButton size="small" onClick={() => openDialog('close', trade._id)}><CheckCircleOutline fontSize="small" /></IconButton></Tooltip>
+                        )}
+                        <Tooltip title="Edit"><IconButton size="small" onClick={() => openDialog('edit', trade._id)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+                        <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTrade(trade._id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+                      </>)}
                     </TableCell>
                   </TableRow>
                 ))

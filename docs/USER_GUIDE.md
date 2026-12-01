@@ -983,3 +983,16 @@ Response: {
 **Portfolio holdings:** Portfolio → "My holdings": enter symbol, quantity and average buy price → *Add / update*. Click a holding chip to edit it; the ✕ removes it. Health, sector concentration and P&L are computed from the daily snapshot (as of last close).
 
 **Test:** Live → Portfolio is empty; add a holding (e.g. INFY 10 @ 1400) and it appears with real price. Invalid symbol is rejected in live. Switch to Demo → sample holdings appear; switch back → your live holding is intact and no sample trades show in Journal/Attribution.
+
+---
+
+## 21. Paper portfolio, in-app help, Sector Heatmap fix
+
+**Paper portfolio (Trade Journal page):** practice with virtual money (profile capital, default ₹1,00,000). *New paper trade* → symbol, quantity, optional price (blank = current market price), stop loss, target, notes. Each row (and each open position) has ✓ sell/close, pencil edit, bin delete. Summary cards show cash, invested, open P&L, realised P&L and total return. Rules: long-only; cannot spend more than available cash; stop loss must be below and target above entry; no brokerage/taxes/slippage. Data is stored in the same profile trades file as the rest of the Journal (`trades.demo.json` in Demo mode, `trades.json` in Live), so Attribution picks these trades up as "manual".
+API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trades/:id`, `POST /api/paper/trades/:id/close`, `DELETE /api/paper/trades/:id` (all take `?profile=`).
+
+**In-app help:** every main page has a collapsed "How … works" panel at the top (what it is, how to use it, how it helps, limits). Text lives in `client/src/components/Help/helpContent.js` — update it when behaviour changes. The Scanner panel explains Watch (re-scan every 2 min; alerts via on-page feed, browser notification, Telegram) and the Radar panel explains order-book imbalance.
+
+**Sector Heatmap:** Demo shows sample sectors. Live uses Kite stock quotes when connected, otherwise real sector-index changes from Yahoo Finance (no stock drill-down). Failures now show an error with a Refresh hint instead of "Loading…" forever.
+
+**Test:** Live → Journal: buy INFY ×5 at market, edit the stop loss, sell, check cash/realised P&L, delete the trade and confirm cash restores. Try an unknown symbol (rejected) and qty too large (cash error). Heatmap: both modes show tiles. Open each page and expand the help panel.

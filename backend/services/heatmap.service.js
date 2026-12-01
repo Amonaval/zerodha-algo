@@ -40,6 +40,8 @@ class HeatmapService {
     this.io = null; // set by server.js after io is ready
     this.sectorData = {};
     this.lastUpdate = null;
+    this.error = null;
+    this.source = null;
     this.updateInterval = null;
     this.updateIntervalMs = 30000;
   }
@@ -89,11 +91,38 @@ class HeatmapService {
       if (isDemoMode()) {
         this.sectorData = this._buildDemoData();
         this.lastUpdate = new Date();
+        this.error = null;
+        this.source = 'demo';
         if (this.io) this.io.emit('heatmap_update', this.getSectorData());
         return;
       }
 
-      const allSymbols = Object.values(SECTORS).flat().map(s => `NSE:${s}`);
+      let kiteData = null;
+      try {
+        kiteData = await this._buildKiteData();
+      } catch (kiteErr) {
+        logger.warn('Heatmap: Kite quotes unavailable, using Yahoo sector indices:', kiteErr.message);
+      }
+      if (kiteData) {
+        this.sectorData = kiteData;
+        this.source = 'kite';
+      } else {
+        this.sectorData = await this._buildYahooData();
+        this.source = 'yahoo-indices';
+      }
+      this.lastUpdate = new Date();
+      this.error = null;
+      if (this.io) this.io.emit('heatmap_update', this.getSectorData());
+
+    } catch (error) {
+      this.error = error.message || 'Could not load sector data';
+      logger.error('Heatmap update error:', error.message);
+    }
+  }
+
+  /** Per-stock Kite quotes. Returns null when Kite is not usable (no token etc.). */
+  async _buildKiteData() {
+    const allSymbols = Object.values(SECTORS).flat().map(s => `NSE:${s}`);
       const quotes = await kiteService.getQuote(allSymbols);
 
       const sectorPerformance = {};
@@ -130,18 +159,22 @@ class HeatmapService {
           stockCount: count,
         };
       }
+    return Object.values(sectorPerformance).some(x => x.stockCount > 0) ? sectorPerformance : null;
+  }
 
-      this.sectorData = sectorPerformance;
-      this.lastUpdate = new Date();
-      if (this.io) this.io.emit('heatmap_update', this.getSectorData());
-
-    } catch (error) {
-      logger.error('Heatmap update error:', error.message);
+  /** Real sector-index changes from Yahoo Finance (no login needed). */
+  async _buildYahooData() {
+    const data = await require('./free-market-data.service').getMarketData();
+    if (!data.sectors?.length) throw new Error('Sector data is temporarily unavailable (Yahoo Finance)');
+    const out = {};
+    for (const { sector, changePct } of data.sectors) {
+      out[sector] = { name: sector, change: Math.round(changePct * 100) / 100, stocks: [], stockCount: 0, indexOnly: true };
     }
+    return out;
   }
 
   getSectorData() {
-    return { sectors: this.sectorData, lastUpdate: this.lastUpdate };
+    return { sectors: this.sectorData, lastUpdate: this.lastUpdate, error: this.error, source: this.source };
   }
 }
 

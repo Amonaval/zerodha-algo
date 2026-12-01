@@ -57,6 +57,7 @@ import Backtest from './components/Backtest/Backtest';
 import OpportunityRanking from './components/Opportunities/OpportunityRanking';
 import PortfolioIntelligence from './components/Portfolio/PortfolioIntelligence';
 import Attribution from './pages/Attribution';
+import PageHelp from './components/Help/PageHelp';
 import MyStocks from './components/MyStocks/MyStocks';
 import socketService from './services/socket.service';
 import apiService from './services/api.service';
@@ -306,6 +307,7 @@ function App() {
           <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
             <Toolbar />
             <Container maxWidth="xl">
+              <PageHelp />
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />
                 <Route path="/my-stocks" element={<MyStocks />} />

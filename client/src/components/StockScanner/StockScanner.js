@@ -131,7 +131,7 @@ export default function StockScanner() {
             Market Scanner
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Screen stocks across multiple conditions in real time
+            Finds stocks matching a ready-made condition. Click a card to scan; click the eye to get alerted about new matches.
           </Typography>
         </Box>
       </Box>

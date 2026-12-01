@@ -12,7 +12,8 @@ import {
   TableBody,
   TableCell,
   TableRow,
-  Collapse
+  Collapse,
+  Alert
 } from '@mui/material';
 import { GridView, Refresh } from '@mui/icons-material';
 import apiService from '../../services/api.service';
@@ -33,6 +34,9 @@ export default function SectorHeatmap() {
   const [lastUpdate, setLastUpdate] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [source, setSource] = useState(null);
+  const [firstLoad, setFirstLoad] = useState(true);
 
   const fetchData = async () => {
     setLoading(true);
@@ -40,12 +44,15 @@ export default function SectorHeatmap() {
       const res = await apiService.get('/heatmap/sectors');
       if (res.data.success) {
         setSectors(res.data.data.sectors || {});
-        setLastUpdate(res.data.data.lastUpdate ? new Date(res.data.data.lastUpdate) : new Date());
+        setError(res.data.data.error || null);
+        setSource(res.data.data.source || null);
+        setLastUpdate(res.data.data.lastUpdate ? new Date(res.data.data.lastUpdate) : null);
       }
     } catch (e) {
-      console.error('Heatmap fetch error', e);
+      setError('Could not reach the server');
     } finally {
       setLoading(false);
+      setFirstLoad(false);
     }
   };
 
@@ -55,10 +62,12 @@ export default function SectorHeatmap() {
       const res = await apiService.post('/heatmap/refresh');
       if (res.data.success) {
         setSectors(res.data.data.sectors || {});
-        setLastUpdate(new Date());
+        setError(res.data.data.error || null);
+        setSource(res.data.data.source || null);
+        setLastUpdate(res.data.data.lastUpdate ? new Date(res.data.data.lastUpdate) : null);
       }
     } catch (e) {
-      console.error('Heatmap refresh error', e);
+      setError('Could not reach the server');
     } finally {
       setLoading(false);
     }
@@ -81,7 +90,7 @@ export default function SectorHeatmap() {
             Sector Heatmap
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Intraday sector performance — click a sector to see constituent stocks
+            Which parts of the market are moving today. Click a sector to see its stocks (when available).
           </Typography>
         </Box>
         <Button
@@ -99,6 +108,14 @@ export default function SectorHeatmap() {
           </Typography>
         )}
       </Box>
+
+      {source === 'yahoo-indices' && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Showing real NSE sector-index moves from Yahoo Finance (about 15 minutes delayed). Individual stocks per sector appear once Kite is connected.
+        </Alert>
+      )}
+      {source === 'demo' && <Alert severity="info" sx={{ mb: 2 }}>Demo mode — sample sector data.</Alert>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}. Press Refresh to try again.</Alert>}
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {sectorList.map((sector) => (
@@ -126,7 +143,7 @@ export default function SectorHeatmap() {
                   {sector.change >= 0 ? '+' : ''}{sector.change}%
                 </Typography>
                 <Typography variant="caption" sx={{ color: textColor(sector.change), opacity: 0.8 }}>
-                  {sector.stockCount} stocks
+                  {sector.indexOnly ? "sector index" : `${sector.stockCount} stocks`}
                 </Typography>
               </CardContent>
             </Card>
@@ -134,7 +151,7 @@ export default function SectorHeatmap() {
         ))}
       </Grid>
 
-      {expanded && sectors[expanded] && (
+      {expanded && sectors[expanded]?.stocks?.length > 0 && (
         <Card>
           <CardContent>
             <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
@@ -162,12 +179,14 @@ export default function SectorHeatmap() {
         </Card>
       )}
 
-      {sectorList.length === 0 && !loading && (
+      {sectorList.length === 0 && (
         <Card sx={{ textAlign: 'center', py: 6 }}>
           <CardContent>
             <GridView sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
             <Typography color="text.secondary">
-              Loading sector data… This may take a moment in demo mode.
+              {firstLoad || loading
+                ? 'Loading sector data…'
+                : error ? 'Sector data could not be loaded.' : 'No sector data yet — press Refresh.'}
             </Typography>
           </CardContent>
         </Card>

@@ -152,6 +152,7 @@ app.use('/api/changes', changesRoutes);
 app.use('/api/portfolio', portfolioRoutes);
 app.use('/api/paper-trade', paperTradeRoutes);
 app.use('/api/attribution', attributionRoutes);
+app.use('/api/paper', require('./routes/paper-portfolio.routes'));
 // Health check
 app.get('/health', (req, res) => {
   res.json({ 

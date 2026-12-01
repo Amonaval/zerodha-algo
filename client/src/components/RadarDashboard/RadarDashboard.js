@@ -113,7 +113,7 @@ export default function RadarDashboard() {
               Scanning for buyer-dominated stocks…
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Stocks will appear here when buyer imbalance exceeds {threshold}%
+              Stocks appear when buyers exceed sellers by {threshold}% in the order book. In Live mode this needs a Kite connection and open market hours (9:15–15:30 IST) — see “How Order Flow Radar works” above.
             </Typography>
           </CardContent>
         </Card>

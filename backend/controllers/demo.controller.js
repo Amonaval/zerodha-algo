@@ -33,7 +33,7 @@ exports.setMode = (req, res) => {
     changes._snapshot.clear();
     changes._snapshotAt = null;
     changes.takeSnapshot().catch(() => {});
-    heatmapService?.update().catch(() => {});
+    if (heatmapService) { heatmapService.sectorData = {}; heatmapService.error = null; heatmapService.update().catch(() => {}); }
     require('../services/free-market-data.service').invalidateCache();
   } catch (err) {
     logger.warn('Mode-switch cleanup error:', err.message);
