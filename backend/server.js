@@ -136,6 +136,7 @@ app.locals.alertService = alertService;
 app.locals.heatmapService = heatmapService;
 
 // Routes
+app.use('/api', require('./middleware/profile-auth').middleware); // per-profile token (production)
 app.use('/api/auth', authRoutes);
 app.use('/api/market', marketRoutes);
 app.use('/api/orders', orderRoutes);
@@ -158,9 +159,18 @@ app.use('/api/paper', require('./routes/paper-portfolio.routes'));
 app.use('/api', require('./routes/access.routes')); // /api/access/signup, /api/events
 // Health check
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  const { isDemoMode: demo } = require('./config/kite.config');
+  let snapshot = null;
+  try {
+    const snap = require('./services/snapshot.service').getLatest();
+    if (snap) snapshot = { date: snap.date, generatedAt: snap.generatedAt, symbols: Object.keys(snap.symbols || {}).length, failed: (snap.failed || []).length };
+  } catch (_) { /* health must never throw */ }
+  res.json({
+    status: 'OK',
     timestamp: new Date().toISOString(),
+    mode: demo() ? 'demo' : 'live',
+    profileAuth: require('./middleware/profile-auth').enabled(),
+    snapshot,
     tickerConnected: tickerService.isConnected()
   });
 });
@@ -226,20 +236,24 @@ server.listen(PORT, () => {
   logger.info(`Environment: ${process.env.NODE_ENV}`);
   
   try {
-    // Initialize ticker service
-    tickerService.connect();
-    
-    // Start strategy engine
-    strategyService.start();
-    
-    // Start VIX monitoring
-    vixService.start();
+    // Live mode with no Kite credentials = market-data-only validation environment (Yahoo daily data).
+    // The broker-dependent engines would only spam errors, so they stay off.
+    const brokerless = !isDemoMode() && !require('./config/kite.config').getKiteInstance();
+    if (brokerless) {
+      logger.warn('Broker-less live mode: ticker, strategy engine, radar, scanner and alerts are NOT started');
+    } else {
+      tickerService.connect();
+      strategyService.start();
+    }
 
-    // Start new services
-    radarService.start();
-    scannerService.start();
+    // VIX monitoring (Yahoo-backed) and heatmap (Yahoo sector-index fallback) work without a broker
+    vixService.start();
     heatmapService.start();
-    alertService.start();
+    if (!brokerless) {
+      radarService.start();
+      scannerService.start();
+      alertService.start();
+    }
 
     // Wire up cross-service dependencies
     scannerService.setRadarService(radarService);
@@ -277,7 +291,7 @@ server.listen(PORT, () => {
         const fs = require('fs'); const path = require('path');
         const root = path.join(__dirname, '../data/backups');
         fs.mkdirSync(root, { recursive: true });
-        fs.cpSync(path.join(__dirname, '../profiles'), path.join(root, new Date().toISOString().slice(0, 10)), { recursive: true });
+        fs.cpSync(fs.realpathSync(path.join(__dirname, '../profiles')), path.join(root, new Date().toISOString().slice(0, 10)), { recursive: true });
         fs.readdirSync(root).sort().slice(0, -7).forEach(d => fs.rmSync(path.join(root, d), { recursive: true, force: true }));
         logger.info('[Backup] profiles backed up');
       } catch (err) { logger.error('[Backup] failed:', err.message); }

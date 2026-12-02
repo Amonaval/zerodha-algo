@@ -85,6 +85,7 @@ export default function MyStocks() {
   }, [profile]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { track('my_stocks_opened'); }, []);
 
   const add = async (e) => {
     e.preventDefault();

@@ -42,6 +42,13 @@ const getKiteInstance = () => {
     return kiteInstance;
   }
 
+  // Live mode without broker credentials = "market-data-only" (Yahoo daily data): the validation
+  // environment for real users runs this way. Kite-dependent features degrade; they never crash boot.
+  if (!kiteConfig.apiKey || !kiteConfig.apiSecret) {
+    if (!kiteConfig._warnedNoKite) { kiteConfig._warnedNoKite = true; logger.warn('No Kite credentials - running live mode WITHOUT a broker (Yahoo daily data only; Kite features unavailable)'); }
+    return null;
+  }
+
   validateConfig();
   kiteInstance = new KiteConnect({
     api_key: kiteConfig.apiKey,

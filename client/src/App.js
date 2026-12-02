@@ -99,6 +99,13 @@ function App() {
   });
 
   useEffect(() => {
+    // return_session: first load on a calendar day after the previous one (D1/D7 retention is derived from these)
+    if (getActiveProfile()) {
+      const day = new Date().toLocaleDateString('en-CA');
+      const last = localStorage.getItem('lastSessionDay');
+      if (last && last !== day) track('return_session', { daysSince: Math.round((new Date(day) - new Date(last)) / 86400000) });
+      localStorage.setItem('lastSessionDay', day);
+    }
     socketService.connect();
     socketService.on('ticker:connected', () => setTickerStatus('connected'));
     socketService.on('ticker:disconnected', () => setTickerStatus('disconnected'));

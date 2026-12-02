@@ -1,0 +1,17 @@
+1. No way to add paper trades. Lets say I want to create a virtual paper trade, with virtual money. Add, remove stocks. Do scans, research and everything on live data. Create portfolio of paper trades, paper holdings & see how I am doing in stocks market overall.  
+
+This is going to be phenomenol for learning purpose.
+
+
+2. Also, how market scanner works. How watch matches on scan templates work. If I do watch where it will be notified. Check and help user to understand option. It doesn't guide or doesn't tell anything what, how, where of it.
+
+3. What is order radar. It doesn't explain. Have some explaination what to expect, where to expect and all.
+
+  We created a user guide or manual. Have each section help/know more to understand how to use it and how it adds value. This is very important.
+  Write now, now clear documentation about product, what it is & how it helps, how to use each feature, mock sample example and different ways to use it to encourage to utilize app in most optimal way, that is the wedge for user to make full use of it.
+
+
+
+5. Sector heatmap fails to load & shows "Loading sector data… This may take a moment in demo mode." in live mode
+
+6. No way to add anything in trade journal for paper trades. It should show some option there as well. I understand trade for live is connected with zerodha or can be connected with any broker but paper trade should have full provision to alter

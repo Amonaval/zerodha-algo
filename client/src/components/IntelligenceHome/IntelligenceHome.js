@@ -109,6 +109,25 @@ const CHANGE_TYPE_LABEL = {
   rsi_zone: 'RSI', volume_band: 'Volume', trend_bias: 'Trend', macd_flip: 'MACD', vwap_cross: 'VWAP',
 };
 
+// Optional, lightweight: "Was this useful?" -> (if yes) "Would you have noticed this yourself?"
+function UsefulnessPrompt({ symbol }) {
+  const [step, setStep] = useState('ask'); // ask | noticed | done
+  const answer = (event, next) => { track(event, { symbol }); setStep(next); };
+  if (step === 'done') return <Typography variant="caption" color="text.disabled" display="block" mt={1}>Thanks - noted.</Typography>;
+  return (
+    <Box display="flex" alignItems="center" gap={1} mt={1.25} flexWrap="wrap">
+      <Typography variant="caption" color="text.secondary">{step === 'ask' ? 'Was this useful?' : 'Would you have noticed this yourself?'}</Typography>
+      {step === 'ask' ? (<>
+        <Button size="small" variant="outlined" onClick={() => answer('attention_useful_yes', 'noticed')}>Yes</Button>
+        <Button size="small" variant="outlined" onClick={() => answer('attention_useful_no', 'done')}>No</Button>
+      </>) : (<>
+        <Button size="small" variant="outlined" onClick={() => answer('would_have_noticed_yes', 'done')}>Yes</Button>
+        <Button size="small" variant="outlined" onClick={() => answer('would_have_noticed_no', 'done')}>Probably not</Button>
+      </>)}
+    </Box>
+  );
+}
+
 function AttentionItem({ item }) {
   const [open, setOpen] = useState(false);
   const top = item.events[0];
@@ -127,7 +146,7 @@ function AttentionItem({ item }) {
         </Typography>
         <Box flexGrow={1} />
         <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />}
-          onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'today' }); setOpen(o => !o); }} sx={{ textTransform: 'none' }}>Why?</Button>
+          onClick={() => { if (!open) { track('attention_item_opened', { symbol: item.symbol }); track('why_clicked', { symbol: item.symbol, page: 'today' }); } setOpen(o => !o); }} sx={{ textTransform: 'none' }}>Why?</Button>
       </Box>
       <Box sx={{ pl: 3.5 }}>
         {item.events.map(e => (
@@ -148,6 +167,7 @@ function AttentionItem({ item }) {
                 <Typography variant="caption" color="text.secondary">{sg.detail}</Typography>
               </Box>
             ))}
+            <UsefulnessPrompt symbol={item.symbol} />
           </Box>
         </Collapse>
         <Typography variant="caption" color="text.disabled" display="block" mt={0.5}>
@@ -164,6 +184,7 @@ function AttentionSection({ data }) {
     <Card sx={{ mb: 2.5 }}>
       <CardContent>
         <SectionLabel>{n > 0 ? `${n} of your stocks need attention` : 'Your stocks'}</SectionLabel>
+        {data.freshness?.stale && <Alert severity="warning" sx={{ mb: 1.5 }}>{data.freshness.reason}</Alert>}
         {n === 0 && data.unchanged.length + data.pending.length > 0 && (
           <Typography variant="body2" color="text.secondary">
             Nothing material changed since the previous close. That is a result, not a gap — nothing here needs your time today.

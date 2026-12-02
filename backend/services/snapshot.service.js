@@ -75,6 +75,10 @@ class SnapshotService {
       }
       if (!candles) throw lastErr;
       source = 'Yahoo Finance (daily, ~15-min delayed)';
+      // Yahoo returns today's still-forming candle during the session. Daily "state" must be built on
+      // completed closes only, so drop it until ~16:00 IST (close 15:30 + feed delay).
+      const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+      if (candles.length && candles[candles.length - 1].date === istDate() && ist.getUTCHours() < 16) candles.pop();
     }
     if (candles.length < MIN_CANDLES) throw new Error(`only ${candles.length} candles for ${symbol}`);
 

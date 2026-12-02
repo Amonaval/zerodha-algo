@@ -25,7 +25,7 @@ export default function SignIn({ onDone, inline = false }) {
     setBusy(true); setError(null);
     try {
       const { data } = await axios.post(`${BASE}/access/guest`);
-      setActiveProfile(data.data.name);
+      setActiveProfile(data.data.name, data.data.token);
       onDone ? onDone(data.data) : window.location.assign('/');
     } catch (err) { setError(err.response?.data?.message || 'Could not reach the server.'); }
     setBusy(false);
@@ -36,7 +36,7 @@ export default function SignIn({ onDone, inline = false }) {
     setBusy(true); setError(null);
     try {
       const { data } = await axios.post(`${BASE}/access/signup`, { name, inviteCode: code, sampleWatchlist: sample });
-      setActiveProfile(data.data.name);
+      setActiveProfile(data.data.name, data.data.token);
       onDone ? onDone(data.data) : window.location.assign('/');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not reach the server.');

@@ -18,7 +18,7 @@ const PROFILES_DIR = path.join(__dirname, '../../profiles');
 const SIG_ORDER = { high: 0, medium: 1, low: 2 };
 const DIMENSIONS = [
   ['rsi_zone', 'rsiZone'], ['trend_bias', 'trendBias'], ['macd_flip', 'macdBias'],
-  ['volume_band', 'volumeBand'], ['vwap_cross', 'vwapPosition'],
+  ['volume_band', 'volumeBand'], // VWAP is intraday-only; never a daily change dimension
 ];
 
 function readWatchlist(name) {
@@ -77,8 +77,30 @@ class TodayService {
       asOf: snap?.symbols ? this._latestDate(symbols, snap, 'candleDate') : null,
       previousAsOf: snap?.symbols ? this._latestDate(symbols, snap, 'prevCandleDate') : null,
       snapshot: snap ? { date: snap.date, generatedAt: snap.generatedAt } : null,
+      freshness: this._freshness(symbols, snap),
       market, research,
     };
+  }
+
+  /**
+   * Never show stale data as current. Stale = newest daily candle is 3+ weekdays old
+   * (tolerates a weekend plus one exchange holiday), or the last refresh failed for some of the user's stocks.
+   */
+  _freshness(symbols, snap) {
+    if (!symbols.length) return { stale: false };
+    const asOf = snap?.symbols ? this._latestDate(symbols, snap, 'candleDate') : null;
+    if (!asOf) return { stale: true, reason: 'No market data has been loaded yet.', asOf: null };
+    const today = new Date(Date.now() + 5.5 * 3600e3);
+    let weekdays = 0;
+    for (let d = new Date(asOf + 'T00:00:00Z'); ; ) {
+      d = new Date(d.getTime() + 86400e3);
+      if (d.toISOString().slice(0, 10) > today.toISOString().slice(0, 10)) break;
+      if (d.getUTCDay() % 6 !== 0) weekdays++;
+    }
+    const failed = (snap.failed || []).filter(s => symbols.includes(s));
+    if (weekdays >= 3) return { stale: true, reason: `Data delayed. Last successful update: close of ${asOf}.`, asOf, generatedAt: snap.generatedAt, failed };
+    if (failed.length) return { stale: true, reason: `Data delayed for ${failed.join(', ')} - showing the last known values.`, asOf, generatedAt: snap.generatedAt, failed };
+    return { stale: false, asOf, generatedAt: snap.generatedAt };
   }
 
   _latestDate(symbols, snap, field) {

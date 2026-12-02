@@ -1,0 +1,174 @@
+Using render.yaml
+
+Before you deploy
+1. Commit and push this work to a private GitHub repo. Tell me when you want me to commit, since I haven't. The repo already tracks profiles/amol and profiles/shailja, which hold your trades, so don't make it public. The image build excludes them.
+2. Create a feedback form (Google Form) with the 15 interview questions from the plan. Copy its link.
+
+Deploy
+1. In Render, choose New → Blueprint, connect the repo, and pick render.yaml. It creates the algo-x-validation service with one 2 GB disk mounted at /var/data.
+2. When prompted, set two values:
+   - INVITE_CODES: comma-separated private codes, for example one per cohort group.
+   - REACT_APP_FEEDBACK_URL: the form link. It is a build-time value, so check that the footer shows "Send feedback". If it doesn't, change how the value is passed into the Docker build.
+3. The first build takes several minutes. Render's starter plan costs a few dollars a month plus a small disk charge, so check current pricing.
+
+Verify on the live URL, in this order. Don't invite anyone until all of it passes.
+1. Open /health. It should show mode:"live" and profileAuth:true.
+2. In the Render Shell, run node scripts/yahoo-probe.js 100 4. You want at least 95% success. If Yahoo throttles Render's IPs, send me the output and we'll tune concurrency or backoff first. We won't add a new data provider.
+3. Sign up with a name and invite code, add 3–5 stocks, and open Today. Check that the "as of" date is the last close. Click Why? and answer the "Was this useful?" prompt.
+4. Check the sign-up protections. A second browser or incognito window can't reuse your name, and a wrong code is rejected.
+5. Restart the service. After the restart, /health should still show the snapshot, and your profile and watchlist should still be there. That confirms both profiles/ and data/ are persisted.
+6. Run node scripts/usage-summary.js in the shell and confirm your events appear.
+
+Way ahead
+
+1. Today: commit, push and deploy, then work through the checks above. Send me anything that fails.
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 6 Trust audit           │ DONE. One item remains: vix.service.js advice-style text still feeds a Telegram alert.             │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 7 Access, events,       │ PARTIAL → fixed below.                                                                             │
+│ deploy                  │                                                                                                    │
+└─────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────┘
+iguration. It now runs "broker-less live" on Yahoo data only, with the broker-dependent engines off. The old setup also flooded the logs with errors.
+- User isolation: any client could read, change or delete any profile by name. Sign-up now issues a per-profile secret token, enforced in production or with PROFILE_AUTH=true. I tested it locally:
+  - Another user's token or no token gets 401.
+  - Profile delete and list, and orders, get 403.
+  - Reusing a taken name gets 409.
+  - /today with no profile gets 401.
+  - The old default to the amol profile is closed.
+- Persistence: render.yaml was a demo config that persisted only /app/profiles, and Render allows one disk per service. render.yaml is now the validation blueprint, with DEMO_MODE=false, invite-only access and one disk. An entrypoint links both profiles/ and data/ into it. The demo blueprint moved to deploy/render.demo.yaml. profiles/ is also excluded from the Docker image.
+- Data correctness: today's forming Yahoo candle is now dropped before 16:00 IST. Today shows a "Data delayed" banner when data is stale or a refresh failed. VWAP is no longer a daily change dimension.
+- Instrumentation: the plan's missing events are added, including return sessions and a "Was this useful?" prompt on attention items. The only plan event still missing is telegram_linked, because Telegram linking is broken.
+- Cloud test tooling: scripts/yahoo-probe.js measures Yahoo success rate and latency from the host. /health now reports mode, auth state and snapshot status. Locally the probe got 12 of 12 symbols, with p95 around 0.7 s.
+  }
+  return config;
+});
+axios.interceptors.response.use(r => r, (err) => {
+  if (err.response?.status === 401 && err.response?.data?.code === 'profile_auth' && localStorage.getItem('activePro
+file')) {
+    clearActiveProfile();
+    window.location.assign('/');
+  }
+  return Promise.reject(err);
+});
+
+  Ran 11 shell commands · 2 failed
+
+Background command "NODE_ENV=production PORT=5056 DEMO_MODE=false LOCK_DEMO_MODE=true GUEST_ACCESS=false INVITE_CODES=testcodePI_KEY= KITE_API_SECRET= node backend/server.js > /d/AI/algox-test.log 2>&1" failed with exit code 1
+
+That notification is just the old server I killed. Next I'll wait for the restarted one, then re-test with the partial-candle fix.
+
+  Ran 3 shell commands
+
+Background command "NODE_ENV=production PORT=5056 DEMO_MODE=false LOCK_DEMO_MODE=true GUEST_ACCESS=false INVITE_CODES=testcode KITE_API_KEY= KITE_API_SECRET= node backend/server.js > /d/AI/algox-test.log 2>&1" failed with exit code 1
+
+  Searched for 2 patterns, read 2 files, ran 1 shell command
+
+Now the docs. I'm adding a new user guide section and updating the stale deploy paragraphs.
+
+  Ran 3 shell commands · 1 failed
+
+The client build is still running in the background, and I'll be notified when it finishes.
+
+Verdict: GO WITH FIXES. The code is ready to deploy for validation, but the live cloud test hasn't happened yet. That test is the main thing left to verify.
+
+Step 2–7 audit
+
+tchlist and shared  │ DONE. Fixed: the snapshot treated today's still-forming daily candle as a close.                   │
+│ snapshot                │                                                                                                    │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 3 Today screen          │ DONE. Fixed: no stale-data warning existed.                                                        │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 4 What Changed          │ DONE. Fixed: VWAP was a daily change dimension (removed).                                          │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 5 Per-profile brief and │ PARTIAL. The brief and materiality gate are built. The Settings Telegram save calls a PATCH route  │
+│  Telegram               │ that doesn't exist, so linking from the UI can't work.                                             │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 6 Trust audit           │ DONE. One item remains: vix.service.js advice-style text still feeds a Telegram alert.             │
+├─────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 7 Access, events,       │ PARTIAL → fixed below.                                                                             │
+│ deploy                  │                                                                                                    │
+└─────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+Gaps I fixed
+
+- Boot crash: the server crashed at startup with DEMO_MODE=false and no Kite key. That is the validation environment's own configuration. It now runs "broker-less live" on Yahoo data only, with the broker-dependent engines off. The old setup also flooded the logs with errors.
+- User isolation: any client could read, change or delete any profile by name. Sign-up now issues a per-profile secret token, enforced in production or with PROFILE_AUTH=true. I tested it locally:
+  - Another user's token or no token gets 401.
+  - Profile delete and list, and orders, get 403.
+  - Reusing a taken name gets 409.
+  - /today with no profile gets 401.
+  - The old default to the amol profile is closed.
+- Persistence: render.yaml was a demo config that persisted only /app/profiles, and Render allows one disk per service. render.yaml is now the validation blueprint, with DEMO_MODE=false, invite-only access and one disk. An entrypoint links both profiles/ and data/ into it. The demo blueprint moved to deploy/render.demo.yaml. profiles/ is also excluded from the Docker image.
+rumentation: the plan's missing events are added, including return sessions and a "Was this useful?" prompt on attention items. The only plan event still missing is telegram_linked, because Telegram linking is broken.
+- Cloud test tooling: scripts/yahoo-probe.js measures Yahoo success rate and latency from the host. /health now reports mode, auth state and snapshot status. Locally the probe got 12 of 12 symbols, with p95 around 0.7 s.
+
+I tested the live (non-demo) path locally against real Yahoo data, with no Kite credentials. Sign-up through Today works, and the error log stayed clean after the fix.
+
+Not verified
+
+- Cloud deploy: nothing has been deployed. Yahoo from a datacenter IP, restart persistence and the Docker build are all untested. They need your Render account.
+- Client build and browser: the client build is still running and I haven't opened the UI. The build result will be in D:\AI\client-build.log.
+- Research candidates: this block is empty in broker-less mode, because the opportunity engine needs the Kite scanner. Today hides it.
+- Closed in production: alerts, strategies, scanner-watch and the quick "paper trade from opportunity" tab, which wrote to amol's data, are closed. /api/paper is the supported paper-trading path.
+- Noise audit: the "needs attention" noise audit is not done.
+- Docs and git: I updated all the docs, with a new USER_GUIDE §26 and a new handover. Nothing is committed. A git status showed my changes already staged, and I didn't stage them.
+
+Next steps
+
+1. Deploy render.yaml and set INVITE_CODES.
+2. Run node scripts/yahoo-probe.js 100 4 in the Render shell.
+3. Restart the service and confirm /health still shows the snapshot.
+
+If the probe or the persistence check fails, tell me what it shows and I'll fix it.
+
+Crunched for 20m 17s · done 11:42 AM
+
+Background command "cd client && CI=false npm run build > /d/AI/client-build.log 2>&1; tail -5 /d/AI/client-build.log" completed (exit code 0)
+
+  Ran 1 shell command
+
+The client production build compiled (with ESLint warnings, which I didn't review), so the new sign-in, token and Today changes build cleanly. I deleted the build log, so the path I gave earlier in the handover is gone.
+
+I haven't opened it in a browser. Cloud deploy, yahoo-probe.js on the host and the restart-persistence check are still the remaining steps. Nothing is committed.
+
+Sautéed for 30s · done 11:52 AM
+
+❯ How to use render.yaml and full way ahead. Whats next ?
+
+Using render.yaml
+
+Before you deploy
+1. Commit and push this work to a private GitHub repo. Tell me when you want me to commit, since I haven't. The repo already tracks profiles/amol and profiles/shailja, which hold your trades, so don't make it public. The image build excludes them.
+2. Create a feedback form (Google Form) with the 15 interview questions from the plan. Copy its link.
+
+Deploy
+1. In Render, choose New → Blueprint, connect the repo, and pick render.yaml. It creates the algo-x-validation service with one 2 GB disk mounted at /var/data.
+2. When prompted, set two values:
+   - INVITE_CODES: comma-separated private codes, for example one per cohort group.
+   - REACT_APP_FEEDBACK_URL: the form link. It is a build-time value, so check that the footer shows "Send feedback". If it doesn't, change how the value is passed into the Docker build.
+3. The first build takes several minutes. Render's starter plan costs a few dollars a month plus a small disk charge, so check current pricing.
+
+Verify on the live URL, in this order. Don't invite anyone until all of it passes.
+1. Open /health. It should show mode:"live" and profileAuth:true.
+2. In the Render Shell, run node scripts/yahoo-probe.js 100 4. You want at least 95% success. If Yahoo throttles Render's IPs, send me the output and we'll tune concurrency or backoff first. We won't add a new data provider.
+3. Sign up with a name and invite code, add 3–5 stocks, and open Today. Check that the "as of" date is the last close. Click Why? and answer the "Was this useful?" prompt.
+4. Check the sign-up protections. A second browser or incognito window can't reuse your name, and a wrong code is rejected.
+5. Restart the service. After the restart, /health should still show the snapshot, and your profile and watchlist should still be there. That confirms both profiles/ and data/ are persisted.
+6. Run node scripts/usage-summary.js in the shell and confirm your events appear.
+
+Way ahead
+
+1. Today: commit, push and deploy, then work through the checks above. Send me anything that fails.
+2. Fix before inviting:
+   - Telegram linking from Settings is broken. Either fix it or hide it, since the plan treats Telegram as optional.
+   - The "needs attention" noise review is not done. Once real data is flowing, look at what actually surfaces and adjust the deterministic thresholds, for example by requiring combined signals.
+   - The Telegram alert fed by vix.service.js still has advice-style wording.
+3. Pilot: invite group A, about 10 friendly testers, for 3–5 days. Fix confusion and bugs only.
+4. Validation: invite groups B and C. Then stop building for 30 days, and don't send reminders to open the app.
+5. Measure: run scripts/usage-summary.js weekly. The plan's funnel is signed up, added 3 or more stocks, opened Today, opened Why, returned within 7 days, returned 3 or more times.
+6. Interview: talk to each user after 7–14 days, using the plan's question list.
+7. Decide at day 30: use the plan's weak, some value, strong or exceptional classification.
+
+Also keep a demo server (deploy/render.demo.yaml) separate if you want a public showcase. Don't give testers that URL.
+
+Want me to commit the changes now, or fix the Telegram settings and the VIX alert wording first?

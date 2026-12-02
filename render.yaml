@@ -1,23 +1,28 @@
-# One-click public demo on Render (https://render.com): New + > Blueprint > pick this repo.
+# VALIDATION environment (real Yahoo data, invite-only, per-profile tokens) - the one real users get.
+# Render: New + > Blueprint > pick this repo. Demo environment: deploy/render.demo.yaml.
 # Always-on web service (NOT serverless: the backend uses cron, Socket.io and files on disk).
 services:
   - type: web
-    name: algo-x
+    name: algo-x-validation
     runtime: docker
-    plan: starter            # free plan sleeps and has no disk; starter keeps it awake + allows a disk
+    plan: starter            # free plan sleeps and has no disk
     healthCheckPath: /health
-    disk:
-      name: algox-profiles
-      mountPath: /app/profiles
-      sizeGB: 1
+    disk:                    # ONE disk; entrypoint links /app/profiles and /app/data into it
+      name: algox-persist
+      mountPath: /var/data
+      sizeGB: 2
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DEMO_MODE        # sample data, no Kite credentials needed
+      - key: PERSIST_DIR
+        value: /var/data
+      - key: DEMO_MODE        # real market data only; never silently sample data
+        value: "false"
+      - key: LOCK_DEMO_MODE   # users cannot flip the server to demo
         value: "true"
-      - key: LOCK_DEMO_MODE   # visitors cannot flip the whole server between demo/live
-        value: "true"
-      - key: GUEST_ACCESS     # "Just let me explore" button, no sign-up
-        value: "true"
-      - key: INVITE_CODES     # optional named accounts; set your own value in the dashboard
+      - key: GUEST_ACCESS     # invite-only
+        value: "false"
+      - key: INVITE_CODES     # comma-separated private codes - set in the Render dashboard
+        sync: false
+      - key: REACT_APP_FEEDBACK_URL  # feedback form link (build-time) - set in the dashboard
         sync: false

@@ -182,4 +182,9 @@ Each profile has these files:
 | `scripts/usage-summary.js` | CLI: per-profile retention (D1/D7), watchlist size, event counts from `usage.jsonl` |
 | `client/src/components/Access/SignIn.js` | Name + invite code sign-in screen (production first screen) |
 | `client/src/services/usage.js` | `track(event)` helper + `FEEDBACK_URL` |
-| `Dockerfile`, `.dockerignore` | Single-host image: Express + built client, volumes for profiles/ and data/ |
+| `Dockerfile`, `.dockerignore` | Single-host image: Express + built client; entrypoint links profiles/ + data/ into `PERSIST_DIR`; `profiles/` excluded from the image |
+| `scripts/docker-entrypoint.sh` | Container start: symlinks `/app/profiles` and `/app/data` into the single persistent disk (`PERSIST_DIR`), warns if not a mount |
+| `backend/middleware/profile-auth.js` | Per-profile secret token enforcement (production / `PROFILE_AUTH=true`); `issueToken`, `verify`; closes owner-only endpoints |
+| `scripts/yahoo-probe.js` | Run on the deployed host: Yahoo success rate / latency / errors for N symbols |
+| `render.yaml` | Render Blueprint: VALIDATION environment (live, invite-only, one disk) |
+| `deploy/render.demo.yaml` | Render Blueprint: DEMO environment (sample data, guests) |

@@ -1035,7 +1035,7 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 
 **Feedback:** set `REACT_APP_FEEDBACK_URL` (e.g. a Google Form) when building the client to show a 'Send feedback' link in the footer.
 
-**Deploy:** `Dockerfile` builds the client and runs the Express server on one port (API, Socket.io and UI on the same origin). Mount persistent disks at `/app/profiles` and `/app/data`. Use an always-on host (Render/Railway/Fly), not serverless. `/health` is the uptime-monitor endpoint. Profiles are copied to `data/backups/YYYY-MM-DD` daily at 2:00 AM IST (last 7 kept). Do not bake `.env` / `.kite_token` into the image; pass env vars on the host (`DEMO_MODE=true` is fine for a Kite-less deploy, though the demo toggle in the app can also be used).
+**Deploy:** `Dockerfile` builds the client and runs the Express server on one port (API, Socket.io and UI on the same origin). Set `PERSIST_DIR=/var/data` and mount ONE disk there: the entrypoint links `/app/profiles` and `/app/data` into it (snapshots power 'what changed' and must persist). See §26. Use an always-on host (Render/Railway/Fly), not serverless. `/health` is the uptime-monitor endpoint. Profiles are copied to `data/backups/YYYY-MM-DD` daily at 2:00 AM IST (last 7 kept). Do not bake `.env` / `.kite_token` into the image; pass env vars on the host (`DEMO_MODE=true` is fine for a Kite-less deploy, though the demo toggle in the app can also be used).
 
 **What to test:** wrong code -> error; right code + new name -> lands on Today with the sample watchlist; same name again -> signs in; check `profiles/<name>/usage.jsonl`; run the usage summary. Remaining before wider release: actually deploy and check Yahoo works from the host's IP, write the 10 post-use feedback questions into the form.
 
@@ -1045,4 +1045,18 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 - **Guest:** the sign-in screen has "Just let me explore" - creates a throwaway `guest-xxxxxx` profile with a sample watchlist, no code. Disable with `GUEST_ACCESS=false`. Capped at 500 guests.
 - **Dev:** with no `INVITE_CODES` set, name-only sign-up is open locally; in production it needs `INVITE_CODES`.
 - **Mode toggle:** the LIVE/DEMO chip switches the *whole server*. If the backend is down you now get an alert instead of silence. On a public server set `LOCK_DEMO_MODE=true` so visitors cannot flip it.
-- **Public deploy:** `render.yaml` is a Render Blueprint (Docker, 1 GB disk for profiles, `DEMO_MODE=true`, `LOCK_DEMO_MODE=true`, guests on). Push the repo to GitHub, Render > New > Blueprint, pick the repo; the URL it gives you is the public app. Railway/Fly work with the same Dockerfile and env vars.
+- **Public demo deploy:** `deploy/render.demo.yaml` is the DEMO Blueprint (`DEMO_MODE=true`, `LOCK_DEMO_MODE=true`, guests on); `render.yaml` is the real-user VALIDATION Blueprint (§26). Push the repo to GitHub, Render > New > Blueprint, pick the repo; the URL it gives you is the public app. Railway/Fly work with the same Dockerfile and env vars.
+
+## 26. Validation environment (real users, real data) - deploy & verify
+
+**What it is:** `render.yaml` = invite-only server with `DEMO_MODE=false`, no Kite credentials needed (Yahoo daily data only; ticker/strategy/radar/scanner/alerts stay off), `LOCK_DEMO_MODE=true`, `GUEST_ACCESS=false`, one persistent disk at `/var/data` (profiles + data). Demo server: `deploy/render.demo.yaml`. Never use the demo server for real users.
+
+**Per-profile token:** sign-up returns a random secret kept in the browser (`X-Profile-Token`); the server (when `NODE_ENV=production`, or `PROFILE_AUTH=true`) refuses any request naming a profile without its token. A taken name cannot be re-used from another browser (409); lost browser = admin deletes `profiles/<name>/auth.json`. In this mode profile list/create/delete/import/export, orders, strategies, alerts, scanner-watch and Kite auth endpoints are closed; read-only market data stays public.
+
+**Deploy steps:** Render > New > Blueprint > this repo (uses `render.yaml`); set `INVITE_CODES` (and optional `REACT_APP_FEEDBACK_URL`) in the dashboard. Check `GET /health`: `mode:"live"`, `profileAuth:true`, `snapshot.symbols` > 0.
+
+**Cloud data test (do this first):** in the Render shell run `node scripts/yahoo-probe.js 100 4` - prints success rate, HTTP errors, latency percentiles (exit 1 if < 95%). Then add a few stocks in the app, restart the service, and confirm `/health` still shows the snapshot (persistence) and Today shows the same 'as of' date.
+
+**Freshness:** Today shows a yellow 'Data delayed' banner when the newest daily close is 3+ weekdays old or a refresh failed for your stocks. Daily state uses completed closes only (today's forming candle is dropped before 16:00 IST).
+
+**Usage events (new):** `my_stocks_opened`, `attention_item_opened`, `return_session`, `attention_useful_yes/no`, `would_have_noticed_yes/no` (the 'Was this useful?' prompt inside an opened attention item). `telegram_linked` is whitelisted but not emitted yet (see handover).

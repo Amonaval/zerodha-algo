@@ -125,7 +125,7 @@ Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The oppor
 | 4 | What Changed on watchlist | ✅ Done — `/api/today` adds `unchangedCount`, `asOf`, `previousAsOf` on top of snapshot `prevState` diff |
 | 5 | Per-profile brief + Telegram with materiality gate (`profile-brief.service.js`, `GET /api/today/brief-preview`) | ✅ Built (Telegram delivery untested live) |
 | 6 | Trust audit (unsupported claims, labels, footer) | ✅ Done (footer in `App.js`, VIX regime copy descriptive) |
-| 7 | Sign-up/invite codes, `/api/events` usage log, Dockerfile/backup | Built (not yet deployed or browser-checked) |
+| 7 | Sign-up/invite codes, `/api/events` usage log, Dockerfile/backup | Built; release-audit fixes done 2 Dec (per-profile token, broker-less live boot, validation `render.yaml`, freshness banner). Not yet deployed — next: deploy + `scripts/yahoo-probe.js` on host |
 
 **Today screen / snapshot model:** `snapshot.service.js` writes `data/snapshots/{demo,live}/YYYY-MM-DD.json` (union of all watchlists + holdings; Yahoo v8 daily candles live, deterministic mock in demo). Each entry has `state` (latest close) and `prevState` (previous close). `today.service.js` diffs them: HIGH/MEDIUM change = "needs attention", else "unchanged"; LOW changes never surface a stock alone. Active profile comes from `client/src/services/activeProfile.js` (localStorage, default `amol`). Today page keeps the old Morning Brief/Top Setups/Scan Summary/What Changed cards under a collapsed "More market detail" section.
 
@@ -137,7 +137,8 @@ Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The oppor
 
 ## What Does NOT Exist Yet
 
-- An actual hosted deployment (Dockerfile exists, never run on a host)
+- An actual hosted deployment (Dockerfile + validation `render.yaml` exist, never run on a host)
+- Full authentication (only a per-profile secret token in production; `PROFILE_AUTH`)
 - Group dashboard / leaderboard
 - Real money execution (paper trading only)
 
@@ -152,6 +153,10 @@ Items with `soon: true` render as disabled `<div>` with a "soon" Chip. The oppor
 ## Demo / Live Data Separation (Rule Added Dec 2026)
 
 Sample data must never appear in live mode. Profile data files are mode-aware via `backend/utils/profile-paths.js`: demo reads/writes `trades.demo.json`, `holdings.demo.json`; live uses `trades.json`, `holdings.json` (empty by default). Snapshots live in `data/snapshots/{demo,live}/`. Never read `profiles/*/trades.json` directly — use the helper. Live code paths must not fall back to `mock.service`. The runtime toggle (`demo.controller.js`) resets MemoryStore, ticker, scanner and caches; any new cached/stateful service must be reset there.
+
+## Validation vs Demo Environment (Rule Added Dec 2026)
+
+`render.yaml` = real-user VALIDATION (`DEMO_MODE=false`, no Kite keys, invite-only, `LOCK_DEMO_MODE=true`, one disk at `PERSIST_DIR`). `deploy/render.demo.yaml` = demo. `DEMO_MODE=false` without Kite credentials is "broker-less live mode": Yahoo daily data only, ticker/strategy/radar/scanner/alerts not started. In production every request naming a profile needs its `X-Profile-Token` (`backend/middleware/profile-auth.js`); new profile-scoped routes must name the profile in path/query/body, and owner-only POST/PUT/DELETE routes are closed by default.
 
 ## Feature Shipping Checklist (Rule Added Nov 2026)
 

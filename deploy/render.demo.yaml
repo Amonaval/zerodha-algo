@@ -1,0 +1,24 @@
+# DEMO environment: sample data, guest access, no real market dependency. NOT for real-user validation.
+services:
+  - type: web
+    name: algo-x-demo
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: algox-demo-persist
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PERSIST_DIR
+        value: /var/data
+      - key: DEMO_MODE
+        value: "true"
+      - key: LOCK_DEMO_MODE
+        value: "true"
+      - key: GUEST_ACCESS
+        value: "true"
+      - key: INVITE_CODES
+        sync: false

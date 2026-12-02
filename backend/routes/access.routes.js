@@ -4,7 +4,8 @@
  *   POST /api/events         { profile, event, meta? }             -> appends to profiles/{name}/usage.jsonl
  *
  * Trusted-tester scope: invite code only, NO passwords. Anyone holding a code can sign in as any
- * existing name. Codes come from env INVITE_CODES (comma separated); unset = sign-up disabled.
+ * existing name unless PROFILE_AUTH is on (production): then each profile has a secret token and an
+ * existing name can only be used from the browser holding its token. Codes come from env INVITE_CODES (comma separated); unset = sign-up disabled.
  */
 const express = require('express');
 const fs = require('fs');
@@ -12,12 +13,14 @@ const path = require('path');
 const crypto = require('crypto');
 const profileService = require('../services/profile.service');
 const logger = require('../utils/logger');
+const profileAuth = require('../middleware/profile-auth');
 
 const router = express.Router();
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
 const NAME_RE = /^[a-z0-9_-]{2,30}$/;
 const SAMPLE_WATCHLIST = ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'SBIN'];
-const EVENTS = new Set(['today_opened', 'why_clicked', 'stocks_added', 'stocks_removed', 'brief_opened', 'telegram_linked', 'feedback_clicked', 'signed_up', 'signed_in']);
+const EVENTS = new Set(['today_opened', 'why_clicked', 'stocks_added', 'stocks_removed', 'brief_opened', 'telegram_linked', 'feedback_clicked', 'signed_up', 'signed_in',
+  'my_stocks_opened', 'attention_item_opened', 'return_session', 'attention_useful_yes', 'attention_useful_no', 'would_have_noticed_yes', 'would_have_noticed_no']);
 
 // Simple in-memory rate limit: 10 attempts / IP / hour
 const attempts = new Map();
@@ -64,8 +67,9 @@ router.post('/access/guest', async (req, res) => {
     await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
     await fs.promises.writeFile(path.join(PROFILES_DIR, name, 'watchlists.json'), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
     require('../services/snapshot.service').refresh().catch(() => {});
+    const token = profileAuth.issueToken(name);
     await track(name, 'signed_up', { guest: true });
-    res.json({ success: true, data: { name, created: true, guest: true } });
+    res.json({ success: true, data: { name, token, created: true, guest: true } });
   } catch (err) {
     logger.error('[Access] guest failed:', err.message);
     res.status(500).json({ success: false, message: 'Could not create a guest profile.' });
@@ -82,15 +86,23 @@ router.post('/access/signup', async (req, res) => {
   try {
     const dir = path.join(PROFILES_DIR, name);
     const exists = fs.existsSync(path.join(dir, 'config.json'));
-    if (!exists) {
+    let token = null;
+    if (exists) {
+      // Existing name: only claimable if it has no token yet (legacy profile). Otherwise it belongs to whoever holds the token.
+      if (profileAuth.enabled() && profileAuth.hasToken(name)) {
+        return res.status(409).json({ success: false, message: 'That name is already taken. Choose another name. (If it is yours and you lost your browser session, ask the admin to reset it.)' });
+      }
+      if (profileAuth.enabled()) token = profileAuth.issueToken(name);
+    } else {
       await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
+      token = profileAuth.issueToken(name);
       if (req.body?.sampleWatchlist) {
         await fs.promises.writeFile(path.join(dir, 'watchlists.json'), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
         require('../services/snapshot.service').refresh().catch(() => {}); // pull data for the new symbols now
       }
     }
     await track(name, exists ? 'signed_in' : 'signed_up');
-    res.json({ success: true, data: { name, created: !exists } });
+    res.json({ success: true, data: { name, token, created: !exists } });
   } catch (err) {
     logger.error('[Access] signup failed:', err.message);
     res.status(500).json({ success: false, message: 'Could not create profile.' });
