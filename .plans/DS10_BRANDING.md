@@ -1,0 +1,2 @@
+# Working brand: EquitySaar
+Positioning: daily insight into the stocks you follow. Saar means essence; equity keeps product scope focused. Provisional only, not trademark clearance. Prior names ArthLens, NiveshIQ, NiveshLens conflict with existing financial products. Check IP India Class 9/36/42 and relevant domains/app stores before publication. Configure REACT_APP_NAME (build time) and APP_NAME (server, Telegram) together. Existing repository and storage identifiers preserved.

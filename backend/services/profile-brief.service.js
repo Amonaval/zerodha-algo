@@ -33,7 +33,7 @@ function marketLine(m) {
 /** Pure: build the brief from a getToday() result. Returns { send, kind, message }. */
 function buildBrief(today) {
   if (!today.watchlistCount) return { send: false, kind: 'empty', message: null };
-  const head = `🌅 <b>Algo-X — your morning</b>\n${marketLine(today.market)}`.trim();
+  const head = `🌅 <b>${esc(process.env.APP_NAME || 'EquitySaar')} — your morning</b>\n${marketLine(today.market)}`.trim();
   const att = today.needAttention || [];
 
   if (!att.length) {

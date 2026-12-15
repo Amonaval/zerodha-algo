@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography, Alert } from '@mui/material';
+import { APP_NAME, APP_TAGLINE } from '../../design-system/brand';
 import { setActiveProfile } from '../../services/activeProfile';
 
 const BASE = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
@@ -47,8 +48,8 @@ export default function SignIn({ onDone, inline = false }) {
   const needsCodeText = cfg.needsCode ? ' and invite code' : '';
   const form = (
     <Box component="form" onSubmit={submit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Typography variant="caption" color="primary.main" fontWeight={700}>ALGO-X / INVESTMENT INTELLIGENCE</Typography>
-      <Typography variant="h4" component="h1">Your stocks. Your daily briefing.</Typography>
+      <Typography variant="caption" color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()} / INVESTMENT INTELLIGENCE</Typography>
+      <Typography variant="h4" component="h1">{APP_TAGLINE}</Typography>
       <Typography variant="body2" color="text.secondary">
         Sign in with your name{needsCodeText}{cfg.guestEnabled ? ', or explore as a guest' : ''}.
         New name = new account; an existing name signs you back in.

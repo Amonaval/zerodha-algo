@@ -56,6 +56,7 @@ import SignIn from './components/Access/SignIn';
 import { getActiveProfile, clearActiveProfile } from './services/activeProfile';
 import { track, FEEDBACK_URL } from './services/usage';
 import apiService from './services/api.service';
+import { APP_NAME } from './design-system/brand';
 import { createAlgoTheme } from './design-system/theme';
 
 const IntelligenceHome = lazy(() => import('./components/IntelligenceHome/IntelligenceHome'));
@@ -89,6 +90,7 @@ function MarketModeNotice({ mode }) {
 
 function App() {
   const activeProfile = getActiveProfile();
+  useEffect(() => { document.title = APP_NAME + ' · Investment intelligence'; }, []);
   const mobile = useMediaQuery('(max-width:899.95px)');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [compact, setCompact] = useState(() => localStorage.getItem('algox.nav.compact') === 'true');
@@ -238,7 +240,7 @@ function App() {
                 {mobile || rail ? <MenuIcon /> : <ChevronLeft />}
               </IconButton>
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>Algo-X</Typography>
+                <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
               <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
@@ -254,7 +256,7 @@ function App() {
             sx={{ width: mobile ? 0 : drawerWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' } }}>
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
-              {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">Algo-X</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
+              {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
               {!rail && <Typography variant="caption" color="text.secondary" sx={{ px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (

@@ -1,4 +1,7 @@
-# Kite Algo Trading Platform
+# EquitySaar (working name)
+
+Personal equity research and daily watchlist intelligence. Previously Algo-X. The repository and persistent storage identifiers are unchanged. Working name pending trademark and domain clearance.
+
 
 A comprehensive algorithmic trading platform built with Zerodha Kite Connect API, featuring real-time market data streaming, technical indicators, strategy engine, and automated trade execution.
 
