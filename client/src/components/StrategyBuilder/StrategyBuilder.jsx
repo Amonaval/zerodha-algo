@@ -222,7 +222,7 @@ function StrategyBuilder() {
                 strategies.map((strategy) => (
                   <TableRow key={strategy._id}>
                     <TableCell>
-                      <Typography variant="body2" fontWeight="bold">
+                      <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                         {strategy.name}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
@@ -255,6 +255,7 @@ function StrategyBuilder() {
                     <TableCell>
                       <IconButton
                         size="small"
+                        aria-label={(strategy.isActive ? 'Pause ' : 'Start ') + strategy.name}
                         onClick={() => handleToggle(strategy._id)}
                         color={strategy.isActive ? 'warning' : 'success'}
                       >
@@ -262,12 +263,14 @@ function StrategyBuilder() {
                       </IconButton>
                       <IconButton
                         size="small"
+                        aria-label={'Edit ' + strategy.name}
                         onClick={() => handleOpenDialog(strategy)}
                       >
                         <Edit />
                       </IconButton>
                       <IconButton
                         size="small"
+                        aria-label={'Delete ' + strategy.name}
                         onClick={() => handleDelete(strategy._id)}
                         color="error"
                       >
@@ -288,7 +291,7 @@ function StrategyBuilder() {
         </DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
                 label="Strategy Name"
@@ -297,7 +300,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
                 label="Description"
@@ -308,7 +311,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth>
                 <InputLabel>Strategy Type</InputLabel>
                 <Select
@@ -325,7 +328,7 @@ function StrategyBuilder() {
               </FormControl>
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth>
                 <InputLabel>Transaction Type</InputLabel>
                 <Select
@@ -342,13 +345,13 @@ function StrategyBuilder() {
               </FormControl>
             </Grid>
 
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Typography variant="subtitle2" gutterBottom>
                 Conditions
               </Typography>
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Min Price"
@@ -361,7 +364,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Max Price"
@@ -374,7 +377,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Min Volume"
@@ -387,7 +390,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Min RSI"
@@ -400,7 +403,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Max RSI"
@@ -413,7 +416,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={6} sm={4}>
+            <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 fullWidth
                 label="Min B/S Ratio"
@@ -426,7 +429,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
                 label="Quantity"
@@ -439,7 +442,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth>
                 <InputLabel>Product</InputLabel>
                 <Select
@@ -457,7 +460,7 @@ function StrategyBuilder() {
               </FormControl>
             </Grid>
 
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <Autocomplete
                 multiple
                 options={instruments}
@@ -473,7 +476,7 @@ function StrategyBuilder() {
               />
             </Grid>
 
-            <Grid item xs={12}>
+            <Grid size={{ xs: 12 }}>
               <FormControlLabel
                 control={
                   <Switch

@@ -22,7 +22,7 @@ import {
 import {
   Telegram,
   Save,
-  HelpOutline,
+  HelpOutlineOutlined,
   CheckCircle,
   Send,
   Notifications,
@@ -113,24 +113,24 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
   return (
     <Card>
       <CardContent>
-        <Box display="flex" alignItems="center" gap={2} mb={3}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
           <Telegram color="primary" fontSize="large" />
-          <Box flexGrow={1}>
-            <Typography variant="h6" fontWeight="bold">
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography variant="h6" sx={{ fontWeight: "bold" }}>
               Telegram Notifications
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               Get real-time trade alerts on your phone
             </Typography>
           </Box>
-          <IconButton onClick={() => setShowHelp(!showHelp)}>
+          <IconButton aria-label="Telegram setup help" aria-expanded={showHelp} onClick={() => setShowHelp(!showHelp)}>
             {showHelp ? <ExpandLess /> : <ExpandMore />}
           </IconButton>
         </Box>
 
         {/* Help Section */}
         <Collapse in={showHelp}>
-          <Alert severity="info" icon={<HelpOutline />} sx={{ mb: 2 }}>
+          <Alert severity="info" icon={<HelpOutlineOutlined />} sx={{ mb: 2 }}>
             <Typography variant="subtitle2" gutterBottom>
               How to set up Telegram Bot:
             </Typography>
@@ -139,21 +139,21 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                 <ListItemIcon sx={{ minWidth: 32 }}>1.</ListItemIcon>
                 <ListItemText 
                   primary="Open Telegram and search for @BotFather"
-                  primaryTypographyProps={{ variant: 'caption' }}
+                  slotProps={{ primary: { variant: 'caption' } }}
                 />
               </ListItem>
               <ListItem>
                 <ListItemIcon sx={{ minWidth: 32 }}>2.</ListItemIcon>
                 <ListItemText 
                   primary="Send /newbot and follow instructions to create a bot"
-                  primaryTypographyProps={{ variant: 'caption' }}
+                  slotProps={{ primary: { variant: 'caption' } }}
                 />
               </ListItem>
               <ListItem>
                 <ListItemIcon sx={{ minWidth: 32 }}>3.</ListItemIcon>
                 <ListItemText 
                   primary="Copy the Bot Token (looks like: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11)"
-                  primaryTypographyProps={{ variant: 'caption' }}
+                  slotProps={{ primary: { variant: 'caption' } }}
                 />
               </ListItem>
               <ListItem>
@@ -168,14 +168,14 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                       {' '}on Telegram and send /start to get your Chat ID
                     </>
                   }
-                  primaryTypographyProps={{ variant: 'caption' }}
+                  slotProps={{ primary: { variant: 'caption' } }}
                 />
               </ListItem>
               <ListItem>
                 <ListItemIcon sx={{ minWidth: 32 }}>5.</ListItemIcon>
                 <ListItemText 
                   primary="Don't forget to send /start to your bot to activate it!"
-                  primaryTypographyProps={{ variant: 'caption' }}
+                  slotProps={{ primary: { variant: 'caption' } }}
                 />
               </ListItem>
             </List>
@@ -206,7 +206,7 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
           label={
             <Box>
               <Typography variant="body1">Enable Telegram Notifications</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 Receive trade alerts on your phone
               </Typography>
             </Box>
@@ -268,7 +268,7 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                 />
               }
               label={
-                <Box display="flex" alignItems="center" gap={1}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <CheckCircle fontSize="small" color="success" />
                   <Typography variant="body2">Trade Executed</Typography>
                 </Box>
@@ -284,7 +284,7 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                 />
               }
               label={
-                <Box display="flex" alignItems="center" gap={1}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <Notifications fontSize="small" color="error" />
                   <Typography variant="body2">Stop-Loss Hit</Typography>
                 </Box>
@@ -300,7 +300,7 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                 />
               }
               label={
-                <Box display="flex" alignItems="center" gap={1}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <CheckCircle fontSize="small" color="success" />
                   <Typography variant="body2">Target Reached</Typography>
                 </Box>
@@ -316,7 +316,7 @@ const TelegramSettings = ({ profileName, initialConfig }) => {
                 />
               }
               label={
-                <Box display="flex" alignItems="center" gap={1}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <Typography variant="body2">Daily Summary (End of Day)</Typography>
                 </Box>
               }

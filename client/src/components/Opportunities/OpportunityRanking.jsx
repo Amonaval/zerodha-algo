@@ -8,7 +8,7 @@ import {
 import {
   TrendingUp, Speed, BarChart, CompareArrows, Waves,
   ExpandMore, ExpandLess, Refresh, InfoOutlined,
-  CheckCircleOutline, ErrorOutline, RemoveCircleOutline,
+  CheckCircleOutlineOutlined, ErrorOutlineOutlined, RemoveCircleOutlineOutlined,
   Psychology, AccountTree, FlashOn, CheckCircle
 } from '@mui/icons-material';
 import { PageHeader, PriceDisplay } from '../../design-system/components';
@@ -17,11 +17,11 @@ import apiService from '../../services/api.service';
 
 // Factor metadata
 const FACTORS = [
-  { key: 'trend',       label: 'Trend',           icon: <TrendingUp   sx={{ fontSize: 16 }} />, color: '#42a5f5' },
-  { key: 'momentum',    label: 'Momentum',        icon: <Speed         sx={{ fontSize: 16 }} />, color: '#ab47bc' },
-  { key: 'volume',      label: 'Volume',          icon: <BarChart      sx={{ fontSize: 16 }} />, color: '#26a69a' },
+  { key: 'trend',       label: 'Trend',           icon: <TrendingUp sx={{ fontSize: 16 }} />, color: '#42a5f5' },
+  { key: 'momentum',    label: 'Momentum',        icon: <Speed sx={{ fontSize: 16 }} />, color: '#ab47bc' },
+  { key: 'volume',      label: 'Volume',          icon: <BarChart sx={{ fontSize: 16 }} />, color: '#26a69a' },
   { key: 'relStrength', label: 'Rel. Strength',   icon: <CompareArrows sx={{ fontSize: 16 }} />, color: '#ffa726' },
-  { key: 'vixRegime',   label: 'VIX Regime',      icon: <Waves         sx={{ fontSize: 16 }} />, color: '#ef5350' },
+  { key: 'vixRegime',   label: 'VIX Regime',      icon: <Waves sx={{ fontSize: 16 }} />, color: '#ef5350' },
 ];
 
 function scoreColor(score, theme) {
@@ -71,9 +71,9 @@ function FactorBar({ factor, bd }) {
 }
 
 function signalIcon(type) {
-  if (type === 'positive') return <CheckCircleOutline sx={{ fontSize: 15, color: '#4caf50' }} />;
-  if (type === 'risk')     return <ErrorOutline       sx={{ fontSize: 15, color: '#ef5350' }} />;
-  return                          <RemoveCircleOutline sx={{ fontSize: 15, color: '#757575' }} />;
+  if (type === 'positive') return <CheckCircleOutlineOutlined sx={{ fontSize: 15, color: '#4caf50' }} />;
+  if (type === 'risk')     return <ErrorOutlineOutlined sx={{ fontSize: 15, color: '#ef5350' }} />;
+  return                          <RemoveCircleOutlineOutlined sx={{ fontSize: 15, color: '#757575' }} />;
 }
 
 function TechValue({ label, value, unit = '' }) {
@@ -177,7 +177,7 @@ function EvidencePanel({ symbol, visible, onEvidence }) {
 
       {/* Technicals grid */}
       <Grid container spacing={2} sx={{ mb: 1 }}>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
             Indicators
           </Typography>
@@ -188,7 +188,7 @@ function EvidencePanel({ symbol, visible, onEvidence }) {
           <TechValue label="ATR (14)"       value={t.atr}   unit=" ₹" />
           <TechValue label="Volume vs Avg"  value={t.volumeVsAvg} unit="×" />
         </Grid>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
             Key Levels
           </Typography>
@@ -373,7 +373,7 @@ function PaperTradePanel({ opp, evidence, visible }) {
           <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: 0.5, mb: 0.5, display: 'block' }}>
             Matching Strategies
           </Typography>
-          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap" }} useFlexGap>
             {matches.map(m => (
               <Tooltip key={m.name} title={m.reason}>
                 <Chip
@@ -423,36 +423,32 @@ function PaperTradePanel({ opp, evidence, visible }) {
 
       {/* Trade form */}
       <Grid container spacing={1} sx={{ mb: 1.5 }}>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <TextField
             label="Qty" size="small" fullWidth
             value={qty} onChange={e => setQty(e.target.value)}
-            InputProps={{ sx: { fontSize: '0.78rem' } }}
-            InputLabelProps={{ sx: { fontSize: '0.72rem' } }}
+            slotProps={{ input: { sx: { fontSize: '0.78rem' } }, inputLabel: { sx: { fontSize: '0.72rem' } } }}
           />
         </Grid>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <TextField
             label="Entry ₹" size="small" fullWidth
             value={entry} onChange={e => setEntry(e.target.value)}
-            InputProps={{ sx: { fontSize: '0.78rem' } }}
-            InputLabelProps={{ sx: { fontSize: '0.72rem' } }}
+            slotProps={{ input: { sx: { fontSize: '0.78rem' } }, inputLabel: { sx: { fontSize: '0.72rem' } } }}
           />
         </Grid>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <TextField
             label="Stop-Loss ₹" size="small" fullWidth
             value={sl} onChange={e => setSl(e.target.value)}
-            InputProps={{ sx: { fontSize: '0.78rem' } }}
-            InputLabelProps={{ sx: { fontSize: '0.72rem' } }}
+            slotProps={{ input: { sx: { fontSize: '0.78rem' } }, inputLabel: { sx: { fontSize: '0.72rem' } } }}
           />
         </Grid>
-        <Grid item xs={6}>
+        <Grid size={{ xs: 6 }}>
           <TextField
             label="Target ₹" size="small" fullWidth
             value={tgt} onChange={e => setTgt(e.target.value)}
-            InputProps={{ sx: { fontSize: '0.78rem' } }}
-            InputLabelProps={{ sx: { fontSize: '0.72rem' } }}
+            slotProps={{ input: { sx: { fontSize: '0.78rem' } }, inputLabel: { sx: { fontSize: '0.72rem' } } }}
           />
         </Grid>
       </Grid>
@@ -602,8 +598,8 @@ function OpportunityCard({ opp, rank }) {
           }}
         >
           <Tab label="Factor scores" icon={<AccountTree sx={{ fontSize: 13 }} />} iconPosition="start" />
-          <Tab label="Why This Stock"  icon={<Psychology  sx={{ fontSize: 13 }} />} iconPosition="start" />
-          <Tab label="Paper Trade"     icon={<FlashOn     sx={{ fontSize: 13 }} />} iconPosition="start" />
+          <Tab label="Why This Stock"  icon={<Psychology sx={{ fontSize: 13 }} />} iconPosition="start" />
+          <Tab label="Paper Trade"     icon={<FlashOn sx={{ fontSize: 13 }} />} iconPosition="start" />
         </Tabs>
 
         <Divider sx={{ borderColor: 'divider' }} />
@@ -661,7 +657,7 @@ export default function OpportunityRanking() {
   return (
     <Box>
       {/* Header */}
-      <PageHeader title="Research priority" description="What deserves five minutes of research? Expand the evidence to understand why a candidate surfaced. Not a buy/sell signal." actions={<Stack direction="row" alignItems="center" spacing={1}>
+      <PageHeader title="Research priority" description="What deserves five minutes of research? Expand the evidence to understand why a candidate surfaced. Not a buy/sell signal." actions={<Stack direction="row" sx={{ alignItems: "center" }} spacing={1}>
           {data?.dataSource && (
             <Chip
               label={data.dataSource === 'demo' ? '⚡ DEMO' : '● LIVE'}
@@ -731,7 +727,7 @@ export default function OpportunityRanking() {
       {!loading && opportunities.length > 0 && (
         <Grid container spacing={1.5}>
           {opportunities.map((opp, idx) => (
-            <Grid item xs={12} md={6} key={opp.symbol}>
+            <Grid size={{ xs: 12, md: 6 }} key={opp.symbol}>
               <OpportunityCard opp={opp} rank={idx + 1} />
             </Grid>
           ))}

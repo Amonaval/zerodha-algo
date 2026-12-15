@@ -135,7 +135,7 @@ function StockFilter() {
         </Typography>
 
         <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Autocomplete
               options={searchResults}
               getOptionLabel={(option) => `${option.tradingsymbol} - ${option.name || ''}`}
@@ -148,7 +148,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Min Price"
@@ -158,7 +158,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Max Price"
@@ -168,7 +168,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Min RSI"
@@ -179,7 +179,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Max RSI"
@@ -190,7 +190,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Min Volume"
@@ -200,7 +200,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Min Volume Change %"
@@ -210,7 +210,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Min Buyer/Seller Ratio"
@@ -221,7 +221,7 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <TextField
               fullWidth
               label="Result Limit"
@@ -231,8 +231,8 @@ function StockFilter() {
             />
           </Grid>
 
-          <Grid item xs={12}>
-            <Box display="flex" gap={2}>
+          <Grid size={{ xs: 12 }}>
+            <Box sx={{ display: "flex", gap: 2 }}>
               <Button
                 variant="contained"
                 startIcon={loading ? <CircularProgress size={20} /> : <Search />}
@@ -287,7 +287,7 @@ function StockFilter() {
                   return (
                     <TableRow key={stock.instrumentToken}>
                       <TableCell>
-                        <Typography variant="body2" fontWeight="bold">
+                        <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                           {stock.tradingSymbol}
                         </Typography>
                         <Typography variant="caption" color="textSecondary">
@@ -305,7 +305,7 @@ function StockFilter() {
                       <TableCell>
                         {stock.volume?.toLocaleString()}
                         {stock.metrics?.volumeChange && (
-                          <Typography variant="caption" display="block" color="textSecondary">
+                          <Typography variant="caption" sx={{ display: "block" }} color="textSecondary">
                             +{stock.metrics.volumeChange.toFixed(1)}%
                           </Typography>
                         )}

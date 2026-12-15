@@ -7,7 +7,7 @@ import {
 import {
   TrendingUp, TrendingFlat, Search, Radar as RadarIcon,
   GridView, NotificationsActive, ArrowForward, LightbulbOutlined,
-  WbSunny, Refresh, ErrorOutline, WarningAmber,
+  WbSunny, Refresh, ErrorOutlineOutlined, WarningAmber,
   ExpandMore, ExpandLess, ChangeHistory, InfoOutlined, FiberNewOutlined
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
@@ -47,8 +47,8 @@ function SentimentPill({ sentiment }) {
 
 function SectionLabel({ children }) {
   return (
-    <Typography variant="overline" color="text.secondary"
-      sx={{ display: 'block', mb: 1, letterSpacing: 1.5, fontSize: '0.68rem' }}>
+    <Typography variant="overline"
+      sx={{ color: "text.secondary", display: 'block', mb: 1, letterSpacing: 1.5, fontSize: '0.68rem' }}>
       {children}
     </Typography>
   );
@@ -59,9 +59,9 @@ function SectionLabel({ children }) {
 function IndexInline({ label, data }) {
   if (!data) return null;
   return (
-    <Box display="flex" gap={0.75} alignItems="baseline">
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="body2" fontWeight="bold">
+    <Box sx={{ display: "flex", gap: 0.75, alignItems: "baseline" }}>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>{label}</Typography>
+      <Typography variant="body2" sx={{ fontWeight: "bold" }}>
         {data.price?.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
       </Typography>
       <PercentChange value={data.changePct} />
@@ -74,12 +74,12 @@ function MarketStrip({ market }) {
   const { nifty, bankNifty, regime, marketSentiment, marketDataSource } = market;
   return (
     <Paper variant="outlined" sx={{ p: 1.5, mb: 2.5 }}>
-      <Box display="flex" gap={3} alignItems="center" flexWrap="wrap">
+      <Box sx={{ display: "flex", gap: 3, alignItems: "center", flexWrap: "wrap" }}>
         <IndexInline label="NIFTY 50" data={nifty} />
         <IndexInline label="BANK NIFTY" data={bankNifty} />
-        <Box display="flex" gap={0.75} alignItems="center">
-          <Typography variant="caption" color="text.secondary">India VIX</Typography>
-          <Typography variant="body2" fontWeight="bold">{regime?.vix?.toFixed(1) ?? '—'}</Typography>
+        <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>India VIX</Typography>
+          <Typography variant="body2" sx={{ fontWeight: "bold" }}>{regime?.vix?.toFixed(1) ?? '—'}</Typography>
           <RegimePill condition={regime?.condition} />
           {regime?.trend && regime.trend !== 'STABLE' && (
             <Chip label={regime.trend === 'RISING' ? 'VIX ↑' : 'VIX ↓'} size="small" variant="outlined"
@@ -88,11 +88,11 @@ function MarketStrip({ market }) {
         </Box>
         <SentimentPill sentiment={marketSentiment} />
         {marketDataSource && (
-          <Typography variant="caption" color="text.disabled" sx={{ ml: 'auto' }}>{marketDataSource}</Typography>
+          <Typography variant="caption" sx={{ color: "text.disabled", ml: 'auto' }}>{marketDataSource}</Typography>
         )}
       </Box>
       {regime?.recommendation && (
-        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.75 }}>
           {regime.recommendation}
         </Typography>
       )}
@@ -112,10 +112,10 @@ const CHANGE_TYPE_LABEL = {
 function UsefulnessPrompt({ symbol }) {
   const [step, setStep] = useState('ask'); // ask | noticed | done
   const answer = (event, next) => { track(event, { symbol }); setStep(next); };
-  if (step === 'done') return <Typography variant="caption" color="text.disabled" display="block" mt={1}>Thanks - noted.</Typography>;
+  if (step === 'done') return <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 1 }}>Thanks - noted.</Typography>;
   return (
-    <Box display="flex" alignItems="center" gap={1} mt={1.25} flexWrap="wrap">
-      <Typography variant="caption" color="text.secondary">{step === 'ask' ? 'Was this useful?' : 'Would you have noticed this yourself?'}</Typography>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1.25, flexWrap: "wrap" }}>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>{step === 'ask' ? 'Was this useful?' : 'Would you have noticed this yourself?'}</Typography>
       {step === 'ask' ? (<>
         <Button size="small" variant="outlined" onClick={() => answer('attention_useful_yes', 'noticed')}>Yes</Button>
         <Button size="small" variant="outlined" onClick={() => answer('attention_useful_no', 'done')}>No</Button>
@@ -132,24 +132,24 @@ function AttentionItem({ item }) {
   const top = item.events?.[0] || {};
   return (
     <Box sx={{ py: 1.25 }}>
-      <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         {top.significance === 'high'
-          ? <ErrorOutline sx={{ fontSize: 17, color: SIG_COLOR.high }} />
+          ? <ErrorOutlineOutlined sx={{ fontSize: 17, color: SIG_COLOR.high }} />
           : <WarningAmber sx={{ fontSize: 17, color: SIG_COLOR.medium }} />}
-        <Typography fontWeight="bold">{item.symbol}</Typography>
-        {item.sector && <Typography variant="caption" color="text.disabled">{item.sector}</Typography>}
+        <Typography sx={{ fontWeight: "bold" }}>{item.symbol}</Typography>
+        {item.sector && <Typography variant="caption" sx={{ color: "text.disabled" }}>{item.sector}</Typography>}
         <PriceDisplay value={item.price} />
         <PercentChange value={item.changePct} />
-        <Box flexGrow={1} />
+        <Box sx={{ flexGrow: 1 }} />
         <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />} aria-expanded={open}
           onClick={() => { if (!open) { track('attention_item_opened', { symbol: item.symbol }); track('why_clicked', { symbol: item.symbol, page: 'today' }); } setOpen(o => !o); }} sx={{ textTransform: 'none' }}>Why?</Button>
       </Box>
       <Box sx={{ pl: 3.5 }}>
         {(item.events || []).map(e => (
-          <Box key={e.changeType} display="flex" gap={0.75} alignItems="flex-start" mt={0.5}>
+          <Box key={e.changeType} sx={{ display: "flex", gap: 0.75, alignItems: "flex-start", mt: 0.5 }}>
             <Chip label={CHANGE_TYPE_LABEL[e.changeType] || e.changeType} size="small"
               sx={{ fontSize: '0.6rem', height: 16, bgcolor: 'action.hover', color: SIG_COLOR[e.significance] }} />
-            <Typography variant="caption" color={e.significance === 'low' ? 'text.disabled' : 'text.secondary'}>
+            <Typography variant="caption" sx={{ color: e.significance === 'low' ? 'text.disabled' : 'text.secondary' }}>
               {e.detail}
             </Typography>
           </Box>
@@ -160,13 +160,13 @@ function AttentionItem({ item }) {
             {(item.signals || []).map((sg, i) => (
               <Box key={i} sx={{ mb: 0.5 }}>
                 <Chip size="small" label={sg.label} color={SIGNAL_COLOR[sg.type]} variant="outlined" sx={{ mr: 1 }} />
-                <Typography variant="caption" color="text.secondary">{sg.detail}</Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>{sg.detail}</Typography>
               </Box>
             ))}
             <UsefulnessPrompt symbol={item.symbol} />
           </Box>
         </Collapse>
-        <Typography variant="caption" color="text.disabled" display="block" mt={0.5}>
+        <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 0.5 }}>
           Close of {item.asOf} vs {item.previousAsOf} · {item.source}
         </Typography>
       </Box>
@@ -181,21 +181,21 @@ function AttentionSection({ data }) {
   return (
     <Box sx={{ mb: 3 }}>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
-        <Grid item xs={6} sm={3}><MetricCard label="Tracked" value={data.watchlistCount} /></Grid>
-        <Grid item xs={6} sm={3}><MetricCard label="Needs review" value={attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
-        <Grid item xs={6} sm={3}><MetricCard label="No material change" value={unchanged.length} detail="Monitored daily signals" /></Grid>
-        <Grid item xs={6} sm={3}><MetricCard label="Incomplete coverage" value={pending.length} /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Tracked" value={data.watchlistCount} /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Needs review" value={attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="No material change" value={unchanged.length} detail="Monitored daily signals" /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Incomplete coverage" value={pending.length} /></Grid>
       </Grid>
       {data.freshness?.stale && <Alert severity="warning" sx={{ mb: 1.5 }}>{data.freshness.reason}</Alert>}
       <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h6" component="h2">{attention.length ? 'Needs your attention' : 'Your watchlist review'}</Typography>
-        {!attention.length && <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+        {!attention.length && <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
           {pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material change across the monitored daily signals.'}
         </Typography>}
         {attention.map((it, i) => <React.Fragment key={it.symbol}>{i > 0 && <Divider />}<AttentionItem item={it} /></React.Fragment>)}
-        {!!unchanged.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>No material change for {unchanged.length} stocks</Typography><Typography variant="caption" color="text.secondary">{unchanged.join(' · ')}</Typography></Box>}
-        {!!pending.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>Incomplete comparison coverage</Typography>{(data.coverage || []).filter(c => pending.includes(c.symbol)).map(c => <Typography key={c.symbol} variant="caption" color="text.secondary" display="block">{c.symbol} · {c.reason || "Unavailable"}{c.asOf ? ` · close ${c.asOf}` : ""}</Typography>)}</Box>}
-        {data.snapshot && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2 }}>Snapshot generated {new Date(data.snapshot.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST · per-stock close dates appear with evidence.</Typography>}
+        {!!unchanged.length && <Box sx={{ mt: 2 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>No material change for {unchanged.length} stocks</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>{unchanged.join(' · ')}</Typography></Box>}
+        {!!pending.length && <Box sx={{ mt: 2 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>Incomplete comparison coverage</Typography>{(data.coverage || []).filter(c => pending.includes(c.symbol)).map(c => <Typography key={c.symbol} variant="caption" sx={{ color: "text.secondary", display: "block" }}>{c.symbol} · {c.reason || "Unavailable"}{c.asOf ? ` · close ${c.asOf}` : ""}</Typography>)}</Box>}
+        {data.snapshot && <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 2 }}>Snapshot generated {new Date(data.snapshot.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST · per-stock close dates appear with evidence.</Typography>}
       </Paper>
     </Box>
   );
@@ -206,8 +206,8 @@ function EmptyWatchlist() {
   return (
     <Card sx={{ mb: 2.5 }}>
       <CardContent>
-        <Typography variant="subtitle1" fontWeight="bold" gutterBottom>Add the stocks you follow</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: "bold" }} gutterBottom>Add the stocks you follow</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
           Review reported material changes in your stocks alongside the available evidence. Start with a few you already own or track.
         </Typography>
         <Button variant="contained" onClick={() => navigate('/my-stocks')}>Add stocks</Button>
@@ -224,23 +224,23 @@ function ResearchSection({ research }) {
   return (
     <Card sx={{ mb: 2.5 }}>
       <CardContent>
-        <Box display="flex" alignItems="center" gap={1} mb={1}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
           <LightbulbOutlined sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
           <SectionLabel>{research.length} research candidates outside your list</SectionLabel>
         </Box>
         {research.map((r, i) => (
           <Box key={r.symbol} sx={{ py: 0.75 }}>
             {i > 0 && <Divider sx={{ mb: 0.75 }} />}
-            <Box display="flex" gap={1} alignItems="center">
-              <Typography fontWeight="bold">{r.symbol}</Typography>
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              <Typography sx={{ fontWeight: "bold" }}>{r.symbol}</Typography>
               <Chip label={`Research priority ${r.score}`} size="small" variant="outlined" sx={{ fontSize: '0.65rem' }} />
             </Box>
             {(r.reasons || []).map((reason, j) => (
-              <Typography key={j} variant="caption" color="text.secondary" display="block">{reason}</Typography>
+              <Typography key={j} variant="caption" sx={{ color: "text.secondary", display: "block" }}>{reason}</Typography>
             ))}
           </Box>
         ))}
-        <Typography variant="caption" color="text.disabled" display="block" mt={1}>
+        <Typography variant="caption" sx={{ color: "text.disabled", display: "block", mt: 1 }}>
           Worth a few minutes of research — not a buy or sell signal.
         </Typography>
         <Button size="small" endIcon={<ArrowForward />} onClick={() => navigate('/opportunities')}
@@ -269,9 +269,9 @@ function MorningBriefCard({ brief, loading, onRetry }) {
   if (!brief) return (
     <Card sx={{ height: '100%' }}>
       <CardContent>
-        <Box display="flex" alignItems="center" gap={1} mb={1.5}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
           <WbSunny sx={{ color: 'warning.main', fontSize: '1.1rem' }} />
-          <Typography variant="subtitle1" fontWeight="bold">Morning Brief</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>Morning Brief</Typography>
         </Box>
         <Alert severity="warning" sx={{ py: 0.5, mb: 1.5, fontSize: '0.78rem' }}>
           Could not reach backend. Make sure the server is running on port 5000 (<code>npm run dev</code>) then click Retry.
@@ -290,10 +290,10 @@ function MorningBriefCard({ brief, loading, onRetry }) {
   return (
     <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ flexGrow: 1 }}>
-        <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1.5}>
-          <Box display="flex" alignItems="center" gap={1}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <WbSunny sx={{ color: 'warning.main', fontSize: '1.1rem' }} />
-            <Typography variant="subtitle1" fontWeight="bold">Sectors</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>Sectors</Typography>
           </Box>
           <Tooltip title={marketDataSource ?? 'Live data'}>
             <Chip
@@ -309,18 +309,18 @@ function MorningBriefCard({ brief, loading, onRetry }) {
         </Box>
 
         {breadth && (
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1.5 }}>
             {breadth.advancing}↑ {breadth.declining}↓ of {breadth.total} sectors
           </Typography>
         )}
 
         {/* Sector Leaders */}
         {sectorLeaders.length > 0 && (
-          <Box mb={1}>
-            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+          <Box sx={{ mb: 1 }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.5 }}>
               Sector Leaders
             </Typography>
-            <Box display="flex" gap={0.75} flexWrap="wrap">
+            <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
               {sectorLeaders.map(s => (
                 <Chip
                   key={s.sector}
@@ -336,10 +336,10 @@ function MorningBriefCard({ brief, loading, onRetry }) {
         {/* Sector Laggers */}
         {sectorLaggers.length > 0 && (
           <Box>
-            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.5 }}>
               Weakness
             </Typography>
-            <Box display="flex" gap={0.75} flexWrap="wrap">
+            <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
               {sectorLaggers.map(s => (
                 <Chip
                   key={s.sector}
@@ -387,9 +387,9 @@ function OpportunitiesCard({ brief, loading }) {
   return (
     <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ flexGrow: 1 }}>
-        <Box display="flex" alignItems="center" gap={1} mb={1.5}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
           <LightbulbOutlined sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
-          <Typography variant="subtitle1" fontWeight="bold">Top Setups</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>Top Setups</Typography>
           {!brief && <Chip label="COMING SOON" size="small" sx={{ fontSize: '0.65rem', opacity: 0.6 }} />}
         </Box>
 
@@ -403,15 +403,15 @@ function OpportunitiesCard({ brief, loading }) {
           </Alert>
         ) : (
           topOpps.map((o, i) => (
-            <Box key={o.symbol} mb={i < topOpps.length - 1 ? 1 : 0}>
-              <Box display="flex" justifyContent="space-between" alignItems="flex-start">
+            <Box key={o.symbol} sx={{ mb: i < topOpps.length - 1 ? 1 : 0 }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <Box>
-                  <Typography variant="body2" fontWeight="bold">{o.symbol}</Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="body2" sx={{ fontWeight: "bold" }}>{o.symbol}</Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {o.templates.join(' · ')}
                   </Typography>
                 </Box>
-                <Box display="flex" gap={0.5} alignItems="center" flexShrink={0} ml={1}>
+                <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", flexShrink: 0, ml: 1 }}>
                   {o.rsi != null && (
                     <Chip label={`RSI ${o.rsi.toFixed(0)}`} size="small"
                       sx={{ fontSize: '0.65rem', bgcolor: 'rgba(255,255,255,0.08)' }} />
@@ -455,19 +455,19 @@ function ScanSummaryCard({ brief, loading }) {
   return (
     <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <CardContent sx={{ flexGrow: 1 }}>
-        <Box display="flex" alignItems="center" gap={1} mb={1.5}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
           <Search sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
-          <Typography variant="subtitle1" fontWeight="bold">Scan Summary</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>Scan Summary</Typography>
         </Box>
 
         {!brief || scanSummary.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">No scanner results yet. Run the scanner or start watch mode.</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>No scanner results yet. Run the scanner or start watch mode.</Typography>
         ) : (
           scanSummary.map((s, i) => (
-            <Box key={s.templateId} mb={i < scanSummary.length - 1 ? 0.75 : 0}>
-              <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Box key={s.templateId} sx={{ mb: i < scanSummary.length - 1 ? 0.75 : 0 }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <Typography variant="body2">{s.templateName}</Typography>
-                <Box display="flex" gap={0.75} alignItems="center">
+                <Box sx={{ display: "flex", gap: 0.75, alignItems: "center" }}>
                   <Chip
                     label={`${s.count} match${s.count !== 1 ? 'es' : ''}`}
                     size="small"
@@ -477,7 +477,7 @@ function ScanSummaryCard({ brief, loading }) {
                 </Box>
               </Box>
               {s.topSymbols?.length > 0 && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {s.topSymbols.join(', ')}
                 </Typography>
               )}
@@ -504,9 +504,9 @@ const OLD_SIG_COLOR = {
 };
 
 const SIG_ICON = {
-  high:   <ErrorOutline   sx={{ fontSize: 15, color: '#ef5350' }} />,
-  medium: <WarningAmber   sx={{ fontSize: 15, color: '#ffa726' }} />,
-  low:    <InfoOutlined   sx={{ fontSize: 15, color: '#757575' }} />,
+  high:   <ErrorOutlineOutlined sx={{ fontSize: 15, color: '#ef5350' }} />,
+  medium: <WarningAmber sx={{ fontSize: 15, color: '#ffa726' }} />,
+  low:    <InfoOutlined sx={{ fontSize: 15, color: '#757575' }} />,
 };
 
 const OLD_CHANGE_TYPE_LABEL = {
@@ -551,10 +551,10 @@ function WhatChangedCard() {
   return (
     <Card>
       <CardContent>
-        <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5}>
-          <Box display="flex" alignItems="center" gap={1}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <ChangeHistory sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
-            <Typography variant="subtitle1" fontWeight="bold">What Changed</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>What Changed</Typography>
             {data?.dataSource && (
               <Chip
                 label={data.dataSource === 'demo' ? '⚡ DEMO' : '● LIVE'}
@@ -567,7 +567,7 @@ function WhatChangedCard() {
               />
             )}
           </Box>
-          <Box display="flex" gap={1}>
+          <Box sx={{ display: "flex", gap: 1 }}>
             <Tooltip title="New session — reset baseline to now">
               <Button
                 size="small"
@@ -588,7 +588,7 @@ function WhatChangedCard() {
         </Box>
 
         {data?.snapshotAt && (
-          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mb: 1, fontSize: '0.65rem' }}>
+          <Typography variant="caption" sx={{ color: "text.disabled", display: 'block', mb: 1, fontSize: '0.65rem' }}>
             Comparing to snapshot taken {new Date(data.snapshotAt).toLocaleTimeString('en-IN')}
             {data.symbolCount ? ` · ${data.symbolCount} symbols tracked` : ''}
           </Typography>
@@ -622,11 +622,10 @@ function WhatChangedCard() {
                   </ListItemIcon>
                   <ListItemText
                     primary={
-                      <Box display="flex" alignItems="center" gap={0.75} flexWrap="wrap">
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
                         <Typography
                           variant="caption"
-                          fontWeight="bold"
-                          sx={{ color: OLD_SIG_COLOR[c.significance] || 'text.primary', fontSize: '0.78rem' }}
+                          sx={{ fontWeight: "bold", color: OLD_SIG_COLOR[c.significance] || 'text.primary', fontSize: '0.78rem' }}
                         >
                           {c.symbol}
                         </Typography>
@@ -732,10 +731,10 @@ export default function IntelligenceHome() {
         </Button>
         <Collapse in={showMore} unmountOnExit>
           <Grid container spacing={2.5} sx={{ mt: 0 }}>
-            <Grid item xs={12} md={4}><MorningBriefCard brief={brief} loading={briefLoading} onRetry={loadBrief} /></Grid>
-            <Grid item xs={12} md={4}><OpportunitiesCard brief={brief} loading={briefLoading} /></Grid>
-            <Grid item xs={12} md={4}><ScanSummaryCard brief={brief} loading={briefLoading} /></Grid>
-            <Grid item xs={12}><WhatChangedCard /></Grid>
+            <Grid size={{ xs: 12, md: 4 }}><MorningBriefCard brief={brief} loading={briefLoading} onRetry={loadBrief} /></Grid>
+            <Grid size={{ xs: 12, md: 4 }}><OpportunitiesCard brief={brief} loading={briefLoading} /></Grid>
+            <Grid size={{ xs: 12, md: 4 }}><ScanSummaryCard brief={brief} loading={briefLoading} /></Grid>
+            <Grid size={{ xs: 12 }}><WhatChangedCard /></Grid>
           </Grid>
         </Collapse>
       </Box>
@@ -750,12 +749,12 @@ export default function IntelligenceHome() {
           { label: 'Backtest',       desc: 'Strategy simulation',       icon: <TrendingFlat fontSize="small" />,        path: '/backtest' },
           { label: 'Alerts',         desc: 'Price & indicator watches', icon: <NotificationsActive fontSize="small" />, path: '/alerts' },
         ].map(item => (
-          <Grid item xs={6} sm={4} md={2} key={item.label}>
+          <Grid size={{ xs: 6, sm: 4, md: 2 }} key={item.label}>
             <Paper component="button" type="button" variant="outlined" onClick={() => navigate(item.path)}
               sx={{ p: 1.5, width: '100%', cursor: 'pointer', textAlign: 'center', '&:hover': { bgcolor: 'action.hover' }, transition: 'background 0.15s' }}>
               <Box sx={{ color: 'primary.main', mb: 0.5 }}>{item.icon}</Box>
-              <Typography variant="caption" fontWeight="bold" display="block">{item.label}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>{item.desc}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: "bold", display: "block" }}>{item.label}</Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary", fontSize: '0.65rem' }}>{item.desc}</Typography>
             </Paper>
           </Grid>
         ))}

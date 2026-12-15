@@ -110,7 +110,7 @@ const PaperTradingDashboard = ({ profileName }) => {
   if (error) {
     return (
       <Alert severity="error" action={
-        <IconButton color="inherit" size="small" onClick={loadPaperTradingData}>
+        <IconButton aria-label="Retry loading paper portfolio" color="inherit" size="small" onClick={loadPaperTradingData}>
           <Refresh />
         </IconButton>
       }>
@@ -128,8 +128,8 @@ const PaperTradingDashboard = ({ profileName }) => {
 
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h5" fontWeight="bold">
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+        <Typography variant="h5" sx={{ fontWeight: "bold" }}>
           📝 Paper Trading Dashboard
         </Typography>
         <Tooltip title="Refresh data">
@@ -140,39 +140,39 @@ const PaperTradingDashboard = ({ profileName }) => {
       </Box>
 
       {/* Portfolio Summary Cards */}
-      <Grid container spacing={2} mb={3}>
-        <Grid item xs={12} sm={6} md={3}>
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
-              <Box display="flex" alignItems="center" gap={1} mb={1}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
                 <AccountBalance color="primary" />
-                <Typography variant="subtitle2" color="text.secondary">
+                <Typography variant="subtitle2" sx={{ color: "text.secondary" }}>
                   Total Capital
                 </Typography>
               </Box>
-              <Typography variant="h5" fontWeight="bold">
+              <Typography variant="h5" sx={{ fontWeight: "bold" }}>
                 ₹{portfolio.capital.toLocaleString()}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 Available: ₹{portfolio.availableCapital.toLocaleString()}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
-              <Box display="flex" alignItems="center" gap={1} mb={1}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
                 <ShowChart color="info" />
-                <Typography variant="subtitle2" color="text.secondary">
+                <Typography variant="subtitle2" sx={{ color: "text.secondary" }}>
                   Current Value
                 </Typography>
               </Box>
-              <Typography variant="h5" fontWeight="bold">
+              <Typography variant="h5" sx={{ fontWeight: "bold" }}>
                 ₹{portfolio.currentValue.toLocaleString()}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 Deployed: {capitalUsedPercent.toFixed(1)}%
               </Typography>
               <LinearProgress 
@@ -184,29 +184,28 @@ const PaperTradingDashboard = ({ profileName }) => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
-              <Box display="flex" alignItems="center" gap={1} mb={1}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
                 {isProfitable ? (
                   <TrendingUp color="success" />
                 ) : (
                   <TrendingDown color="error" />
                 )}
-                <Typography variant="subtitle2" color="text.secondary">
+                <Typography variant="subtitle2" sx={{ color: "text.secondary" }}>
                   Total P&L
                 </Typography>
               </Box>
               <Typography 
                 variant="h5" 
-                fontWeight="bold"
-                color={isProfitable ? 'success.main' : 'error.main'}
+                sx={{ color: isProfitable ? 'success.main' : 'error.main', fontWeight: "bold" }}
               >
                 {isProfitable ? '+' : ''}₹{portfolio.totalPnL.toLocaleString()}
               </Typography>
               <Typography 
                 variant="caption" 
-                color={isProfitable ? 'success.main' : 'error.main'}
+                sx={{ color: isProfitable ? 'success.main' : 'error.main' }}
               >
                 {isProfitable ? '+' : ''}{portfolio.totalPnLPercent.toFixed(2)}%
               </Typography>
@@ -214,17 +213,17 @@ const PaperTradingDashboard = ({ profileName }) => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
-              <Typography variant="subtitle2" color="text.secondary" mb={1}>
+              <Typography variant="subtitle2" sx={{ color: "text.secondary", mb: 1 }}>
                 Trading Activity
               </Typography>
-              <Box display="flex" justifyContent="space-between" mb={1}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
                 <Typography variant="body2">Open Positions:</Typography>
                 <Chip label={portfolio.positions} size="small" color="primary" />
               </Box>
-              <Box display="flex" justifyContent="space-between">
+              <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                 <Typography variant="body2">Completed:</Typography>
                 <Chip label={portfolio.completedTrades} size="small" color="success" />
               </Box>
@@ -236,7 +235,7 @@ const PaperTradingDashboard = ({ profileName }) => {
       {/* Trades Table */}
       <Card>
         <CardContent>
-          <Typography variant="h6" mb={2}>
+          <Typography variant="h6" sx={{ mb: 2 }}>
             Recent Trades
           </Typography>
           <TableContainer component={Paper}>
@@ -257,7 +256,7 @@ const PaperTradingDashboard = ({ profileName }) => {
                 {trades.map((trade) => (
                   <TableRow key={trade.id}>
                     <TableCell>
-                      <Typography variant="body2" fontWeight="bold">
+                      <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                         {trade.symbol}
                       </Typography>
                     </TableCell>
@@ -276,8 +275,8 @@ const PaperTradingDashboard = ({ profileName }) => {
                     <TableCell align="right">
                       <Typography 
                         variant="body2" 
-                        color={trade.pnl >= 0 ? 'success.main' : 'error.main'}
-                        fontWeight="bold"
+
+                        sx={{ color: trade.pnl >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}
                       >
                         {trade.pnl >= 0 ? '+' : ''}₹{trade.pnl.toFixed(2)}
                         <br />

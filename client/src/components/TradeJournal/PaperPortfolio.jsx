@@ -3,7 +3,7 @@ import {
   Box, Paper, Typography, Grid, Button, Table, TableHead, TableRow, TableCell, TableBody,
   IconButton, Tooltip, Alert, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
 } from '@mui/material';
-import { Add, Edit, Delete, CheckCircleOutline } from '@mui/icons-material';
+import { Add, Edit, Delete, CheckCircleOutlineOutlined } from '@mui/icons-material';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';
 
@@ -13,9 +13,9 @@ const pnlColor = (n) => (n == null || n === 0 ? 'text.primary' : n > 0 ? 'succes
 function Stat({ label, value, color, sub }) {
   return (
     <Paper variant="outlined" sx={{ p: 1.5, height: '100%' }}>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="h6" color={color || 'text.primary'}>{value}</Typography>
-      {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>{label}</Typography>
+      <Typography variant="h6" sx={{ color: color || 'text.primary' }}>{value}</Typography>
+      {sub && <Typography variant="caption" sx={{ color: "text.secondary" }}>{sub}</Typography>}
     </Paper>
   );
 }
@@ -37,7 +37,7 @@ export function PaperPortfolioPanel({ refreshKey, onNew, onClose, onEdit, onDele
 
   return (
     <Paper sx={{ p: 2, mb: 3 }}>
-      <Box display="flex" alignItems="center" mb={1.5} gap={1} flexWrap="wrap">
+      <Box sx={{ display: "flex", alignItems: "center", mb: 1.5, gap: 1, flexWrap: "wrap" }}>
         <Typography variant="h6" sx={{ flexGrow: 1 }}>Paper portfolio (virtual money)</Typography>
         <Button variant="contained" startIcon={<Add />} onClick={onNew}>New paper trade</Button>
       </Box>
@@ -45,21 +45,21 @@ export function PaperPortfolioPanel({ refreshKey, onNew, onClose, onEdit, onDele
       {data && (
         <>
           <Grid container spacing={1.5} sx={{ mb: 2 }}>
-            <Grid item xs={6} md={2.4}><Stat label="Virtual capital" value={inr(data.capital)} /></Grid>
-            <Grid item xs={6} md={2.4}><Stat label="Cash available" value={inr(data.cash)} /></Grid>
-            <Grid item xs={6} md={2.4}><Stat label="Invested (at cost)" value={inr(data.invested)} /></Grid>
-            <Grid item xs={6} md={2.4}>
+            <Grid size={{ xs: 6, md: 2.4 }}><Stat label="Virtual capital" value={inr(data.capital)} /></Grid>
+            <Grid size={{ xs: 6, md: 2.4 }}><Stat label="Cash available" value={inr(data.cash)} /></Grid>
+            <Grid size={{ xs: 6, md: 2.4 }}><Stat label="Invested (at cost)" value={inr(data.invested)} /></Grid>
+            <Grid size={{ xs: 6, md: 2.4 }}>
               <Stat label="Open P&L" value={inr(data.unrealizedPnl)} color={pnlColor(data.unrealizedPnl)}
                 sub={`Realised: ${inr(data.realizedPnl)}`} />
             </Grid>
-            <Grid item xs={12} md={2.4}>
+            <Grid size={{ xs: 12, md: 2.4 }}>
               <Stat label="Total value" value={inr(data.totalValue)} color={pnlColor(data.returnPct)}
                 sub={`${data.returnPct >= 0 ? '+' : ''}${data.returnPct}% overall`} />
             </Grid>
           </Grid>
 
           {data.positions.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               No open paper positions. Click “New paper trade” to buy a stock with virtual money.
             </Typography>
           ) : (
@@ -75,16 +75,16 @@ export function PaperPortfolioPanel({ refreshKey, onNew, onClose, onEdit, onDele
               <TableBody>
                 {data.positions.map(p => (
                   <TableRow key={p.id} hover>
-                    <TableCell><b>{p.symbol}</b>{p.sector && <Typography variant="caption" display="block" color="text.secondary">{p.sector}</Typography>}</TableCell>
+                    <TableCell><b>{p.symbol}</b>{p.sector && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>{p.sector}</Typography>}</TableCell>
                     <TableCell align="right">{p.qty}</TableCell>
                     <TableCell align="right">{inr(p.entryPrice)}</TableCell>
                     <TableCell align="right">{inr(p.currentPrice)}</TableCell>
                     <TableCell align="right" sx={{ color: pnlColor(p.pnl) }}>
-                      {inr(p.pnl)}{p.pnlPct != null && <Typography variant="caption" display="block">{p.pnlPct}%</Typography>}
+                      {inr(p.pnl)}{p.pnlPct != null && <Typography variant="caption" sx={{ display: "block" }}>{p.pnlPct}%</Typography>}
                     </TableCell>
                     <TableCell align="right">{p.stopLoss ?? '—'} / {p.target ?? '—'}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                      <Tooltip title="Sell / close position"><IconButton size="small" onClick={() => onClose(p.id)}><CheckCircleOutline fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Sell / close position"><IconButton size="small" onClick={() => onClose(p.id)}><CheckCircleOutlineOutlined fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Edit"><IconButton size="small" onClick={() => onEdit(p.id)}><Edit fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Delete (undo this trade)"><IconButton size="small" onClick={() => onDelete(p.id)}><Delete fontSize="small" /></IconButton></Tooltip>
                     </TableCell>
@@ -93,7 +93,7 @@ export function PaperPortfolioPanel({ refreshKey, onNew, onClose, onEdit, onDele
               </TableBody>
             </Table>
           )}
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
             Practice only — no real money. Prices are daily-data, about 15 minutes delayed. Brokerage, taxes and slippage are not modelled. Long (buy-then-sell) trades only.
           </Typography>
         </>

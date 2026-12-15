@@ -60,7 +60,7 @@ export default function RadarDashboard() {
     <Box>
       <PageHeader title="Order flow radar" description="Order-book imbalance • Requires supported market data and an active market session." actions={<Button startIcon={<Settings />} onClick={() => setShowConfig(!showConfig)} aria-expanded={showConfig} variant="outlined" size="small">Config</Button>} />
 
-      {lastUpdate && <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
+      {lastUpdate && <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
       {showConfig && (
         <Card sx={{ mb: 3, bgcolor: 'background.paper' }}>
           <CardContent>
@@ -86,10 +86,10 @@ export default function RadarDashboard() {
         <Card sx={{ textAlign: 'center', py: 6 }}>
           <CardContent>
             <RadarIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-            <Typography variant="h6" color="text.secondary">
+            <Typography variant="h6" sx={{ color: "text.secondary" }}>
               No order-flow results available
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
               Stocks appear when buyers exceed sellers by {threshold}% in the order book. In Live mode this needs a Kite connection and open market hours (9:15–15:30 IST) — see “How Order Flow Radar works” above.
             </Typography>
           </CardContent>
@@ -116,17 +116,17 @@ export default function RadarDashboard() {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <TrendingUp sx={{ color: 'success.main', fontSize: 16 }} />
                       <Box>
-                        <Typography variant="body2" fontWeight="bold">
+                        <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                           {stock.symbol}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
                           {stock.exchange}
                         </Typography>
                       </Box>
                     </Box>
                   </TableCell>
                   <TableCell align="right">
-                    <Typography variant="body2" fontWeight="bold">
+                    <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                       ₹{stock.price.toLocaleString('en-IN')}
                     </Typography>
                   </TableCell>

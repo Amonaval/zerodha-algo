@@ -70,7 +70,7 @@ function TradeHistory() {
       <PageHeader title="Trade history" description="Review trade records and filter by status." />
 
       <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
               <Typography color="textSecondary" gutterBottom>
@@ -83,7 +83,7 @@ function TradeHistory() {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
               <Typography color="textSecondary" gutterBottom>
@@ -96,13 +96,13 @@ function TradeHistory() {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
               <Typography color="textSecondary" gutterBottom>
                 Success Rate
               </Typography>
-              <Typography variant="h4" color="success.main">
+              <Typography variant="h4" sx={{ color: "success.main" }}>
                 {stats.totalTrades > 0
                   ? `${Math.round((stats.successfulTrades / stats.totalTrades) * 100)}%`
                   : '0%'}
@@ -111,17 +111,17 @@ function TradeHistory() {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Card>
             <CardContent>
-              <Box display="flex" alignItems="center" justifyContent="space-between">
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <Box>
                   <Typography color="textSecondary" gutterBottom>
                     Total P&L
                   </Typography>
                   <Typography
                     variant="h4"
-                    color={stats.totalPnL >= 0 ? 'success.main' : 'error.main'}
+                    sx={{ color: stats.totalPnL >= 0 ? 'success.main' : 'error.main' }}
                   >
                     ₹{stats.totalPnL?.toFixed(2) || '0.00'}
                   </Typography>
@@ -138,7 +138,7 @@ function TradeHistory() {
       </Grid>
 
       <Paper sx={{ p: 2 }}>
-        <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
           <Typography variant="h6">
             All Trades
           </Typography>
@@ -194,7 +194,7 @@ function TradeHistory() {
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" fontWeight="bold">
+                      <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                         {trade.tradingSymbol}
                       </Typography>
                       <Typography variant="caption" color="textSecondary">
@@ -227,8 +227,8 @@ function TradeHistory() {
                       {trade.pnl !== 0 && (
                         <Typography
                           variant="body2"
-                          color={trade.pnl >= 0 ? 'success.main' : 'error.main'}
-                          fontWeight="bold"
+
+                          sx={{ color: trade.pnl >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}
                         >
                           ₹{trade.pnl.toFixed(2)}
                         </Typography>

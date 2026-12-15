@@ -1,5 +1,11 @@
 # UI transformation implementation log
 
+## TECH04A — React and MUI
+
+TECH03 6efcfb680c96ab3de2c1beb42d80c11cc3662dc3 passed [verify 49573101416](https://github.com/Amonaval/zerodha-algo/actions/runs/49573101416) and [audit 49573101427](https://github.com/Amonaval/zerodha-algo/actions/runs/49573101427).
+
+React, DOM and react-is 19.3.1, Emotion 11.14.0/styled 11.14.1. Material and icons 6.5.0 → 7.3.11 → 9.6.0, each with peer tree, zero-warning lint, Vitest and build. No published MUI 8 step. Replaced Grid breakpoints, removed system props and legacy icons, retained chart dependencies and financial calculations. Opted into Router 6 transition and splat flags. Chromium development checks identified nested scanner buttons, now siblings with separate accessible names. React portal, Escape, labels, input constraints and theme tone regressions bring frontend to 40/40. Backend 30/30. Frozen strict peer install, proxy check, 96 production route/theme/width loads, then desktop production and development keyboard and navigation checks including playground. Client audit unchanged 3 full/2 production. Revert this mission for the prior React and MUI pair.
+
 ## TECH03 — HTTP and socket transport
 
 TECH02B promotion 29a2f159a9ed94c78aa0a0a48b319a39e00fc828 passed [verify 49572314380](https://github.com/Amonaval/zerodha-algo/actions/runs/49572314380) and [audit 49572314394](https://github.com/Amonaval/zerodha-algo/actions/runs/49572314394).

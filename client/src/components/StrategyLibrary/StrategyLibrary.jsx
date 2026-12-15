@@ -107,13 +107,13 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
 
   return (
     <Box>
-      <Box display="flex" alignItems="center" gap={2} mb={3}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
         <LibraryBooks color="primary" fontSize="large" />
         <Box>
-          <Typography variant="h5" fontWeight="bold">
+          <Typography variant="h5" sx={{ fontWeight: "bold" }}>
             Strategy Library
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Pre-built strategies with backtested results
           </Typography>
         </Box>
@@ -133,7 +133,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
 
       <Grid container spacing={2}>
         {strategies.map((strategy, index) => (
-          <Grid item xs={12} md={6} lg={4} key={index}>
+          <Grid size={{ xs: 12, md: 6, lg: 4 }} key={index}>
             <Card 
               sx={{ 
                 height: '100%',
@@ -147,8 +147,8 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
               }}
             >
               <CardContent sx={{ flexGrow: 1 }}>
-                <Box display="flex" justifyContent="space-between" alignItems="start" mb={1}>
-                  <Typography variant="h6" fontWeight="bold">
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "start", mb: 1 }}>
+                  <Typography variant="h6" sx={{ fontWeight: "bold" }}>
                     {strategy.name}
                   </Typography>
                   <Chip 
@@ -158,46 +158,46 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                   />
                 </Box>
 
-                <Typography variant="body2" color="text.secondary" paragraph>
+                <Typography variant="body2" sx={{ color: "text.secondary", mb: '16px' }}>
                   {strategy.description}
                 </Typography>
 
                 {/* Performance Metrics */}
-                <Box mb={2}>
+                <Box sx={{ mb: 2 }}>
                   <Grid container spacing={1}>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
                           Win Rate <span style={{ fontStyle: 'italic', opacity: 0.6 }}>(illustrative)</span>
                         </Typography>
-                        <Typography variant="h6" color="success.main" fontWeight="bold">
+                        <Typography variant="h6" sx={{ color: "success.main", fontWeight: "bold" }}>
                           {strategy.backtest?.winRate ?? '—'}{strategy.backtest?.winRate != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
                           Avg Return
                         </Typography>
-                        <Typography variant="h6" color="primary.main" fontWeight="bold">
+                        <Typography variant="h6" sx={{ color: "primary.main", fontWeight: "bold" }}>
                           {strategy.backtest?.avgReturn > 0 ? '+' : ''}{strategy.backtest?.avgReturn ?? '—'}{strategy.backtest?.avgReturn != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
                           Max Drawdown
                         </Typography>
-                        <Typography variant="body2" color="error.main">
+                        <Typography variant="body2" sx={{ color: "error.main" }}>
                           {strategy.backtest?.maxDrawdown ?? '—'}{strategy.backtest?.maxDrawdown != null && '%'}
                         </Typography>
                       </Box>
                     </Grid>
-                    <Grid item xs={6}>
+                    <Grid size={{ xs: 6 }}>
                       <Box>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
                           Total Trades
                         </Typography>
                         <Typography variant="body2">
@@ -212,7 +212,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                 {strategy.tips && strategy.tips.length > 0 && (
                   <Accordion>
                     <AccordionSummary expandIcon={<ExpandMore />}>
-                      <Box display="flex" alignItems="center" gap={1}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Info fontSize="small" color="info" />
                         <Typography variant="caption">Tips & Best Practices</Typography>
                       </Box>
@@ -223,7 +223,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
                           <ListItem key={i}>
                             <ListItemText 
                               primary={tip}
-                              primaryTypographyProps={{ variant: 'caption' }}
+                              slotProps={{ primary: { variant: 'caption' } }}
                             />
                           </ListItem>
                         ))}
@@ -263,7 +263,7 @@ const StrategyLibrary = ({ profileName, onStrategyAdopted }) => {
             This will add the strategy to your profile: <strong>{profileName}</strong>
           </Alert>
 
-          <Typography variant="body2" paragraph>
+          <Typography variant="body2" sx={{ mb: '16px' }}>
             {selectedStrategy?.description}
           </Typography>
 

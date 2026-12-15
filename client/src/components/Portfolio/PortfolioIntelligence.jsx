@@ -62,14 +62,14 @@ function HoldingRow({ h }) {
         <TableCell colSpan={7} sx={{ py: 0, border: open ? undefined : 'none' }}>
           <Collapse in={open} timeout="auto" unmountOnExit>
             <Box sx={{ py: 1.5, px: 2 }}>
-              <Typography variant="body2" color={`${cfg.color}.main`} fontWeight="bold" sx={{ mb: 1 }}>
+              <Typography variant="body2" sx={{ color: `${cfg.color}.main`, fontWeight: "bold", mb: 1 }}>
                 {h.healthReason}
               </Typography>
               <Grid container spacing={1}>
                 {h.signals?.length > 0 && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="caption" color="textSecondary" fontWeight="bold">Positive signals</Typography>
-                    <Box display="flex" flexWrap="wrap" gap={0.5} mt={0.5}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Typography variant="caption" color="textSecondary" sx={{ fontWeight: "bold" }}>Positive signals</Typography>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
                       {h.signals.map((s, i) => (
                         <Chip key={i} label={s} size="small" color="success" variant="outlined" sx={{ fontSize: '0.7rem' }} />
                       ))}
@@ -77,9 +77,9 @@ function HoldingRow({ h }) {
                   </Grid>
                 )}
                 {h.riskFlags?.length > 0 && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="caption" color="textSecondary" fontWeight="bold">Risk flags</Typography>
-                    <Box display="flex" flexWrap="wrap" gap={0.5} mt={0.5}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <Typography variant="caption" color="textSecondary" sx={{ fontWeight: "bold" }}>Risk flags</Typography>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
                       {h.riskFlags.map((r, i) => (
                         <Chip key={i} label={r} size="small" color="error" variant="outlined" sx={{ fontSize: '0.7rem' }} />
                       ))}
@@ -88,7 +88,7 @@ function HoldingRow({ h }) {
                 )}
               </Grid>
               {h.marketState && (
-                <Box display="flex" flexWrap="wrap" gap={1} mt={1.5}>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
                   {Object.entries(h.marketState).filter(([k]) => k !== 'symbol' && k !== 'price').map(([k, v]) => (
                     <Chip key={k} label={`${k}: ${v}`} size="small" variant="outlined" sx={{ fontSize: '0.65rem', height: 20 }} />
                   ))}
@@ -141,7 +141,7 @@ export default function PortfolioIntelligence() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {loading && !data && (
-        <Box display="flex" justifyContent="center" py={6}>
+        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
           <CircularProgress />
         </Box>
       )}
@@ -150,45 +150,45 @@ export default function PortfolioIntelligence() {
         <>
           {/* ── Summary strip ── */}
           <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid item xs={6} sm={3} md={1.5}>
+            <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
               <SummaryCard label="URGENT" value={summary.URGENT} color="error"   icon={<Warning />} />
             </Grid>
-            <Grid item xs={6} sm={3} md={1.5}>
-              <SummaryCard label="WATCH"  value={summary.WATCH}  color="warning" icon={<Visibility />} />
+            <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+              <SummaryCard label="WATCH"  value={summary.WATCH} color="warning" icon={<Visibility />} />
             </Grid>
-            <Grid item xs={6} sm={3} md={1.5}>
+            <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
               <SummaryCard label="REVIEW" value={summary.REVIEW} color="info"    icon={<Hub />} />
             </Grid>
-            <Grid item xs={6} sm={3} md={1.5}>
-              <SummaryCard label="HOLD"   value={summary.HOLD}   color="success" icon={<CheckCircle />} />
+            <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
+              <SummaryCard label="HOLD"   value={summary.HOLD} color="success" icon={<CheckCircle />} />
             </Grid>
-            <Grid item xs={6} sm={4} md={2}>
+            <Grid size={{ xs: 6, sm: 4, md: 2 }}>
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ pb: '12px !important' }}>
                   <Typography variant="caption" color="textSecondary">Portfolio Value</Typography>
-                  <Typography variant="h6" fontWeight="bold">₹{summary.portfolioValue?.toLocaleString('en-IN')}</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: "bold" }}>₹{summary.portfolioValue?.toLocaleString('en-IN')}</Typography>
                   <Typography variant="caption" color="textSecondary">{summary.totalHoldings} holdings</Typography>
                 </CardContent>
               </Card>
             </Grid>
-            <Grid item xs={6} sm={4} md={2}>
+            <Grid size={{ xs: 6, sm: 4, md: 2 }}>
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ pb: '12px !important' }}>
                   <Typography variant="caption" color="textSecondary">Total P&L</Typography>
-                  <Typography variant="h6" fontWeight="bold" color={summary.totalPnL >= 0 ? 'success.main' : 'error.main'}>
+                  <Typography variant="h6" sx={{ color: summary.totalPnL >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}>
                     {summary.totalPnL >= 0 ? '+' : ''}₹{summary.totalPnL?.toLocaleString('en-IN')}
                   </Typography>
-                  <Typography variant="caption" color={summary.totalPnLPct >= 0 ? 'success.main' : 'error.main'}>
+                  <Typography variant="caption" sx={{ color: summary.totalPnLPct >= 0 ? 'success.main' : 'error.main' }}>
                     {summary.totalPnLPct >= 0 ? '+' : ''}{summary.totalPnLPct}%
                   </Typography>
                 </CardContent>
               </Card>
             </Grid>
             {summary.topRisk && (
-              <Grid item xs={12} md={2}>
+              <Grid size={{ xs: 12, md: 2 }}>
                 <Card sx={{ height: '100%', border: '1px solid', borderColor: 'error.dark' }}>
                   <CardContent sx={{ pb: '12px !important' }}>
-                    <Typography variant="caption" color="error.main" fontWeight="bold">Top Risk</Typography>
+                    <Typography variant="caption" sx={{ color: "error.main", fontWeight: "bold" }}>Top Risk</Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>{summary.topRisk}</Typography>
                   </CardContent>
                 </Card>
@@ -238,13 +238,13 @@ export default function PortfolioIntelligence() {
               <Typography variant="h6" gutterBottom>Sector Concentration</Typography>
               {sectors.map(s => (
                 <Box key={s.sector} sx={{ mb: 1.5 }}>
-                  <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <Typography variant="body2" fontWeight="bold">{s.sector}</Typography>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: "bold" }}>{s.sector}</Typography>
                       <Typography variant="caption" color="textSecondary">{s.symbols.join(', ')}</Typography>
                     </Box>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <Typography variant="body2" color={ALLOC_RISK_COLOR[s.allocRisk]} fontWeight="bold">
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography variant="body2" sx={{ color: ALLOC_RISK_COLOR[s.allocRisk], fontWeight: "bold" }}>
                         {s.allocation}%
                       </Typography>
                       <Chip label={s.allocRisk} size="small" color={s.allocRisk === 'HIGH' ? 'error' : s.allocRisk === 'MEDIUM' ? 'warning' : 'success'} variant="outlined" sx={{ fontSize: '0.65rem', height: 18 }} />
@@ -290,7 +290,7 @@ export default function PortfolioIntelligence() {
                       <TableRow key={i} hover>
                         <TableCell><strong>{c.symbolA}</strong> ↔ <strong>{c.symbolB}</strong></TableCell>
                         <TableCell align="right">
-                          <Typography fontWeight="bold" sx={{ color: CORR_RISK_COLOR[c.risk] }}>
+                          <Typography sx={{ fontWeight: "bold", color: CORR_RISK_COLOR[c.risk] }}>
                             {c.r > 0 ? '+' : ''}{c.r}
                           </Typography>
                         </TableCell>

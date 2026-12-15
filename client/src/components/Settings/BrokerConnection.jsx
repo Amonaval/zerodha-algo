@@ -26,8 +26,8 @@ export default function BrokerConnection({compact=false}) {
   }
   const saved=info?.state==='saved';
   return <Paper variant="outlined" sx={{p:2,mb:2}}>
-    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}><Box><Typography variant="h6">Zerodha Kite</Typography><Typography variant="caption" color="text.secondary">Optional read-only portfolio connection</Typography></Box><Chip size="small" variant="outlined" label={!info?'Checking…':saved?'Session saved':info.enabled?'Not connected':'Unavailable'}/></Stack>
-    {saved && <Typography variant="caption" display="block" sx={{mt:1}}>Expected expiry: {new Date(info.expiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. The broker may revoke it earlier.</Typography>}
+    <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }} spacing={1}><Box><Typography variant="h6">Zerodha Kite</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>Optional read-only portfolio connection</Typography></Box><Chip size="small" variant="outlined" label={!info?'Checking…':saved?'Session saved':info.enabled?'Not connected':'Unavailable'}/></Stack>
+    {saved && <Typography variant="caption" sx={{ display: "block",mt:1}}>Expected expiry: {new Date(info.expiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. The broker may revoke it earlier.</Typography>}
     {!info?.enabled && info && <Box sx={{mt:1.5}}>
       <Alert severity="info" variant="outlined">
         {({
@@ -43,7 +43,7 @@ export default function BrokerConnection({compact=false}) {
         <Button size="small" onClick={load}>Check again</Button>
         {info.reason==='sign_in_required' && !localStorage.getItem('profileToken') && <Button size="small" variant="contained" onClick={()=>{clearActiveProfile();window.location.assign('/');}}>Sign in</Button>}
       </Stack>
-      {!import.meta.env.PROD && <Typography variant="caption" color="text.secondary" display="block">From the repository root run npm run broker:check. Restart the backend after changing .env. Never share credentials or tokens.</Typography>}
+      {!import.meta.env.PROD && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>From the repository root run npm run broker:check. Restart the backend after changing .env. Never share credentials or tokens.</Typography>}
     </Box>}
     {info?.enabled && <Stack direction="row" spacing={1} sx={{mt:1.5,flexWrap:'wrap'}}><Button variant="contained" size="small" disabled={busy} onClick={()=>action('connect')}>{saved?'Reconnect':'Connect Zerodha'}</Button>{saved&&<><Button size="small" disabled={busy} onClick={()=>action('holdings')}>Read holdings</Button><Button size="small" disabled={busy} onClick={()=>action('disconnect')}>Disconnect</Button></>}</Stack>}
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}

@@ -85,7 +85,7 @@ export default function SectorHeatmap() {
     <Box>
       <PageHeader title="Sector heatmap" description="Compare sector moves. Each tile has equal area; colour represents price change." actions={<Button startIcon={<Refresh />} onClick={refresh} disabled={loading} variant="outlined" size="small">Refresh</Button>} />
 
-      {lastUpdate && <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
+      {lastUpdate && <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
       {source === 'yahoo-indices' && (
         <Alert severity="info" sx={{ mb: 2 }}>
           Showing real NSE sector-index moves from Yahoo Finance (about 15 minutes delayed). Individual stocks per sector appear once Kite is connected.
@@ -96,7 +96,7 @@ export default function SectorHeatmap() {
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {sectorList.map((sector) => (
-          <Grid item xs={6} sm={4} md={3} key={sector.name}>
+          <Grid size={{ xs: 6, sm: 4, md: 3 }} key={sector.name}>
             <Card component="button" type="button" aria-expanded={expanded === sector.name} aria-label={`${sector.name} sector details`}
               onClick={() => setExpanded(expanded === sector.name ? null : sector.name)}
               sx={{
@@ -108,13 +108,12 @@ export default function SectorHeatmap() {
               }}
             >
               <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                <Typography variant="subtitle1" fontWeight="bold" sx={{ color: textColor(sector.change) }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: "bold", color: textColor(sector.change) }}>
                   {sector.name}
                 </Typography>
                 <Typography
                   variant="h5"
-                  fontWeight="bold"
-                  sx={{ color: textColor(sector.change) }}
+                  sx={{ fontWeight: "bold", color: textColor(sector.change) }}
                 >
                   {typeof sector.change === 'number' && Number.isFinite(sector.change) ? (sector.change > 0 ? '+' : '') + sector.change.toFixed(2) + '%' : '—'}
                 </Typography>
@@ -131,7 +130,7 @@ export default function SectorHeatmap() {
       {expanded && sectors[expanded]?.stocks?.length > 0 && (
         <Card>
           <CardContent>
-            <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+            <Typography variant="subtitle1" sx={{ fontWeight: "bold" }} gutterBottom>
               {expanded} — Constituent Stocks
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -160,7 +159,7 @@ export default function SectorHeatmap() {
         <Card sx={{ textAlign: 'center', py: 6 }}>
           <CardContent>
             <GridView sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-            <Typography color="text.secondary">
+            <Typography sx={{ color: "text.secondary" }}>
               {firstLoad || loading
                 ? 'Loading sector data…'
                 : error ? 'Sector data could not be loaded.' : 'No sector data yet — press Refresh.'}

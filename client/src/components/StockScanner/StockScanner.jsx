@@ -79,8 +79,7 @@ export default function StockScanner() {
     };
   }, [loadWatching]);
 
-  const toggleWatch = async (templateId, e) => {
-    e.stopPropagation();
+  const toggleWatch = async (templateId) => {
     try {
       if (watching.has(templateId)) {
         await apiService.delete(`/scanner/watch/${templateId}`);
@@ -123,41 +122,33 @@ export default function StockScanner() {
 
   return (
     <Box>
-      <PageHeader title="Market scanner" description="Run a condition-based scan or watch for new matches. Scanner history is required."  />
+      <PageHeader title="Market scanner" description="Run a condition-based scan or watch for new matches. Scanner history is required." />
 
-      <Typography variant="subtitle1" gutterBottom fontWeight="medium">
+      <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: "medium" }}>
         Scan Templates
       </Typography>
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {templates.map((t) => (
-          <Grid item xs={12} sm={6} md={4} key={t.id}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={t.id}>
             <Card
               sx={{
+                position: 'relative',
                 border: selectedTemplate === t.id ? `2px solid ${templateColors[t.id] || '#fff'}` : '1px solid transparent',
                 cursor: 'pointer',
                 '&:hover': { borderColor: templateColors[t.id] || '#fff' }
               }}
             >
-              <CardActionArea onClick={() => runScan(t.id)} disabled={loading}>
+              <CardActionArea aria-label={'Run scan for ' + t.name} onClick={() => runScan(t.id)} disabled={loading}>
                 <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 4, mb: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <FilterList sx={{ color: templateColors[t.id] || '#fff', fontSize: 20 }} />
-                      <Typography variant="subtitle2" fontWeight="bold">
+                      <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
                         {t.name}
                       </Typography>
                     </Box>
-                    <Tooltip title={watching.has(t.id) ? 'Stop watching' : 'Watch for new matches'}>
-                      <IconButton
-                        size="small"
-                        onClick={(e) => toggleWatch(t.id, e)}
-                        sx={{ color: watching.has(t.id) ? 'success.main' : 'text.secondary' }}
-                      >
-                        {watching.has(t.id) ? <WatchIcon fontSize="small" /> : <StopWatchIcon fontSize="small" />}
-                      </IconButton>
-                    </Tooltip>
                   </Box>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {t.description}
                   </Typography>
                   <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -183,6 +174,17 @@ export default function StockScanner() {
                   )}
                 </CardContent>
               </CardActionArea>
+              <Tooltip title={watching.has(t.id) ? 'Stop watching' : 'Watch for new matches'}>
+                <IconButton
+                  size="small"
+                  aria-label={'Watch ' + t.name}
+                  aria-pressed={watching.has(t.id)}
+                  onClick={() => toggleWatch(t.id)}
+                  sx={{ position: 'absolute', top: 10, right: 10, color: watching.has(t.id) ? 'success.main' : 'text.secondary' }}
+                >
+                  {watching.has(t.id) ? <WatchIcon fontSize="small" /> : <StopWatchIcon fontSize="small" />}
+                </IconButton>
+              </Tooltip>
             </Card>
           </Grid>
         ))}
@@ -193,7 +195,7 @@ export default function StockScanner() {
           <CardContent sx={{ pb: '12px !important' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <NotificationsActive sx={{ color: 'success.main', fontSize: 18 }} />
-              <Typography variant="subtitle2" fontWeight="bold" color="success.main">
+              <Typography variant="subtitle2" sx={{ color: "success.main", fontWeight: "bold" }}>
                 New Matches ({newMatches.length})
               </Typography>
             </Box>
@@ -229,7 +231,7 @@ export default function StockScanner() {
             color={lastScanInfo.count > 0 ? 'success' : 'default'}
             size="small"
           />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
             Scanned at {lastScanInfo.time.toLocaleTimeString()}
           </Typography>
           {selectedTemplate && (
@@ -263,8 +265,8 @@ export default function StockScanner() {
                         ? <TrendingUp sx={{ color: 'success.main', fontSize: 16 }} />
                         : <TrendingDown sx={{ color: 'error.main', fontSize: 16 }} />}
                       <Box>
-                        <Typography variant="body2" fontWeight="bold">{stock.symbol}</Typography>
-                        <Typography variant="caption" color="text.secondary">{stock.exchange}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: "bold" }}>{stock.symbol}</Typography>
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>{stock.exchange}</Typography>
                       </Box>
                     </Box>
                   </TableCell>
@@ -321,7 +323,7 @@ export default function StockScanner() {
       {!loading && results.length === 0 && selectedTemplate && (
         <Card sx={{ textAlign: 'center', py: 4 }}>
           <CardContent>
-            <Typography color="text.secondary">
+            <Typography sx={{ color: "text.secondary" }}>
               No stocks matched this scan at the moment. Try again in a few seconds.
             </Typography>
           </CardContent>

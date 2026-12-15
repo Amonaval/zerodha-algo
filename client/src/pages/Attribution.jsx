@@ -153,16 +153,16 @@ export default function Attribution() {
 
       {/* Summary strip */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatTile label="Total Trades" value={totalTrades} sub="all time" />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatTile label="Intelligence-Sourced" value={intelTrades?.count ?? 0} sub="via Opportunity flow" />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatTile label="Manual Trades" value={manualTrades?.count ?? 0} sub="no intel context" />
         </Grid>
-        <Grid item xs={6} sm={3}>
+        <Grid size={{ xs: 6, sm: 3 }}>
           <StatTile
             label="Intel Win Rate"
             value={intelTrades?.winRate != null ? `${intelTrades.winRate}%` : '—'}
@@ -174,10 +174,10 @@ export default function Attribution() {
       {/* Comparison cards */}
       <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>Intelligence vs Manual</Typography>
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TradeGroupCard title="Intelligence Trades" data={intelTrades} accent="#42a5f5" />
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TradeGroupCard title="Manual Trades" data={manualTrades} accent="#ab47bc" />
         </Grid>
       </Grid>

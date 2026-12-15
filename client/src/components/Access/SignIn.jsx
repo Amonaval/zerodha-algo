@@ -48,9 +48,9 @@ export default function SignIn({ onDone, inline = false }) {
   const needsCodeText = cfg.needsCode ? ' and invite code' : '';
   const form = (
     <Box component="form" onSubmit={submit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Typography variant="caption" color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()} / INVESTMENT INTELLIGENCE</Typography>
+      <Typography variant="caption" sx={{ color: "primary.main", fontWeight: 700 }}>{APP_NAME.toUpperCase()} / INVESTMENT INTELLIGENCE</Typography>
       <Typography variant="h4" component="h1">{APP_TAGLINE}</Typography>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Sign in with your name{needsCodeText}{cfg.guestEnabled ? ', or explore as a guest' : ''}.
         New name = new account; an existing name signs you back in.
       </Typography>
@@ -64,7 +64,7 @@ export default function SignIn({ onDone, inline = false }) {
       {cfg.guestEnabled && (
         <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
       )}
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Market intelligence for research. Not investment advice. No real money is traded.
       </Typography>
     </Box>

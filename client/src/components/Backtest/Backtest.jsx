@@ -35,10 +35,10 @@ function MetricsRow({ metrics, capital }) {
   const isPositive = metrics.netPnL >= 0;
   return (
     <Grid container spacing={2}>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard title="Total Trades" value={metrics.totalTrades} icon={<ShowChart />} color="primary.main" />
       </Grid>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard
           title="Win Rate"
           value={`${metrics.winRate}%`}
@@ -47,7 +47,7 @@ function MetricsRow({ metrics, capital }) {
           color={metrics.winRate >= 50 ? 'success.main' : 'warning.main'}
         />
       </Grid>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard
           title="Net P&L"
           value={`₹${metrics.netPnL.toLocaleString('en-IN')}`}
@@ -56,7 +56,7 @@ function MetricsRow({ metrics, capital }) {
           color={isPositive ? 'success.main' : 'error.main'}
         />
       </Grid>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard
           title="Profit Factor"
           value={metrics.profitFactor}
@@ -65,7 +65,7 @@ function MetricsRow({ metrics, capital }) {
           color={metrics.profitFactor >= 1.5 ? 'success.main' : metrics.profitFactor >= 1 ? 'warning.main' : 'error.main'}
         />
       </Grid>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard
           title="Max Drawdown"
           value={`${metrics.maxDrawdownPct}%`}
@@ -74,7 +74,7 @@ function MetricsRow({ metrics, capital }) {
           color={metrics.maxDrawdownPct > 20 ? 'error.main' : metrics.maxDrawdownPct > 10 ? 'warning.main' : 'success.main'}
         />
       </Grid>
-      <Grid item xs={6} sm={4} md={2}>
+      <Grid size={{ xs: 6, sm: 4, md: 2 }}>
         <MetricCard
           title="Sharpe (Approx)"
           value={metrics.sharpeApprox}
@@ -123,7 +123,7 @@ function TradeTable({ trades = [] }) {
                 />
               </TableCell>
               <TableCell align="right">
-                <Typography variant="body2" fontWeight="bold" color={t.pnl >= 0 ? 'success.main' : 'error.main'}>
+                <Typography variant="body2" sx={{ color: t.pnl >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}>
                   {t.pnl >= 0 ? '+' : ''}₹{t.pnl}
                 </Typography>
               </TableCell>
@@ -229,8 +229,8 @@ export default function Backtest() {
       {/* ── Config Panel ── */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Typography variant="h6" gutterBottom>Configuration</Typography>
-        <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} sm={6} md={3}>
+        <Grid container spacing={2} sx={{ alignItems: "center" }}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <FormControl fullWidth size="small">
               <InputLabel>Strategy</InputLabel>
               <Select
@@ -245,7 +245,7 @@ export default function Backtest() {
             </FormControl>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={2}>
+          <Grid size={{ xs: 12, sm: 6, md: 2 }}>
             <FormControl fullWidth size="small">
               <InputLabel>Symbol</InputLabel>
               <Select
@@ -258,26 +258,26 @@ export default function Backtest() {
             </FormControl>
           </Grid>
 
-          <Grid item xs={6} sm={4} md={1.5}>
+          <Grid size={{ xs: 6, sm: 4, md: 1.5 }}>
             <TextField
               label="Days" type="number" size="small" fullWidth
               value={form.days}
               onChange={e => setForm(f => ({ ...f, days: parseInt(e.target.value) || 180 }))}
-              inputProps={{ min: 90, max: 730 }}
+              slotProps={{ htmlInput: { min: 90, max: 730 } }}
             />
           </Grid>
 
-          <Grid item xs={6} sm={4} md={1.5}>
+          <Grid size={{ xs: 6, sm: 4, md: 1.5 }}>
             <TextField
               label="OOS %" type="number" size="small" fullWidth
               value={form.outOfSamplePct}
               onChange={e => setForm(f => ({ ...f, outOfSamplePct: parseInt(e.target.value) || 0 }))}
-              inputProps={{ min: 0, max: 40, step: 5 }}
+              slotProps={{ htmlInput: { min: 0, max: 40, step: 5 } }}
               helperText="Out-of-sample %"
             />
           </Grid>
 
-          <Grid item xs={6} sm={4} md={2}>
+          <Grid size={{ xs: 6, sm: 4, md: 2 }}>
             <TextField
               label="Capital (₹)" type="number" size="small" fullWidth
               value={form.capital}
@@ -285,16 +285,16 @@ export default function Backtest() {
             />
           </Grid>
 
-          <Grid item xs={6} sm={4} md={1.5}>
+          <Grid size={{ xs: 6, sm: 4, md: 1.5 }}>
             <TextField
               label="Slippage %" type="number" size="small" fullWidth
               value={form.slippage}
               onChange={e => setForm(f => ({ ...f, slippage: parseFloat(e.target.value) || 0 }))}
-              inputProps={{ step: 0.05, min: 0 }}
+              slotProps={{ htmlInput: { step: 0.05, min: 0 } }}
             />
           </Grid>
 
-          <Grid item xs={6} sm={4} md={1.5}>
+          <Grid size={{ xs: 6, sm: 4, md: 1.5 }}>
             <TextField
               label="Brokerage ₹" type="number" size="small" fullWidth
               value={form.brokerage}
@@ -302,7 +302,7 @@ export default function Backtest() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={4} md={1}>
+          <Grid size={{ xs: 12, sm: 4, md: 1 }}>
             <Button
               variant="contained" fullWidth
               startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <PlayArrow />}
@@ -321,7 +321,7 @@ export default function Backtest() {
       {/* ── Results ── */}
       {result && inSample && (
         <>
-          <Box display="flex" alignItems="center" gap={1} mb={2} flexWrap="wrap">
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2, flexWrap: "wrap" }}>
             <Typography variant="h6">{result.strategyName} — {result.symbol}</Typography>
             <Chip label={`${result.totalBars} bars`} size="small" variant="outlined" />
             <Chip
@@ -345,8 +345,8 @@ export default function Backtest() {
 
           {/* ── In-Sample Metrics ── */}
           <Paper sx={{ p: 2, mb: 2 }}>
-            <Box display="flex" alignItems="center" gap={1} mb={1.5}>
-              <Typography variant="subtitle1" fontWeight="bold">In-Sample Training</Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>In-Sample Training</Typography>
               <Chip label={`${inSample.fromDate} → ${inSample.toDate}`} size="small" sx={{ bgcolor: 'primary.dark' }} />
               <Chip label={`${inSample.bars} bars`} size="small" variant="outlined" />
             </Box>
@@ -356,8 +356,8 @@ export default function Backtest() {
           {/* ── Out-of-Sample Metrics ── */}
           {outOfSample ? (
             <Paper sx={{ p: 2, mb: 2 }}>
-              <Box display="flex" alignItems="center" gap={1} mb={1.5}>
-                <Typography variant="subtitle1" fontWeight="bold">Out-of-Sample Validation</Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>Out-of-Sample Validation</Typography>
                 <Chip label={`${outOfSample.fromDate} → ${outOfSample.toDate}`} size="small" sx={{ bgcolor: 'warning.dark' }} />
                 <Chip label={`${outOfSample.bars} bars`} size="small" variant="outlined" />
                 <Typography variant="caption" color="textSecondary">held-out period — not used in strategy evaluation</Typography>

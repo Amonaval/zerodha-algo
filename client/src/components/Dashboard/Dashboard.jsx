@@ -102,7 +102,7 @@ function Dashboard() {
       <PageHeader title="Trading dashboard" description="Advanced positions, orders and strategy signals." />
 
       <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
             title="Total Trades"
             value={stats.totalTrades}
@@ -110,7 +110,7 @@ function Dashboard() {
             color="primary.main"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
             title="Active Strategies"
             value={activeStrategies.length}
@@ -118,7 +118,7 @@ function Dashboard() {
             color="info.main"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
             title="Success Rate"
             value={stats.totalTrades > 0 
@@ -129,7 +129,7 @@ function Dashboard() {
             subtitle={`${stats.successfulTrades} / ${stats.totalTrades}`}
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
             title="Total P&L"
             value={`₹${stats.totalPnL.toFixed(2)}`}
@@ -164,7 +164,7 @@ function Dashboard() {
       )}
 
       <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" gutterBottom>
               Recent Signals
@@ -206,7 +206,7 @@ function Dashboard() {
           </Paper>
         </Grid>
 
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" gutterBottom>
               Open Positions
@@ -250,7 +250,7 @@ function Dashboard() {
           </Paper>
         </Grid>
 
-        <Grid item xs={12}>
+        <Grid size={{ xs: 12 }}>
           <Paper sx={{ p: 2 }}> 
             <Typography variant="h6" gutterBottom>
               Order History
@@ -302,7 +302,7 @@ function Dashboard() {
           </Paper>
         </Grid>
 
-        <Grid item xs={12}>
+        <Grid size={{ xs: 12 }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="h6" gutterBottom>
               Recent Trades

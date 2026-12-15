@@ -231,7 +231,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Router>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Box component="a" href="#main-content" sx={{ position: "fixed", top: 8, left: 8, p: 1, bgcolor: "background.paper", zIndex: 2000, transform: "translateY(-150%)", "&:focus": { transform: "none" } }}>Skip to content</Box>
         <Box sx={{ display: 'flex' }}>
           <AppBar position="fixed" sx={{ zIndex: t => mobile ? t.zIndex.appBar : t.zIndex.drawer + 1 }}>
@@ -241,13 +241,13 @@ function App() {
               </IconButton>
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
               <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked} onClick={modeConfirmed && !modeLocked ? toggleDemoMode : undefined} /></span>
               </Tooltip>
               {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
-              <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
               <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
               <Tooltip title={`Sign out of ${activeProfile}`}><IconButton aria-label="Sign out" onClick={() => { clearActiveProfile(); window.location.reload(); }}><Logout /></IconButton></Tooltip>
             </Toolbar>
@@ -257,7 +257,7 @@ function App() {
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
-              {!rail && <Typography variant="caption" color="text.secondary" sx={{ px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
+              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
@@ -271,7 +271,7 @@ function App() {
                             <ListItemButton component={NavLink} to={item.path} end aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
                               sx={{ minHeight: 38, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
                               <ListItemIcon sx={{ minWidth: rail ? 0 : 32, color: 'text.secondary', '& svg': { fontSize: '1.15rem' } }}>{item.icon}</ListItemIcon>
-                              {!rail && <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: '.82rem', fontWeight: 'inherit' }} />}
+                              {!rail && <ListItemText primary={item.text} slotProps={{ primary: { sx: { fontSize: '.82rem', fontWeight: 'inherit' } } }} />}
                             </ListItemButton>
                           </Tooltip>
                         </ListItem>
@@ -288,7 +288,7 @@ function App() {
             <Container maxWidth="xl" disableGutters>
               <MarketModeNotice mode={operatingMode} />
               <PageHelp />
-              <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography color="text.secondary">Loading page…</Typography></Box>}>
+              <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />
                 <Route path="/my-stocks" element={<MyStocks />} />
@@ -309,7 +309,7 @@ function App() {
                 {!import.meta.env.PROD && <Route path="/design-system" element={<Playground />} />}
               </Routes>
               </Suspense>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
+              <Typography variant="caption" component="div" sx={{ color: "text.secondary", mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
                 {FEEDBACK_URL && (
                   <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')} style={{ color: 'inherit' }}>Send feedback</a></>

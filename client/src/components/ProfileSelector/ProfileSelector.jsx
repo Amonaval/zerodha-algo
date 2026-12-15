@@ -80,7 +80,7 @@ const ProfileSelector = ({ onProfileChange }) => {
 
   if (loading && profiles.length === 0) {
     return (
-      <Box display="flex" alignItems="center" gap={1}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <CircularProgress size={20} />
         <Typography variant="body2">Loading profiles...</Typography>
       </Box>
@@ -99,7 +99,7 @@ const ProfileSelector = ({ onProfileChange }) => {
 
   return (
     <Box sx={{ mb: 2 }}>
-      <Box display="flex" alignItems="center" gap={2}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
         <FormControl fullWidth size="small">
           <InputLabel id="profile-select-label">Active Profile</InputLabel>
           <Select
@@ -111,12 +111,12 @@ const ProfileSelector = ({ onProfileChange }) => {
           >
             {profiles.map((profile) => (
               <MenuItem key={profile.name} value={profile.name}>
-                <Box display="flex" alignItems="center" gap={1}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <Person fontSize="small" />
                   <Typography>
                     {profile.displayName || profile.name}
                     {profile.paperTrading && (
-                      <Typography component="span" variant="caption" color="warning.main" sx={{ ml: 1 }}>
+                      <Typography component="span" variant="caption" sx={{ color: "warning.main", ml: 1 }}>
                         (Paper)
                       </Typography>
                     )}

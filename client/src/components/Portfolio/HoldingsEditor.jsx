@@ -46,22 +46,22 @@ export default function HoldingsEditor({ onChange }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-      <Typography variant="subtitle1" fontWeight="bold" gutterBottom>My holdings</Typography>
+      <Typography variant="subtitle1" sx={{ fontWeight: "bold" }} gutterBottom>My holdings</Typography>
       <Box component="form" onSubmit={save} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
-        <TextField size="small" label="NSE symbol" value={form.symbol} onChange={set('symbol')} inputProps={{ maxLength: 20 }} />
-        <TextField size="small" label="Quantity" type="number" value={form.qty} onChange={set('qty')} inputProps={{ min: 1, step: 1 }} sx={{ width: 120 }} />
-        <TextField size="small" label="Avg buy price (₹)" type="number" value={form.avgPrice} onChange={set('avgPrice')} inputProps={{ min: 0, step: 'any' }} sx={{ width: 160 }} />
+        <TextField size="small" label="NSE symbol" value={form.symbol} onChange={set('symbol')} slotProps={{ htmlInput: { maxLength: 20 } }} />
+        <TextField size="small" label="Quantity" type="number" value={form.qty} onChange={set('qty')} slotProps={{ htmlInput: { min: 1, step: 1 } }} sx={{ width: 120 }} />
+        <TextField size="small" label="Avg buy price (₹)" type="number" value={form.avgPrice} onChange={set('avgPrice')} slotProps={{ htmlInput: { min: 0, step: 'any' } }} sx={{ width: 160 }} />
         <Button type="submit" variant="contained" disabled={busy || !valid}>Add / update</Button>
       </Box>
       {error && <Alert severity="error" onClose={() => setError('')} sx={{ mb: 1 }}>{error}</Alert>}
       {holdings.length === 0
-        ? <Typography variant="body2" color="text.secondary">No holdings yet.</Typography>
+        ? <Typography variant="body2" sx={{ color: "text.secondary" }}>No holdings yet.</Typography>
         : holdings.map(h => (
           <Chip key={h.symbol} sx={{ mr: 1, mb: 1 }} label={`${h.symbol} · ${h.qty} @ ₹${h.avgPrice}`}
             onClick={() => setForm({ symbol: h.symbol, qty: String(h.qty), avgPrice: String(h.avgPrice) })}
             onDelete={() => remove(h.symbol)} deleteIcon={<Delete />} icon={<Edit />} />
         ))}
-      <Typography variant="caption" color="text.secondary" display="block">Click a holding to edit it.</Typography>
+      <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>Click a holding to edit it.</Typography>
     </Paper>
   );
 }

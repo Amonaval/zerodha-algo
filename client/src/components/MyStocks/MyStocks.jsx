@@ -27,7 +27,7 @@ function Row({ item, onRemove }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" color="text.secondary">{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
@@ -43,7 +43,7 @@ function Row({ item, onRemove }) {
           <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
           <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
         </TableCell>
-        <TableCell><Typography variant="caption" color="text.secondary">{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Cached · refresh failed" : "Symbol unavailable"} />}</TableCell>
+        <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Cached · refresh failed" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
           <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           <IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
@@ -57,10 +57,10 @@ function Row({ item, onRemove }) {
               {(item.signals || []).map((s, i) => (
                 <Box key={i} sx={{ mb: 0.5 }}>
                   <Chip size="small" label={s.label} color={SIGNAL_COLOR[s.type]} variant="outlined" sx={{ mr: 1 }} />
-                  <Typography variant="caption" color="text.secondary">{s.detail}</Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>{s.detail}</Typography>
                 </Box>
               ))}
-              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
                 Source: {item.source}. Based on daily candles; not a buy/sell signal.
               </Typography>
             </Box>
@@ -106,7 +106,7 @@ export default function MyStocks() {
 
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
-          onChange={(e) => setInput(e.target.value.toUpperCase())} inputProps={{ maxLength: 20 }} />
+          onChange={(e) => setInput(e.target.value.toUpperCase())} slotProps={{ htmlInput: { maxLength: 20 } }} />
         <Button type="submit" variant="contained" disabled={busy || !input.trim() || (data && data.symbols.length >= data.cap)}>
           {busy ? <CircularProgress size={20} /> : 'Add'}
         </Button>

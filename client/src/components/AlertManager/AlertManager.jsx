@@ -120,15 +120,15 @@ export default function AlertManager() {
 
   return (
     <Box>
-      <PageHeader title="Alerts" description="Manage price, volume and order-flow alerts. Delivery depends on the active data mode and configured channels."  />
+      <PageHeader title="Alerts" description="Manage price, volume and order-flow alerts. Delivery depends on the active data mode and configured channels." />
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+          <Typography variant="subtitle1" sx={{ fontWeight: "bold" }} gutterBottom>
             Create New Alert
           </Typography>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} sm={2}>
+          <Grid container spacing={2} sx={{ alignItems: "center" }}>
+            <Grid size={{ xs: 12, sm: 2 }}>
               <TextField
                 label="Symbol"
                 value={form.symbol}
@@ -138,7 +138,7 @@ export default function AlertManager() {
                 placeholder="e.g. SBIN"
               />
             </Grid>
-            <Grid item xs={12} sm={2}>
+            <Grid size={{ xs: 12, sm: 2 }}>
               <FormControl size="small" fullWidth>
                 <InputLabel>Exchange</InputLabel>
                 <Select
@@ -151,7 +151,7 @@ export default function AlertManager() {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} sm={3}>
+            <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl size="small" fullWidth>
                 <InputLabel>Alert Type</InputLabel>
                 <Select
@@ -165,7 +165,7 @@ export default function AlertManager() {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} sm={2}>
+            <Grid size={{ xs: 12, sm: 2 }}>
               <TextField
                 label="Threshold"
                 type="number"
@@ -175,7 +175,7 @@ export default function AlertManager() {
                 fullWidth
               />
             </Grid>
-            <Grid item xs={12} sm={2}>
+            <Grid size={{ xs: 12, sm: 2 }}>
               <TextField
                 label="Name (optional)"
                 value={form.name}
@@ -184,7 +184,7 @@ export default function AlertManager() {
                 fullWidth
               />
             </Grid>
-            <Grid item xs={12} sm={1}>
+            <Grid size={{ xs: 12, sm: 1 }}>
               <Button
                 variant="contained"
                 onClick={handleCreate}
@@ -217,7 +217,7 @@ export default function AlertManager() {
               {alerts.map((alert) => (
                 <TableRow key={alert.id} hover>
                   <TableCell>
-                    <Typography variant="body2" fontWeight="medium">
+                    <Typography variant="body2" sx={{ fontWeight: "medium" }}>
                       {alert.name || '—'}
                     </Typography>
                   </TableCell>
@@ -228,7 +228,7 @@ export default function AlertManager() {
                     <Typography variant="caption">{typeLabel(alert.type)}</Typography>
                   </TableCell>
                   <TableCell align="right">
-                    <Typography variant="body2" fontWeight="bold">
+                    <Typography variant="body2" sx={{ fontWeight: "bold" }}>
                       {alert.type === 'buyer_imbalance'
                         ? `${alert.threshold}%`
                         : alert.type === 'volume_spike'
@@ -238,7 +238,7 @@ export default function AlertManager() {
                   </TableCell>
                   <TableCell>{statusChip(alert)}</TableCell>
                   <TableCell>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
                       {alert.triggeredAt
                         ? new Date(alert.triggeredAt).toLocaleTimeString('en-IN')
                         : '—'}
@@ -269,7 +269,7 @@ export default function AlertManager() {
         <Card sx={{ textAlign: 'center', py: 6 }}>
           <CardContent>
             <NotificationsActive sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-            <Typography color="text.secondary">
+            <Typography sx={{ color: "text.secondary" }}>
               No alerts set. Create one above to get notified when a stock hits your target.
             </Typography>
           </CardContent>

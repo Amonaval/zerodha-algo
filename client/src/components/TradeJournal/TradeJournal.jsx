@@ -9,7 +9,7 @@ import {
   Tab, Tabs, IconButton
 } from '@mui/material';
 import {
-  TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download, Edit as EditIcon, Delete as DeleteIcon, CheckCircleOutline
+  TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download, Edit as EditIcon, Delete as DeleteIcon, CheckCircleOutlineOutlined
 } from '@mui/icons-material';
 import { PaperPortfolioPanel, PaperTradeDialog } from './PaperPortfolio';
 import { getActiveProfile } from '../../services/activeProfile';
@@ -123,7 +123,7 @@ function StrategyTable({ trades }) {
             {rows.map(r => (
               <TableRow key={r.name} hover>
                 <TableCell>
-                  <Typography variant="body2" fontWeight="medium">{r.name}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: "medium" }}>{r.name}</Typography>
                 </TableCell>
                 <TableCell align="center">{r.trades}</TableCell>
                 <TableCell align="center">
@@ -136,8 +136,7 @@ function StrategyTable({ trades }) {
                 </TableCell>
                 <TableCell align="right">
                   <Typography
-                    variant="body2" fontWeight="bold"
-                    color={r.pnl >= 0 ? 'success.main' : 'error.main'}
+                    variant="body2" sx={{ color: r.pnl >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}
                   >
                     {fmtRupee(r.pnl)}
                   </Typography>
@@ -145,7 +144,7 @@ function StrategyTable({ trades }) {
                 <TableCell align="right">
                   <Typography
                     variant="caption"
-                    color={(r.pnl / r.trades) >= 0 ? 'success.main' : 'error.main'}
+                    sx={{ color: (r.pnl / r.trades) >= 0 ? 'success.main' : 'error.main' }}
                   >
                     {fmtRupee(r.pnl / r.trades)}
                   </Typography>
@@ -253,7 +252,7 @@ export default function TradeJournal() {
   };
 
   if (loading) {
-    return <Box p={3}><Typography>Loading journal…</Typography></Box>;
+    return <Box sx={{ p: 3 }}><Typography>Loading journal…</Typography></Box>;
   }
 
   return (
@@ -282,7 +281,7 @@ export default function TradeJournal() {
 
       {/* ── Stat cards ── */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
           <StatCard
             title="Total Trades"
             value={tabTrades.length}
@@ -290,7 +289,7 @@ export default function TradeJournal() {
             color="primary.main"
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
           <StatCard
             title="Completed"
             value={completed.length}
@@ -298,7 +297,7 @@ export default function TradeJournal() {
             color="info.main"
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
           <StatCard
             title="Win Rate"
             value={completed.length > 0 ? `${Math.round((wins.length / completed.length) * 100)}%` : '—'}
@@ -307,7 +306,7 @@ export default function TradeJournal() {
             color="success.main"
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
           <StatCard
             title="Net P&L"
             value={fmtRupee(netPnL)}
@@ -316,7 +315,7 @@ export default function TradeJournal() {
             color={netPnL >= 0 ? 'success.main' : 'error.main'}
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
           <StatCard
             title="Open Positions"
             value={open.length}
@@ -328,24 +327,24 @@ export default function TradeJournal() {
 
       {/* ── Equity curve + strategy table ── */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={7}>
+        <Grid size={{ xs: 12, md: 7 }}>
           <EquityCurve trades={tabTrades} />
         </Grid>
-        <Grid item xs={12} md={5}>
+        <Grid size={{ xs: 12, md: 5 }}>
           <StrategyTable trades={tabTrades} />
         </Grid>
       </Grid>
 
       {/* ── Trades table with filters ── */}
       <Paper sx={{ p: 2 }}>
-        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-          <Box display="flex" alignItems="center" gap={1}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <Typography variant="h6">All Trades</Typography>
             <Button size="small" variant="outlined" startIcon={<Download />} onClick={exportCSV}>
               CSV
             </Button>
           </Box>
-          <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
             <ToggleButtonGroup
               value={filterStatus}
               exclusive
@@ -377,13 +376,13 @@ export default function TradeJournal() {
             <TextField
               label="From" type="date" size="small" value={dateFrom}
               onChange={e => setDateFrom(e.target.value)}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ width: 140 }}
             />
             <TextField
               label="To" type="date" size="small" value={dateTo}
               onChange={e => setDateTo(e.target.value)}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               sx={{ width: 140 }}
             />
           </Box>
@@ -430,7 +429,7 @@ export default function TradeJournal() {
                     </TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Typography variant="body2" fontWeight="bold">{trade.tradingSymbol}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: "bold" }}>{trade.tradingSymbol}</Typography>
                         {trade.intelligence?.sourceFlow === 'opportunity' && (
                           <Tooltip title={`AI Signal — Score: ${trade.intelligence.opportunityScore ?? '?'}/100 · ${trade.intelligence.matchedStrategy || 'Quick Trade'}`}>
                             <Chip label="AI" size="small" sx={{ fontSize: '0.55rem', height: 14, bgcolor: 'rgba(66,165,245,0.18)', color: '#42a5f5', cursor: 'default', px: 0.3 }} />
@@ -470,8 +469,7 @@ export default function TradeJournal() {
                     <TableCell align="right">
                       {trade.status === 'COMPLETE' && (
                         <Typography
-                          variant="body2" fontWeight="bold"
-                          color={(trade.pnl || 0) >= 0 ? 'success.main' : 'error.main'}
+                          variant="body2" sx={{ color: (trade.pnl || 0) >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}
                         >
                           {fmtRupee(trade.pnl || 0)}
                         </Typography>
@@ -489,7 +487,7 @@ export default function TradeJournal() {
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       {trade.isPaperTrade !== false && (<>
                         {trade.status === 'OPEN' && (
-                          <Tooltip title="Sell / close"><IconButton size="small" onClick={() => openDialog('close', trade._id)}><CheckCircleOutline fontSize="small" /></IconButton></Tooltip>
+                          <Tooltip title="Sell / close"><IconButton size="small" onClick={() => openDialog('close', trade._id)}><CheckCircleOutlineOutlined fontSize="small" /></IconButton></Tooltip>
                         )}
                         <Tooltip title="Edit"><IconButton size="small" onClick={() => openDialog('edit', trade._id)}><EditIcon fontSize="small" /></IconButton></Tooltip>
                         <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteTrade(trade._id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
