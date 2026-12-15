@@ -7,6 +7,8 @@ export default function Account({ api = accountApi }) {
   const [config, setConfig] = useState(null);
   const [status, setStatus] = useState('loading');
   const [email, setEmail] = useState('');
+  const [passwordEmail, setPasswordEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,7 +41,7 @@ export default function Account({ api = accountApi }) {
     if (busy) return;
     setBusy(true); setNotice('');
     try { await action(); }
-    catch { setNotice('We could not complete that request. Check your connection or try again.'); }
+    catch (error) { setNotice(error.message === 'signed_out' ? 'Sign-in failed. Check your credentials or ask the administrator to confirm your account.' : 'We could not complete that request. Check your connection or try again.'); }
     finally { setBusy(false); }
   }
   const emailAction = event => {
@@ -56,6 +58,16 @@ export default function Account({ api = accountApi }) {
       }
     });
   };
+  const passwordAction = event => {
+    event.preventDefault();
+    run(async () => {
+      try {
+        const result = await api.password(passwordEmail, password);
+        if (result.verified !== true) throw new Error('unverified');
+        setStatus('verified'); setPasswordEmail(''); setEmail(''); setCode(''); setSent(false);
+      } finally { setPassword(''); }
+    });
+  };
   const google = () => run(async () => {
     const result = await api.google();
     const redirect = new URL(result.redirect);
@@ -66,7 +78,7 @@ export default function Account({ api = accountApi }) {
   const signOut = () => run(async () => {
     const result = await api.signOut();
     if (!result.signedOut) throw new Error('sign out failed');
-    setStatus('entry'); setCode(''); setEmail(''); setSent(false);
+    setStatus('entry'); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
     setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
   });
   return (
@@ -93,16 +105,24 @@ export default function Account({ api = accountApi }) {
             {status === 'entry' && <>
               <Typography color="text.secondary">Use an approved account. Registration is not open.</Typography>
               {config?.google && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}
-              {config?.google && config?.email && <Divider>or</Divider>}
+              {config?.google && (config?.email || config?.password) && <Divider>or</Divider>}
+              {config?.password && <Stack component="form" spacing={2} onSubmit={passwordAction}>
+                <TextField label="Email address" type="email" autoComplete="username" required value={passwordEmail}
+                  disabled={busy} onChange={event => setPasswordEmail(event.target.value)} />
+                <TextField label="Password" type="password" autoComplete="current-password" required value={password}
+                  disabled={busy} onChange={event => setPassword(event.target.value)} />
+                <Button type="submit" variant="contained" disabled={busy || !passwordEmail || !password}>Sign in</Button>
+              </Stack>}
+              {config?.password && config?.email && <Divider>or use an email code</Divider>}
               {config?.email && <Stack component="form" spacing={2} onSubmit={emailAction}>
-                <TextField label="Email address" type="email" autoComplete="email" required value={email}
+                <TextField label={config?.password ? "Email address for code" : "Email address"} type="email" autoComplete="email" required value={email}
                   disabled={sent || busy} onChange={event => setEmail(event.target.value)} />
                 {sent && <TextField label="Sign-in code" required value={code} onChange={event => setCode(event.target.value)}
                   slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 10, pattern: '[0-9]{6,10}' } }} />}
                 <Button type="submit" variant="contained" disabled={busy || !email || (sent && !/^\d{6,10}$/.test(code))}>{sent ? 'Verify code' : 'Send sign-in code'}</Button>
                 {sent && <Button disabled={busy} onClick={() => { setSent(false); setCode(''); setNotice(''); }}>Use another email or request a new code</Button>}
               </Stack>}
-              {!config?.google && !config?.email && <Alert severity="info">No sign-in methods are enabled.</Alert>}
+              {!config?.google && !config?.email && !config?.password && <Alert severity="info">No sign-in methods are enabled.</Alert>}
             </>}
             {status === 'verified' && <>
               <Alert severity="success">Your account has been verified.</Alert>

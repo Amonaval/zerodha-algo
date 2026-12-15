@@ -27,7 +27,7 @@ async function fixture(t, provider) {
 const cookie = (response, name) => response.headers.getSetCookie().find(value => value.startsWith(name + '='))?.split(';')[0];
 test('unconfigured preview cannot reach legacy data or authentication', async t => {
   const f = await fixture(t, null);
-  assert.deepEqual(await (await f.request('/api/account/config')).json(), { configured: false, google: false, email: false, storageReady: false });
+  assert.deepEqual(await (await f.request('/api/account/config')).json(), { configured: false, google: false, email: false, password: false, storageReady: false });
   assert.equal((await f.post('/api/account/email', { email: 'a@example.invalid' })).status, 503);
   for (const route of ['/api/profile', '/api/access/guest', '/api/portfolio', '/socket.io/']) assert.equal((await f.request(route)).status, 404);
 });
@@ -107,4 +107,48 @@ test('expired provider identity releases local cookie and permits fresh sign-in'
   assert.equal(denied.status, 401);
   assert.equal(cookie(denied, 'es_account_session'), 'es_account_session=');
   assert.equal((await f.post('/api/account/email', { email: 'fixture@example.invalid' }, session)).status, 200);
+});
+
+test('password login verifies confirmed user without invoking OTP, and rejects wrong credentials', async t => {
+  const f = await fixture(t, fake({ password: true, email: false, google: false,
+    sendEmail: async () => assert.fail('must not send mail'),
+    signInPassword: async (email, password) => {
+      assert.equal(email, 'fixture@example.invalid');
+      return password === 'fixture-password' ? issued : { error: { status: 400 } };
+    } }));
+  assert.deepEqual(await (await f.request('/api/account/config')).json(), { configured: true, google: false, email: false, password: true, storageReady: false });
+  const body = { email: 'fixture@example.invalid', password: 'fixture-password' };
+  assert.equal((await f.post('/api/account/password', body, '', 'https://evil.invalid')).status, 403);
+  const wrong = await f.post('/api/account/password', { ...body, password: 'incorrect' });
+  assert.equal(wrong.status, 401);
+  assert.equal(cookie(wrong, 'es_account_session'), undefined);
+  const good = await f.post('/api/account/password', body);
+  assert.equal(good.status, 200);
+  assert.deepEqual(await good.json(), { verified: true, storageReady: false });
+  const session = cookie(good, 'es_account_session');
+  assert.ok(session);
+  assert.equal((await f.request('/api/account/session', { headers: { cookie: session } })).status, 200);
+  assert.equal((await f.post('/api/account/sign-out', {}, session)).status, 200);
+  assert.equal((await f.request('/api/account/session', { headers: { cookie: session } })).status, 401);
+});
+test('password disabled and unconfirmed users cannot authenticate', async t => {
+  const disabled = await fixture(t, fake({ password: false }));
+  const body = { email: 'fixture@example.invalid', password: 'fixture-password' };
+  assert.equal((await disabled.post('/api/account/password', body)).status, 403);
+  const unconfirmed = await fixture(t, fake({ password: true, signInPassword: async () => issued,
+    getUser: async () => ({ data: { user: { ...valid.data.user, email_confirmed_at: null } } }) }));
+  const denied = await unconfirmed.post('/api/account/password', body);
+  assert.equal(denied.status, 401);
+  assert.equal(cookie(denied, 'es_account_session'), undefined);
+});
+test('password adapter forwards only to trusted token endpoint', async () => {
+  const provider = createProvider({ HOSTED_AUTH_ENABLED: 'true', HOSTED_AUTH_REGISTRATION_CLOSED_ACK: 'true',
+    HOSTED_AUTH_URL: 'https://fixture.supabase.co', HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+    HOSTED_AUTH_PASSWORD: 'true' }, async (url, options) => {
+    assert.equal(url, 'https://fixture.supabase.co/auth/v1/token?grant_type=password');
+    assert.deepEqual(JSON.parse(options.body), { email: 'fixture@example.invalid', password: 'fixture-password' });
+    return new Response(JSON.stringify(issued.data), { status: 200 });
+  });
+  assert.equal(provider.password, true);
+  assert.deepEqual(await provider.signInPassword('fixture@example.invalid', 'fixture-password'), issued);
 });

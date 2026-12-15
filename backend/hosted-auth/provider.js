@@ -22,6 +22,8 @@ function createProvider(env = process.env, request = fetch) {
   return Object.freeze({
     google: env.HOSTED_AUTH_GOOGLE === 'true',
     email: env.HOSTED_AUTH_EMAIL === 'true',
+    password: env.HOSTED_AUTH_PASSWORD === 'true',
+    signInPassword(email, password) { return call('/token?grant_type=password', { body: { email, password } }); },
     googleUrl(challenge, callback) {
       return base + '/authorize?' + new URLSearchParams({
         provider: 'google', redirect_to: callback, code_challenge: challenge, code_challenge_method: 's256',

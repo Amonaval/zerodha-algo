@@ -101,7 +101,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   }
   app.get('/api/account/config', (req, res) => res.json({
     configured: !!provider, google: !!provider?.google, email: !!provider?.email,
-    storageReady: false,
+    password: !!provider?.password, storageReady: false,
   }));
   app.get('/api/account/session', available, async (req, res) => {
     const id = readCookie(req, SESSION);
@@ -149,6 +149,24 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       return await establish(req, res, await provider.exchange(req.query.code, flow.verifier),
         () => res.redirect(303, '/account'), failed);
     } catch { return failed(); }
+  });
+  app.post('/api/account/password', available, limit, async (req, res) => {
+    if (!provider.password) return deny(res, 403, 'method_disabled');
+    if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = req.body?.password;
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        typeof password !== 'string' || !password || password.length > 1024) return deny(res, 400, 'invalid_credentials');
+    try {
+      const result = await provider.signInPassword(email, password);
+      if (result?.error) {
+        return [400, 401, 403, 422].includes(result.error.status)
+          ? deny(res, 401, 'invalid_credentials') : deny(res, 503, 'auth_unavailable');
+      }
+      consumeFlow(req, res);
+      return await establish(req, res, result, () => res.json({ verified: true, storageReady: false }),
+        () => deny(res, 401, 'invalid_credentials'));
+    } catch { return deny(res, 503, 'auth_unavailable'); }
   });
   app.post('/api/account/email', available, limit, async (req, res) => {
     if (!provider.email) return deny(res, 403, 'method_disabled');

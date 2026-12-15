@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU01B — Phase 1 password entry (15 Dec 2026)
+
+User requested simple development login without Google or email delivery. Baseline c22c72a application 49591325723, dependency 49591325770, container 49591325827 succeeded. Added opt-in Supabase password grant, verified existing-account session, generic credential failure, no email sends, same origin and existing bounded rate limit; retained optional Google and OTP. Added mock HTTP, UI and built browser regression coverage. No real provider calls or cloud changes. Final-head CI and user real login pending. Password recovery, public registration, SMTP, Google activation remain pilot gates; MU02/03 storage and isolation next.
+
 ## MU01B — isolated account preview (source increment, 15 Dec 2026)
 
 Baseline d19f1509: application 49589745775, audit 49589746155 and container security 49589745824 succeeded. Added separate account-only loopback runtime and MUI entry, provider HTTP adapter (Google PKCE and existing-user email OTP), verified subject boundary, opaque in-memory session cookies and default-deny routes. Added mocked HTTP, UI and built-browser scenarios; expired-session cleanup allows retry. Operator acknowledgement of closed provider registration required before config enables. No dependency changes or provider/cloud calls. Initial application 49590853394 failed on both Node versions at the new component test's exact required-label matcher (55 passed, 1 failed on Node26); matcher corrected without weakening behavior assertions. Initial audit 49590853392 and container 49590853664 passed. Final-head CI, browser acceptance, current protocol review and production session/recovery design remain pending. Local runner had no repository/registry access; no local suite claimed. MU01B remains current; MU02/03 not started.

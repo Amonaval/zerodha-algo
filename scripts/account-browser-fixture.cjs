@@ -9,7 +9,8 @@ const user = { id: '12345678-1234-4234-8234-123456789abc', role: 'authenticated'
 const issued = { data: { access_token: token, expires_in: 3600 } };
 const reject = { error: { status: 401 } };
 const provider = {
-  email: true, google: true,
+  email: true, google: true, password: true,
+  signInPassword: async (email, password) => email === user.email && password === 'fixture-password' ? issued : reject,
   googleUrl: (challenge, callback) => 'https://fixture.supabase.co/auth/v1/authorize?' + new URLSearchParams({ challenge, callback }),
   exchange: async code => code === 'fixture-code' ? issued : reject,
   sendEmail: async () => ({ data: {} }),

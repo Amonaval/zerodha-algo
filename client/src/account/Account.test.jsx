@@ -30,6 +30,18 @@ describe('isolated account access', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('Signed out.')).toBeTruthy();
   });
+  it('signs in with a password without requesting email delivery', async () => {
+    const api = { config: async () => ({ configured: true, password: true, email: false, google: false }),
+      session: signedOut, password: vi.fn(async () => ({ verified: true })), email: vi.fn() };
+    render(<Account api={api} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/Email address/), 'test@example.invalid');
+    await user.type(screen.getByLabelText(/Password/), 'fixture-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+    expect(await screen.findByText('Your account has been verified.')).toBeTruthy();
+    expect(api.password).toHaveBeenCalledWith('test@example.invalid', 'fixture-password');
+    expect(api.email).not.toHaveBeenCalled();
+  });
   it('restores only a server-verified session and fails closed on unavailable verification', async () => {
     const api = { config: async () => configured, session: async () => ({ verified: true }) };
     const { unmount } = render(<Account api={api} />);

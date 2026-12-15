@@ -12,6 +12,7 @@ async function call(path, body) {
 export const accountApi = {
   config: () => call('/config'),
   session: () => call('/session'),
+  password: (email, password) => call('/password', { email, password }),
   email: email => call('/email', { email }),
   verify: code => call('/email/verify', { code }),
   google: () => call('/google', {}),

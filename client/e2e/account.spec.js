@@ -19,7 +19,7 @@ test('built account screen supports email code, reload, locked workspace and sig
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.getByLabel(/Email address/).fill('fixture@example.invalid');
+  await page.getByLabel(/Email address for code/).fill('fixture@example.invalid');
   await page.getByRole('button', { name: 'Send sign-in code' }).click();
   await page.getByLabel(/Sign-in code/).fill('123456');
   await page.getByRole('button', { name: 'Verify code' }).click();
@@ -44,4 +44,19 @@ test('built Google entry completes a mocked PKCE callback without legacy access'
   await page.goto(origin + '/account/callback?code=fixture-code');
   await expect(page.getByText(/Google sign-in could not finish/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Account verified' })).toHaveCount(0);
+});
+
+test('built password sign-in rejects wrong credentials and restores verified account', async ({ page }) => {
+  await page.goto(origin + '/account');
+  await page.getByLabel(/^Email address\s*\*?$/).fill('fixture@example.invalid');
+  await page.getByLabel(/Password/).fill('wrong-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText(/Sign-in failed/)).toBeVisible();
+  await page.getByLabel(/Password/).fill('fixture-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Account verified' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Account verified' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Signed out.', { exact: true })).toBeVisible();
 });
