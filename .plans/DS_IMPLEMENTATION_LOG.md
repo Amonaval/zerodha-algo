@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU04 CSV file picker correction
+
+Baseline 4c599be CI application 49610860923, audit 49610860953, container 49610860892 green. User reported real Supabase acceptance PASS (two identities, owner CRUD, direct cross-owner denial, revisions, relogin persistence, fixture restore/cleanup) and real browser operations except CSV file selection; built-in sample works. Identified focus refresh unmounting the file input during native dialog return as plausible source race (not reproduced on user's machine). Keep picker mounted, refresh without clearing workspace during focus, capture File synchronously, explicit UTF-8 decoding and local file status/errors. Native filechooser regression includes focus event before selection, empty file and successful BOM/CRLF import. No schema, provider or dependency changes. Final CI and user retest pending. Full backup/recovery remains separate.
+
 ## MU02–04 real development acceptance preparation
 
 Baseline 6775b212b58a23e1353e8fda29dd49bf0aa105e9 application 49608013941, audit 49608014061, container 49608013979 all green; user confirmed Alice/Bob synthetic scenarios. Added read-only schema inspection SQL and operator-run real Supabase acceptance: explicit dev project reference, two empty confirmed accounts, user-token REST/RLS probes, owner CRUD/revision/relogin and exact synthetic cleanup; fixture value restoration is not database disaster recovery. Mock network regression tests only in CI. No project access, cloud mutation or real provider test performed. Current official RLS/API/password docs reviewed; changelog markdown unavailable. Bootstrap SQL stays version-controlled, official CLI migration generation/registration remains pending. Real provider acceptance required before enabling workspace flags. See setup/validation guides.

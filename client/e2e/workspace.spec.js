@@ -44,3 +44,34 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await expect(table.getByText('WIPRO',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Remove tracked WIPRO'})).toBeVisible();
 });
+
+test('native CSV picker survives focus refresh, handles invalid files and imports selected bytes',async({page,context})=>{
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.goto(origin+'/account');
+  await page.getByLabel(/Email address/).fill('bob@example.invalid');
+  await page.getByLabel(/Password/).fill('fixture-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  const choose=page.getByRole('button',{name:'Choose CSV file'});
+  const preview=page.getByRole('button',{name:'Preview import'});
+  const select=async(name,buffer)=>{
+    const pending=page.waitForEvent('filechooser');
+    await choose.click();
+    const chooser=await pending;
+    // Native dialogs return focus before the change event on some platforms.
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await chooser.setFiles({name,mimeType:'text/csv',buffer:Buffer.from(buffer)});
+  };
+  await expect(choose).toBeEnabled();
+  await select('empty.csv','');
+  await expect(page.getByText('The selected CSV file is empty.')).toBeVisible();
+  await expect(preview).toBeDisabled();
+  await select('portfolio.csv','\uFEFFsymbol,quantity,avgPrice\r\nRELIANCE,10,1250\r\nHDFCBANK,20,950\r\n');
+  await expect(page.getByText(/Loaded portfolio.csv/)).toBeVisible();
+  await expect(preview).toBeEnabled();
+  await preview.click();
+  await expect(page.getByRole('table',{name:'Import preview'}).getByText('RELIANCE',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Holdings',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Confirm import'}).click();
+  await expect(page.getByRole('table',{name:'Holdings',exact:true}).getByText('HDFCBANK',{exact:true})).toBeVisible();
+  await expect(page.getByText('Imported 2 holdings.')).toBeVisible();
+});

@@ -27,6 +27,10 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
   const [watch,setWatch] = useState('');
   const [csv,setCsv] = useState('');
   const [preview,setPreview] = useState(null);
+  const [fileName,setFileName] = useState('');
+  const [fileLoading,setFileLoading] = useState(false);
+  const [fileError,setFileError] = useState('');
+  const picker = useRef(null);
   const sequence = useRef(0);
   const invalidate = useCallback(() => { sequence.current++; }, []);
   const handleError = useCallback(e => {
@@ -46,7 +50,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
   },[api,session,handleError]);
   useEffect(()=>{
     void refresh();
-    const focus = () => { setData(null); void refresh(); };
+    const focus = () => { void refresh(); };
     window.addEventListener('focus',focus);
     return () => { invalidate(); window.removeEventListener('focus',focus); };
   },[refresh,invalidate]);
@@ -60,6 +64,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
     finally { setBusy(false); }
   }
   const disabled = busy || signingOut || !data;
+  const importDisabled = disabled || fileLoading;
   const saveHolding = e => {
     e.preventDefault();
     const action = editing ? 'holdings/update' : 'holdings/add';
@@ -77,17 +82,29 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
       setPreview(null); setNotice('Removed.'); await refresh();
     });
   };
-  const changeCsv = value => { setCsv(value); setPreview(null); };
+  const changeCsv = value => { setCsv(value); setPreview(null); setFileName(''); setFileError(''); };
   const loadCsv = async event => {
-    const file=event.target.files?.[0];
+    // Capture the file and input synchronously. The native picker can trigger
+    // window focus before change; do not unmount the picker during refresh.
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    if (file.size>48000) { setError('CSV file exceeds 48 KB.'); return; }
-    try { changeCsv(await file.text()); setError(''); }
-    catch { setError('Unable to read the CSV file.'); }
-    finally { event.target.value=''; }
+    setCsv(''); setPreview(null); setFileName(file.name); setFileError('');
+    if (!/\.csv$/i.test(file.name)) { setFileError('Choose a .csv file. Export Excel as UTF-8 CSV first.'); return; }
+    if (!file.size) { setFileError('The selected CSV file is empty.'); return; }
+    if (file.size > 48000) { setFileError('CSV file exceeds 48 KB.'); return; }
+    setFileLoading(true);
+    try {
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (!content.trim() || content.includes('\0')) throw new Error('invalid file');
+      setCsv(content);
+    } catch { setFileError('Unable to read this CSV. Save it as UTF-8 CSV and try again.'); }
+    finally { setFileLoading(false); }
   };
   return (
     <Box sx={{maxWidth:1200,mx:'auto',p:{xs:2,sm:3,md:4}}}>
+      <input ref={picker} type="file" accept=".csv,text/csv" aria-label="CSV file" hidden onChange={loadCsv}/>
       <Stack spacing={2.5}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
           <Typography color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()}</Typography>
@@ -130,14 +147,17 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
           <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
             <Typography variant="h2">Import holdings (CSV)</Typography>
             <Typography color="text.secondary">Use the exact columns symbol, quantity, avgPrice. Export Excel as UTF-8 CSV first. Review before confirmation; existing symbols are never overwritten.</Typography>
-            <Stack direction="row" flexWrap="wrap" gap={1}><Button component="label" variant="outlined" disabled={disabled}>Choose CSV file<input type="file" accept=".csv,text/csv" hidden onChange={loadCsv} disabled={disabled}/></Button><Button onClick={()=>changeCsv(sampleCsv)} disabled={disabled}>Use sample CSV</Button></Stack>
-            <TextField label="CSV contents" multiline minRows={4} value={csv} onChange={e=>changeCsv(e.target.value)} disabled={disabled} slotProps={{htmlInput:{maxLength:48000}}}/>
-            <Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||!csv.trim()} onClick={()=>void run('holdings/preview',{csv},async result=>setPreview(result))}>Preview import</Button>
+            <Stack direction="row" flexWrap="wrap" gap={1}><Button variant="outlined" disabled={importDisabled} onClick={()=>picker.current?.click()}>Choose CSV file</Button><Button onClick={()=>changeCsv(sampleCsv)} disabled={importDisabled}>Use sample CSV</Button></Stack>
+            {fileLoading && <Alert severity="info">Reading CSV file…</Alert>}
+            {fileError && <Alert severity="error">{fileError}</Alert>}
+            {fileName && !fileLoading && !fileError && <Alert severity="success">Loaded {fileName}. Select Preview import to review the records.</Alert>}
+            <TextField label="CSV contents" multiline minRows={4} value={csv} onChange={e=>changeCsv(e.target.value)} disabled={importDisabled} slotProps={{htmlInput:{maxLength:48000}}}/>
+            <Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={importDisabled||!csv.trim()} onClick={()=>void run('holdings/preview',{csv},async result=>setPreview(result))}>Preview import</Button>
             {preview && <Stack spacing={1.5}>
               <Alert severity={preview.canImport?'success':'warning'}>{preview.rows.length} valid-format rows · {preview.issues.length} issues. Nothing imported yet.</Alert>
               {preview.issues.map((issue,i)=><Typography key={i} color="error" variant="body2">{issue.rowNumber?'Row '+issue.rowNumber+': ':''}{issueText[issue.code]||'Review this row'}</Typography>)}
               <TableContainer><Table size="small" aria-label="Import preview"><TableHead><TableRow><TableCell>Row</TableCell><TableCell>Symbol</TableCell><TableCell>Quantity</TableCell><TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{preview.rows.map(row=><TableRow key={row.rowNumber}><TableCell>{row.rowNumber}</TableCell><TableCell>{row.symbol}</TableCell><TableCell>{row.quantity}</TableCell><TableCell>{row.avgPrice}</TableCell></TableRow>)}</TableBody></Table></TableContainer>
-              <Button variant="contained" sx={{alignSelf:'flex-start'}} disabled={disabled||!preview.canImport} onClick={()=>void run('holdings/import',{csv,digest:preview.digest},async result=>{setNotice('Imported '+result.imported+' holdings.');setPreview(null);setCsv('');await refresh();})}>Confirm import</Button>
+              <Button variant="contained" sx={{alignSelf:'flex-start'}} disabled={importDisabled||!preview.canImport} onClick={()=>void run('holdings/import',{csv,digest:preview.digest},async result=>{setNotice('Imported '+result.imported+' holdings.');changeCsv('');await refresh();})}>Confirm import</Button>
             </Stack>}
           </Stack></Paper>
           <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
