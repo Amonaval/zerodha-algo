@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageHeader, MetricCard as SharedMetricCard } from '../../design-system/components';
+import { useChartPalette } from '../../design-system/charts';
 import {
   Box, Paper, Typography, Grid, Card, CardContent,
   Button, TextField, MenuItem, Select, FormControl,
@@ -26,22 +28,7 @@ const DATA_SOURCE_CONFIG = {
   SYNTHETIC_FALLBACK:{ label: 'SYNTHETIC DATA — Kite unavailable',color: 'warning', icon: <Warning fontSize="small" /> },
 };
 
-function MetricCard({ title, value, sub, color = 'primary.main', icon }) {
-  return (
-    <Card sx={{ height: '100%' }}>
-      <CardContent sx={{ pb: '12px !important' }}>
-        <Box display="flex" justifyContent="space-between" alignItems="flex-start">
-          <Box>
-            <Typography variant="caption" color="textSecondary">{title}</Typography>
-            <Typography variant="h5" color={color} fontWeight="bold" sx={{ lineHeight: 1.3 }}>{value}</Typography>
-            {sub && <Typography variant="caption" color="textSecondary">{sub}</Typography>}
-          </Box>
-          <Box sx={{ color, opacity: 0.5, mt: 0.5 }}>{icon}</Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-}
+function MetricCard({ title, value, sub, color = 'primary.main', icon }) { return <SharedMetricCard label={title} value={value} detail={sub} color={color} icon={icon} />; }
 
 function MetricsRow({ metrics, capital }) {
   if (!metrics) return null;
@@ -103,7 +90,7 @@ function MetricsRow({ metrics, capital }) {
 function TradeTable({ trades = [] }) {
   if (!trades.length) return <Typography variant="body2" color="textSecondary" sx={{ p: 2 }}>No trades in this period.</Typography>;
   return (
-    <TableContainer>
+    <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -150,6 +137,7 @@ function TradeTable({ trades = [] }) {
 }
 
 export default function Backtest() {
+  const chart = useChartPalette();
   const [strategies, setStrategies] = useState([]);
   const [form, setForm] = useState({
     strategyId: '',
@@ -214,7 +202,7 @@ export default function Backtest() {
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>Backtesting</Typography>
+      <PageHeader title="Backtesting" description="Evaluate historical or synthetic strategy simulations. Past outcomes do not predict future results." />
 
       {/* ── Data source banner — dynamic ── */}
       {!result && (
@@ -397,29 +385,29 @@ export default function Backtest() {
               <AreaChart data={equity} margin={{ top: 10, right: 20, left: 10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="eqGradIS" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#2196f3" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#2196f3" stopOpacity={0} />
+                    <stop offset="5%"  stopColor={chart.primary} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={chart.primary} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#888' }} tickCount={6} />
-                <YAxis tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 10, fill: '#888' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+                <XAxis dataKey="date" tick={{ fontSize: 10, fill: chart.text }} tickCount={6} />
+                <YAxis tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 10, fill: chart.text }} />
                 <ReTooltip
-                  contentStyle={{ background: '#1e1e1e', border: '1px solid #333', borderRadius: 6 }}
+                  contentStyle={chart.tooltip} labelStyle={{ color: chart.text }} itemStyle={{ color: chart.foreground }}
                   formatter={(v, _n, props) => [
                     `₹${v.toLocaleString('en-IN')}`,
                     props.payload?.period === 'out-of-sample' ? 'OOS Equity' : 'IS Equity',
                   ]}
                 />
-                <ReferenceLine y={runCapital} stroke="#666" strokeDasharray="4 4"
-                  label={{ value: 'Start', fill: '#888', fontSize: 10 }} />
+                <ReferenceLine y={runCapital} stroke={chart.text} strokeDasharray="4 4"
+                  label={{ value: 'Start', fill: chart.text, fontSize: 10 }} />
                 {splitDate && (
-                  <ReferenceLine x={splitDate} stroke="#ff9800" strokeDasharray="6 3"
-                    label={{ value: 'OOS', fill: '#ff9800', fontSize: 10, position: 'insideTopRight' }} />
+                  <ReferenceLine x={splitDate} stroke={chart.attention} strokeDasharray="6 3"
+                    label={{ value: 'OOS', fill: chart.attention, fontSize: 10, position: 'insideTopRight' }} />
                 )}
                 <Area
                   type="monotone" dataKey="value"
-                  stroke="#2196f3" fill="url(#eqGradIS)" strokeWidth={2}
+                  stroke={chart.primary} fill="url(#eqGradIS)" strokeWidth={2}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -431,17 +419,17 @@ export default function Backtest() {
               <Typography variant="h6" gutterBottom>Monthly P&L — In-Sample</Typography>
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={inSampleMonthly} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#888' }} />
-                  <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 10, fill: '#888' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: chart.text }} />
+                  <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 10, fill: chart.text }} />
                   <ReTooltip
-                    contentStyle={{ background: '#1e1e1e', border: '1px solid #333', borderRadius: 6 }}
+                    contentStyle={chart.tooltip} labelStyle={{ color: chart.text }} itemStyle={{ color: chart.foreground }}
                     formatter={(v) => [`₹${v}`, 'P&L']}
                   />
-                  <ReferenceLine y={0} stroke="#555" />
+                  <ReferenceLine y={0} stroke={chart.grid} />
                   <Bar dataKey="pnl" radius={[3, 3, 0, 0]}>
                     {inSampleMonthly.map((d, i) => (
-                      <Cell key={i} fill={d.pnl >= 0 ? '#4caf50' : '#f44336'} />
+                      <Cell key={i} fill={d.pnl >= 0 ? chart.positive : chart.negative} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -460,7 +448,7 @@ export default function Backtest() {
             <AccordionDetails sx={{ p: 0 }}>
               {outOfSample ? (
                 <>
-                  <Tabs value={tradeTab} onChange={(_, v) => setTradeTab(v)} sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}>
+                  <Tabs variant="scrollable" scrollButtons="auto" value={tradeTab} onChange={(_, v) => setTradeTab(v)} sx={{ borderBottom: 1, borderColor: 'divider', px: 2 }}>
                     <Tab label={`In-Sample (${inSample.trades.length})`} />
                     <Tab label={`Out-of-Sample (${outOfSample.trades.length})`} />
                   </Tabs>

@@ -24,7 +24,7 @@ import {
   Tooltip
 } from '@mui/material';
 import {
-  Search as TrendingUp,
+  TrendingUp,
   TrendingDown,
   FilterList,
   Visibility as WatchIcon,

@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { PageHeader, MetricCard } from '../../design-system/components';
+import { useChartPalette } from '../../design-system/charts';
 import {
   Grid,
   Paper,
@@ -28,6 +30,7 @@ import apiService from '../../services/api.service';
 import socketService from '../../services/socket.service';
 
 function Dashboard() {
+  const chart = useChartPalette();
   const [stats, setStats] = useState({
     totalTrades: 0,
     completedTrades: 0,
@@ -95,36 +98,11 @@ function Dashboard() {
       .slice(-14);
   }, [journalTrades]);
 
-  const StatCard = ({ title, value, icon, color, subtitle }) => (
-    <Card sx={{ height: '100%' }}>
-      <CardContent>
-        <Box display="flex" justifyContent="space-between" alignItems="center">
-          <Box>
-            <Typography color="textSecondary" gutterBottom variant="body2">
-              {title}
-            </Typography>
-            <Typography variant="h4" component="div" color={color}>
-              {value}
-            </Typography>
-            {subtitle && (
-              <Typography variant="body2" color="textSecondary">
-                {subtitle}
-              </Typography>
-            )}
-          </Box>
-          <Box sx={{ color, opacity: 0.7 }}>
-            {icon}
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
+  const StatCard = ({ title, value, icon, color, subtitle }) => <MetricCard label={title} value={value} detail={subtitle} icon={icon} color={color} />;
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>
-        Dashboard
-      </Typography>
+      <PageHeader title="Trading dashboard" description="Advanced positions, orders and strategy signals." />
 
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -170,17 +148,17 @@ function Dashboard() {
           <Typography variant="h6" gutterBottom>Daily P&L</Typography>
           <ResponsiveContainer width="100%" height={160}>
             <BarChart data={dailyPnL} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#888' }} />
-              <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 11, fill: '#888' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: chart.text }} />
+              <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 11, fill: chart.text }} />
               <ReTooltip
-                contentStyle={{ background: '#1e1e1e', border: '1px solid #333', borderRadius: 6 }}
+                contentStyle={chart.tooltip} labelStyle={{ color: chart.text }} itemStyle={{ color: chart.foreground }}
                 formatter={v => [`₹${v}`, 'P&L']}
               />
-              <ReferenceLine y={0} stroke="#555" />
+              <ReferenceLine y={0} stroke={chart.grid} />
               <Bar dataKey="pnl" radius={[3, 3, 0, 0]}>
                 {dailyPnL.map((d, i) => (
-                  <Cell key={i} fill={d.pnl >= 0 ? '#4caf50' : '#f44336'} />
+                  <Cell key={i} fill={d.pnl >= 0 ? chart.positive : chart.negative} />
                 ))}
               </Bar>
             </BarChart>
@@ -194,7 +172,7 @@ function Dashboard() {
             <Typography variant="h6" gutterBottom>
               Recent Signals
             </Typography>
-            <TableContainer>
+            <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -236,7 +214,7 @@ function Dashboard() {
             <Typography variant="h6" gutterBottom>
               Open Positions
             </Typography>
-            <TableContainer>
+            <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -280,7 +258,7 @@ function Dashboard() {
             <Typography variant="h6" gutterBottom>
               Order History
             </Typography>
-            <TableContainer>
+            <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
               <Table>
                 <TableHead>
                   <TableRow>
@@ -332,7 +310,7 @@ function Dashboard() {
             <Typography variant="h6" gutterBottom>
               Recent Trades
             </Typography>
-            <TableContainer>
+            <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
               <Table>
                 <TableHead>
                   <TableRow>

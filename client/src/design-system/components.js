@@ -8,9 +8,9 @@ export function PageHeader({ title, description, actions }) {
     {actions && <Box sx={{ flexShrink: 0 }}>{actions}</Box>}
   </Stack>;
 }
-export function MetricCard({ label, value, detail, color = 'text.primary' }) {
+export function MetricCard({ label, value, detail, color = 'text.primary', icon }) {
   return <Paper variant="outlined" sx={{ p: 2, minWidth: 0, height: '100%' }}>
-    <Typography variant="caption" color="text.secondary">{label}</Typography>
+    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}><Typography variant="caption" color="text.secondary">{label}</Typography>{icon && <Box sx={{ color, display: "flex", "& svg": { fontSize: 18 } }}>{icon}</Box>}</Stack>
     <Typography variant="h5" component="div" color={color} sx={{ mt: .5, overflowWrap: 'anywhere' }}>{value ?? '—'}</Typography>
     {detail && <Typography variant="caption" color="text.secondary">{detail}</Typography>}
   </Paper>;

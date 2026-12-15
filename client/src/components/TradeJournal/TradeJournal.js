@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { PageHeader, MetricCard as SharedMetricCard } from '../../design-system/components';
+import { useChartPalette } from '../../design-system/charts';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -28,24 +30,10 @@ function fmtRupee(n) {
 
 // ── sub-components ───────────────────────────────────────────────────────────
 
-function StatCard({ title, value, sub, icon, color = 'primary.main' }) {
-  return (
-    <Card sx={{ height: '100%' }}>
-      <CardContent>
-        <Box display="flex" justifyContent="space-between" alignItems="flex-start">
-          <Box>
-            <Typography variant="body2" color="textSecondary" gutterBottom>{title}</Typography>
-            <Typography variant="h4" color={color} fontWeight="bold">{value}</Typography>
-            {sub && <Typography variant="caption" color="textSecondary">{sub}</Typography>}
-          </Box>
-          <Box sx={{ color, opacity: 0.6, mt: 0.5 }}>{icon}</Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-}
+function StatCard({ title, value, sub, color = 'primary.main', icon }) { return <SharedMetricCard label={title} value={value} detail={sub} color={color} icon={icon} />; }
 
 function EquityCurve({ trades }) {
+  const chart = useChartPalette();
   const data = useMemo(() => {
     const sorted = [...trades]
       .filter(t => t.status === 'COMPLETE' && t.pnl !== undefined)
@@ -67,7 +55,7 @@ function EquityCurve({ trades }) {
   if (data.length === 0) return null;
 
   const isPositive = data[data.length - 1]?.pnl >= 0;
-  const color = isPositive ? '#4caf50' : '#f44336';
+  const color = isPositive ? chart.positive : chart.negative;
 
   return (
     <Paper sx={{ p: 2 }}>
@@ -83,18 +71,18 @@ function EquityCurve({ trades }) {
               <stop offset="95%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-          <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#888' }} />
-          <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 11, fill: '#888' }} />
+          <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+          <XAxis dataKey="name" tick={{ fontSize: 11, fill: chart.text }} />
+          <YAxis tickFormatter={v => `₹${v}`} tick={{ fontSize: 11, fill: chart.text }} />
           <ReTooltip
-            contentStyle={{ background: '#1e1e1e', border: '1px solid #333', borderRadius: 6 }}
+            contentStyle={chart.tooltip} labelStyle={{ color: chart.text }} itemStyle={{ color: chart.foreground }}
             formatter={(val, name) => [fmtRupee(val), name === 'pnl' ? 'Cumulative P&L' : 'Trade P&L']}
             labelFormatter={(label, payload) => {
               const p = payload?.[0]?.payload;
               return p ? `${p.symbol} — ${p.date}` : label;
             }}
           />
-          <ReferenceLine y={0} stroke="#555" strokeDasharray="4 4" />
+          <ReferenceLine y={0} stroke={chart.grid} strokeDasharray="4 4" />
           <Area type="monotone" dataKey="pnl" stroke={color} fill="url(#pnlGrad)"
             strokeWidth={2} dot={{ r: 3, fill: color }} activeDot={{ r: 5 }} />
         </AreaChart>
@@ -121,7 +109,7 @@ function StrategyTable({ trades }) {
   return (
     <Paper sx={{ p: 2 }}>
       <Typography variant="h6" gutterBottom>Strategy Performance</Typography>
-      <TableContainer>
+      <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -271,7 +259,7 @@ export default function TradeJournal() {
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>Trade Journal</Typography>
+      <PageHeader title="Trade journal" description="Review paper and live trades separately, and learn from completed outcomes." />
       {tradeTab !== 'live' && (
         <PaperPortfolioPanel
           refreshKey={refreshKey}
@@ -283,7 +271,7 @@ export default function TradeJournal() {
       )}
       <PaperTradeDialog state={dialog} onDone={changed} onCancel={() => setDialog(null)} />
       {/* ── Paper / Live / All tabs ── */}
-      <Tabs
+      <Tabs variant="scrollable" scrollButtons="auto"
         value={tradeTab}
         onChange={(_, v) => { setTradeTab(v); setFilterStrategy(''); setFilterSymbol(''); }}
         sx={{ mb: 2 }}
@@ -406,7 +394,7 @@ export default function TradeJournal() {
           Showing {filtered.length} of {tabTrades.length} trades
         </Typography>
 
-        <TableContainer>
+        <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
           <Table size="small">
             <TableHead>
               <TableRow>

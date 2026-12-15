@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Paper,
@@ -187,21 +188,16 @@ function StrategyBuilder() {
 
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
-        <Typography variant="h4">
-          Strategy Builder
-        </Typography>
-        <Button
+      <PageHeader title="Strategy builder" description="Configure and review strategy rules. Execution depends on the operating mode." actions={<Button
           variant="contained"
           startIcon={<Add />}
           onClick={() => handleOpenDialog()}
         >
           New Strategy
-        </Button>
-      </Box>
+        </Button>} />
 
       <Paper>
-        <TableContainer>
+        <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
           <Table>
             <TableHead>
               <TableRow>

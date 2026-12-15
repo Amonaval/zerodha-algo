@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { PageHeader, MetricCard } from '../design-system/components';
 import {
   Box, Typography, Grid, Card, CardContent, Chip, CircularProgress,
   Alert, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Paper, Button, Divider,
 } from '@mui/material';
-import { Refresh, Analytics } from '@mui/icons-material';
+import { Refresh } from '@mui/icons-material';
 import apiService from '../services/api.service.js';
 import { getActiveProfile } from '../services/activeProfile.js';
 import OutcomeAnalysis from './OutcomeAnalysis.js';
@@ -29,15 +30,7 @@ function SampleBadge({ label }) {
   );
 }
 
-function StatTile({ label, value, sub }) {
-  return (
-    <Card variant="outlined" sx={{ textAlign: 'center', p: 1.5 }}>
-      <Typography variant="h5" sx={{ fontWeight: 700, color: 'primary.main' }}>{value ?? '—'}</Typography>
-      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>{label}</Typography>
-      {sub && <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.6rem' }}>{sub}</Typography>}
-    </Card>
-  );
-}
+function StatTile({ label, value, sub }) { return <MetricCard label={label} value={value} detail={sub} />; }
 
 function MetricRow({ label, value }) {
   return (
@@ -149,32 +142,8 @@ export default function Attribution() {
   const isDemoData = dataSource === 'SYNTHETIC_DEMO';
 
   return (
-    <Box sx={{ p: 3, maxWidth: 1100, mx: 'auto' }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-            <Analytics sx={{ color: 'primary.main', fontSize: 22 }} />
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>Performance Attribution</Typography>
-          </Box>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Does Algo-X intelligence actually improve outcomes?
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Chip
-            label={isDemoData ? 'SYNTHETIC DEMO' : 'LIVE DATA'}
-            size="small"
-            sx={{
-              bgcolor: isDemoData ? '#ff980022' : '#4caf5022',
-              color: isDemoData ? '#ff9800' : '#4caf50',
-              border: `1px solid ${isDemoData ? '#ff980044' : '#4caf5044'}`,
-              fontWeight: 700, fontSize: '0.65rem',
-            }}
-          />
-          <Button size="small" startIcon={<Refresh />} onClick={load} variant="outlined">Refresh</Button>
-        </Box>
-      </Box>
+    <Box sx={{ p: { xs: 0, sm: 1 }, maxWidth: 1100, mx: 'auto' }}>
+      <PageHeader title="Performance attribution" description="Compare intelligence-linked and manual outcomes. Sample size matters." actions={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}><Chip label={isDemoData ? 'Synthetic demo' : 'Live data'} size="small" variant="outlined" color={isDemoData ? 'warning' : 'default'} /><Button size="small" startIcon={<Refresh />} onClick={load} variant="outlined">Refresh</Button></Box>} />
 
       {isDemoData && (
         <Alert severity="warning" sx={{ mb: 2, fontSize: '0.78rem' }}>
@@ -218,7 +187,7 @@ export default function Attribution() {
       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
         Does a higher Opportunity Score lead to better outcomes? (Intelligence trades only)
       </Typography>
-      <TableContainer component={Paper} variant="outlined" sx={{ mb: 3 }}>
+      <TableContainer component={Paper} variant="outlined" sx={{ mb: 3, overflowX: "auto", "& table": { minWidth: 640 } }}>
         <Table size="small">
           <TableHead>
             <TableRow>

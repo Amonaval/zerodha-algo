@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Typography,
@@ -37,12 +38,7 @@ const Settings = () => {
 
   return (
     <Box>
-      <Typography variant="h4" fontWeight="bold" gutterBottom>
-        Profile & Settings
-      </Typography>
-      <Typography variant="body2" color="text.secondary" paragraph>
-        Manage your trading profile, strategies, and notification preferences
-      </Typography>
+      <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>
@@ -51,7 +47,7 @@ const Settings = () => {
 
       {/* Tabs for different settings sections */}
       <Paper>
-        <Tabs
+        <Tabs variant="scrollable" scrollButtons="auto"
           value={tabValue}
           onChange={(e, newValue) => setTabValue(newValue)}
           sx={{ borderBottom: 1, borderColor: 'divider' }}

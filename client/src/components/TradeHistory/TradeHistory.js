@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Paper,
@@ -69,9 +70,7 @@ function TradeHistory() {
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>
-        Trade History
-      </Typography>
+      <PageHeader title="Trade history" description="Review trade records and filter by status." />
 
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -163,7 +162,7 @@ function TradeHistory() {
           </FormControl>
         </Box>
 
-        <TableContainer>
+        <TableContainer sx={{ overflowX: 'auto', '& table': { minWidth: 640 } }}>
           <Table>
             <TableHead>
               <TableRow>

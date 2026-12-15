@@ -1,4 +1,5 @@
 import React from 'react';
+import { useChartPalette } from '../design-system/charts';
 import {
   Box, Typography, Card, CardContent, Chip, Alert, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Paper, Divider,
@@ -47,7 +48,7 @@ function RegimeChip({ regime, small }) {
 function MetricsTable({ rows, firstHeader, renderFirst }) {
   const headers = [firstHeader, 'Trades', 'Win Rate', 'Avg P&L', 'Profit Factor', 'Evidence Quality'];
   return (
-    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
+    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2, overflowX: "auto", "& table": { minWidth: 640 } }}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -98,6 +99,7 @@ function ScatterTooltip({ active, payload }) {
 }
 
 export default function OutcomeAnalysis({ outcomes }) {
+  const chart = useChartPalette();
   if (!outcomes) return null;
   const { completedCount, unlockThreshold, scoreOutcome, regimePerformance, strategyRegime, holdingPeriod } = outcomes;
   const pts = scoreOutcome.points.filter(p => p.pnlPct != null);
@@ -127,14 +129,14 @@ export default function OutcomeAnalysis({ outcomes }) {
               <Box sx={{ height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ScatterChart margin={{ top: 8, right: 16, bottom: 16, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                    <XAxis type="number" dataKey="score" name="Score" domain={['dataMin - 5', 'dataMax + 5']} tick={{ fontSize: 11 }} label={{ value: 'Opportunity Score', position: 'insideBottom', offset: -8, fontSize: 11 }} />
-                    <YAxis type="number" dataKey="pnlPct" name="Return %" unit="%" tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+                    <XAxis type="number" dataKey="score" name="Score" domain={['dataMin - 5', 'dataMax + 5']} tick={{ fontSize: 11, fill: chart.text }} label={{ value: 'Opportunity Score', position: 'insideBottom', offset: -8, fontSize: 11 }} />
+                    <YAxis type="number" dataKey="pnlPct" name="Return %" unit="%" tick={{ fontSize: 11, fill: chart.text }} />
                     <ZAxis range={[60, 60]} />
-                    <ReferenceLine y={0} stroke="#888" />
+                    <ReferenceLine y={0} stroke={chart.text} />
                     <RTooltip cursor={{ strokeDasharray: '3 3' }} content={<ScatterTooltip />} />
-                    <Scatter data={pts.filter(p => p.pnlPct >= 0)} fill="#4caf50" />
-                    <Scatter data={pts.filter(p => p.pnlPct < 0)} fill="#ef5350" />
+                    <Scatter data={pts.filter(p => p.pnlPct >= 0)} fill={chart.positive} />
+                    <Scatter data={pts.filter(p => p.pnlPct < 0)} fill={chart.negative} />
                   </ScatterChart>
                 </ResponsiveContainer>
               </Box>
