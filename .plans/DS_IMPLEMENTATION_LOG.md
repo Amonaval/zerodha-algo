@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU02–04 integration hardening
+
+MU03 at a76b663 application 49606939147 (including PostgreSQL fixture 152765351935 and browser), audit 49606938992 and container 49606938859 passed. MU04 at 145d030 backend 60/60 and PostgreSQL fixture 152766906105 passed, but strict frontend lint warning in cleanup blocked both Node and container builds; fixed without suppression. Added hard DB slot bounds/unique capacity, strict CSV header structure, and explicit opt-in real repository source wiring (defaults off, reviewed schema/isolation acknowledgement required). Actual project still untouched, no real storage enabled. Final integration CI pending.
+
 ## MU04 — manual / CSV workspace source
 
 Added synthetic account workspace with manual add/edit/remove holdings, tracking, CSV file/paste preview with explicit row errors, digest-bound confirmation, conflict rejection and no merge/overwrite, reload/sign-out/account switching. CSV parser accepts canonical three columns and exact decimal strings; Excel export to CSV works, direct XLSX and broker-specific mapping deferred. Dedicated mock fixture and Chromium workflow, parser/API tests added. No real market values, broker or legacy import exposed; real entry remains locked. Final-head CI pending. MU02/03/04 partial until actual schema migration/RLS/data API, concurrency/restore, ownership mapping, real login and first real Today acceptance. No cloud operations or existing data changes.

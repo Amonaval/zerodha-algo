@@ -1,10 +1,13 @@
 'use strict';
 const { createProvider } = require('./hosted-auth/provider');
 const { createHostedAuthApp } = require('./hosted-auth/app');
+const { configureWorkspace } = require('./workspace/config');
 
 if (process.env.APP_AUTH_MODE !== 'supabase') throw new Error('Set APP_AUTH_MODE=supabase for the isolated account preview.');
 const port = Number(process.env.HOSTED_AUTH_PORT || 5000);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid account preview port.');
 const origin = 'http://127.0.0.1:' + port;
-const app = createHostedAuthApp({ provider: createProvider(), origin });
+const provider = createProvider();
+const workspaceRepository = configureWorkspace(process.env,provider);
+const app = createHostedAuthApp({ provider, origin, workspaceRepository });
 app.listen(port, '127.0.0.1', () => console.info('Account-only preview: ' + origin + '/account'));

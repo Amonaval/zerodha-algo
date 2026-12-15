@@ -20,7 +20,7 @@ No Next.js, TanStack Start or framework rewrite in this phase. One declarative B
 
 ## 2. Current runtime (source inventory)
 
-The separate loopback account entry has password/optional OTP/Google authentication and verified opaque sessions. A synthetic workspace fixture injects an owner-scoped repository into an explicit default-deny route boundary; candidate PostgreSQL tables with owner RLS and request-scoped REST adapter live under database/schema and backend/workspace. The real account startup has no storage repository until acceptance. No legacy profile auto-link, global jobs or sockets are mounted in this entry.
+The separate loopback account entry has password/optional OTP/Google authentication and verified opaque sessions. A synthetic workspace fixture injects an owner-scoped repository into an explicit default-deny route boundary; candidate PostgreSQL tables with owner RLS and request-scoped REST adapter live under database/schema and backend/workspace. The real account startup defaults to no storage repository; opt-in source wiring requires explicit reviewed-schema/isolation acknowledgement and actual acceptance before use. No legacy profile auto-link, global jobs or sockets are mounted in this entry.
 ```mermaid
 flowchart TB
   U[Browser] --> W[React Vite MUI SPA]

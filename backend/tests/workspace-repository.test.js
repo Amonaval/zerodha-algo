@@ -7,7 +7,7 @@ const subject = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
 const token = 'fixture.header.signature';
 const rev = '33333333-3333-4333-8333-333333333333';
-const row = { user_id: subject, mode: 'live', exchange: 'NSE', symbol: 'INFY', quantity: 7, avg_price: 1234.5, source: 'manual', revision: rev };
+const row = { user_id: subject, mode: 'live', exchange: 'NSE', symbol: 'INFY', slot: 1, quantity: 7, avg_price: 1234.5, source: 'manual', revision: rev };
 const good = { symbol: 'INFY', quantity: '7', avgPrice: '1234.5000' };
 const config = { url: 'https://fixture.supabase.co', key: 'sb_publishable_fixture' };
 test('holding validation is exact, bounded, duplicate-safe and rejects ownership fields', () => {
@@ -50,11 +50,23 @@ test('CSV batch sends one atomic insert, no merge preference; update uses revisi
   } }).forIdentity({ subject, token });
   await repo.addHoldings([good], 'csv');
   const insert = requests.find(x => x.options.method === 'POST');
-  assert.deepEqual(JSON.parse(insert.options.body), [{ user_id: subject, mode: 'live', exchange: 'NSE', symbol: 'INFY', quantity: '7', avg_price: '1234.5000', source: 'csv' }]);
+  assert.deepEqual(JSON.parse(insert.options.body), [{ user_id: subject, mode: 'live', exchange: 'NSE', symbol: 'INFY', slot: 1, quantity: '7', avg_price: '1234.5000', source: 'csv' }]);
   assert.equal(insert.options.headers.Prefer, 'return=representation');
   await repo.updateHolding(good, rev);
   const patch = requests.find(x => x.options.method === 'PATCH');
   assert.equal(patch.url.searchParams.get('revision'), 'eq.' + rev);
   assert.equal(patch.url.searchParams.get('user_id'), 'eq.' + subject);
   assert.notEqual(JSON.parse(patch.options.body).revision, rev);
+});
+
+test('slot allocation skips existing slots and rejects storage responses with invalid slots', async () => {
+  const calls=[];
+  const repo=createWorkspaceRepository({ ...config, request:async (url,options)=>{
+    calls.push(options);
+    return new Response(JSON.stringify(options.method==='GET'?[row]:[{...row,symbol:'TCS',slot:2}]));
+  }}).forIdentity({subject,token});
+  await repo.addHoldings([{symbol:'TCS',quantity:'1',avgPrice:'100'}],'manual');
+  assert.equal(JSON.parse(calls[1].body)[0].slot,2);
+  const bad=createWorkspaceRepository({...config,request:async()=>new Response(JSON.stringify([{...row,slot:101}]))}).forIdentity({subject,token});
+  await assert.rejects(bad.read(),/storage_unavailable/);
 });

@@ -4,8 +4,8 @@ const { UUID, MAX_HOLDINGS, MAX_WATCHLIST, fail, symbol, decimal, revision } = r
 const HOLDINGS = 'es_holdings';
 const WATCHLIST = 'es_watchlist';
 const fields = table => table === HOLDINGS
-  ? 'user_id,mode,exchange,symbol,quantity,avg_price,source,revision'
-  : 'user_id,mode,exchange,symbol,revision';
+  ? 'user_id,mode,exchange,symbol,slot,quantity,avg_price,source,revision'
+  : 'user_id,mode,exchange,symbol,slot,revision';
 function numberString(value) {
   // PostgreSQL numeric is bounded to 9+4 digits; do not use floating arithmetic.
   return decimal(typeof value === 'number' ? String(value) : value);
@@ -13,14 +13,16 @@ function numberString(value) {
 function decode(table, row, subject) {
   try {
     if (row?.user_id !== subject || row.mode !== 'live' || row.exchange !== 'NSE') throw new Error('scope');
-    const common = { symbol: symbol(row.symbol), revision: revision(row.revision) };
+    const cap = table === HOLDINGS ? MAX_HOLDINGS : MAX_WATCHLIST;
+    if (!Number.isInteger(row.slot) || row.slot < 1 || row.slot > cap) throw new Error('slot');
+    const common = { symbol: symbol(row.symbol), revision: revision(row.revision), slot: row.slot };
     if (table === WATCHLIST) return common;
     if (!['manual', 'csv'].includes(row.source)) throw new Error('source');
     return { ...common, quantity: numberString(row.quantity), avgPrice: numberString(row.avg_price), source: row.source };
   } catch { throw fail('storage_unavailable', 503); }
 }
 // Only an application-wide publishable key and request-scoped user access token.
-// Not wired to a real project until schema and isolation gates are reviewed.
+// Real startup is disabled unless explicit development schema/isolation acknowledgement is supplied.
 function createWorkspaceRepository({ url, key, request = fetch } = {}) {
   if (typeof url !== 'string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
       typeof key !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) throw new Error('Invalid workspace configuration');
@@ -54,6 +56,15 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
         if (rows.length > cap) throw fail('capacity_review_required', 409);
         return rows;
       };
+      const freeSlots = (rows, cap, count) => {
+        const used = new Set(rows.map(row => row.slot));
+        if (used.size !== rows.length) throw fail('storage_unavailable',503);
+        const free = [];
+        for (let slot = 1; slot <= cap && free.length < count; slot++) if (!used.has(slot)) free.push(slot);
+        if (free.length !== count) throw fail('capacity',409);
+        return free;
+      };
+      const publicRow = ({ slot, ...row }) => row;
       const one = async (table, method, filters, body) => {
         const rows = await call(table, method, filters, body);
         if (rows.length !== 1) throw fail('conflict', 409);
@@ -62,14 +73,15 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
       return Object.freeze({
         async read() {
           const [holdings, watchlist] = await Promise.all([list(HOLDINGS, MAX_HOLDINGS), list(WATCHLIST, MAX_WATCHLIST)]);
-          return { holdings, watchlist };
+          return { holdings: holdings.map(publicRow), watchlist: watchlist.map(publicRow) };
         },
         async addHoldings(rows, source) {
           const current = await list(HOLDINGS, MAX_HOLDINGS);
           if (current.length + rows.length > MAX_HOLDINGS) throw fail('capacity', 409);
           if (rows.some(row => current.some(old => old.symbol === row.symbol))) throw fail('conflict', 409);
-          const result = await call(HOLDINGS, 'POST', {}, rows.map(row => ({
-            ...owner, symbol: row.symbol, quantity: row.quantity, avg_price: row.avgPrice, source,
+          const slots = freeSlots(current, MAX_HOLDINGS, rows.length);
+          const result = await call(HOLDINGS, 'POST', {}, rows.map((row,index) => ({
+            ...owner, symbol: row.symbol, slot: slots[index], quantity: row.quantity, avg_price: row.avgPrice, source,
           })));
           if (result.length !== rows.length) throw fail('storage_unavailable', 503);
           return result;
@@ -84,7 +96,7 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
         async addWatch(value) {
           const current = await list(WATCHLIST, MAX_WATCHLIST);
           if (current.length >= MAX_WATCHLIST) throw fail('capacity', 409);
-          return one(WATCHLIST, 'POST', {}, { ...owner, symbol: value });
+          return one(WATCHLIST, 'POST', {}, { ...owner, symbol: value, slot: freeSlots(current,MAX_WATCHLIST,1)[0] });
         },
         removeWatch(value, oldRevision) {
           return one(WATCHLIST, 'DELETE', { ...scope, symbol: 'eq.' + value, revision: 'eq.' + oldRevision });

@@ -19,15 +19,15 @@ insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('222222
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
-insert into public.es_holdings (user_id,symbol,quantity,avg_price,source) values
- ('11111111-1111-4111-8111-111111111111','INFY',7,1234.5000,'manual');
-insert into public.es_watchlist(user_id,symbol) values ('11111111-1111-4111-8111-111111111111','INFY');
+insert into public.es_holdings (user_id,symbol,slot,quantity,avg_price,source) values
+ ('11111111-1111-4111-8111-111111111111','INFY',1,7,1234.5000,'manual');
+insert into public.es_watchlist(user_id,symbol,slot) values ('11111111-1111-4111-8111-111111111111','INFY',1);
 do $$ begin
   if (select count(*) from public.es_holdings) <> 1 then raise exception 'A cannot read own holdings'; end if;
   if (select count(*) from public.es_watchlist) <> 1 then raise exception 'A cannot read own watchlist'; end if;
   begin
-    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
-      ('22222222-2222-4222-8222-222222222222','TCS',1,1,'manual');
+    insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values
+      ('22222222-2222-4222-8222-222222222222','TCS',1,1,1,'manual');
     raise exception 'cross-owner insert permitted';
   exception when insufficient_privilege then null; end;
   begin
@@ -35,21 +35,36 @@ do $$ begin
     raise exception 'owner reassignment permitted';
   exception when insufficient_privilege then null; end;
   begin
-    insert into public.es_watchlist(user_id,symbol) values ('22222222-2222-4222-8222-222222222222','TCS');
+    insert into public.es_watchlist(user_id,symbol,slot) values ('22222222-2222-4222-8222-222222222222','TCS',1);
     raise exception 'cross-owner watchlist insert permitted';
   exception when insufficient_privilege then null; end;
   begin
-    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
-      ('11111111-1111-4111-8111-111111111111','TCS',1,0.12345,'manual');
+    insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',2,1,0.12345,'manual');
     raise exception 'excess decimal precision permitted';
   exception when check_violation then null; end;
   begin
-    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
-      ('11111111-1111-4111-8111-111111111111','TCS',1,1,'csv'),
-      ('11111111-1111-4111-8111-111111111111','INFY',1,1,'csv');
+    insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',2,1,1,'csv'),
+      ('11111111-1111-4111-8111-111111111111','INFY',3,1,1,'csv');
     raise exception 'duplicate batch permitted';
   exception when unique_violation then null; end;
   if exists(select 1 from public.es_holdings where symbol='TCS') then raise exception 'partial batch write'; end if;
+  begin
+    insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',1,1,1,'manual');
+    raise exception 'duplicate holding slot permitted';
+  exception when unique_violation then null; end;
+  begin
+    insert into public.es_watchlist(user_id,symbol,slot) values
+      ('11111111-1111-4111-8111-111111111111','TCS',26);
+    raise exception 'watchlist capacity bypass';
+  exception when check_violation then null; end;
+  begin
+    insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',101,1,1,'manual');
+    raise exception 'holding capacity bypass';
+  exception when check_violation then null; end;
 end $$;
 select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
 do $$ declare n integer; begin
@@ -59,8 +74,8 @@ do $$ declare n integer; begin
   delete from public.es_watchlist; get diagnostics n=row_count;
   if n<>0 then raise exception 'B deletes A'; end if;
 end $$;
-insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values ('22222222-2222-4222-8222-222222222222','INFY',2,500,'manual');
-insert into public.es_watchlist(user_id,symbol) values ('22222222-2222-4222-8222-222222222222','INFY');
+insert into public.es_holdings(user_id,symbol,slot,quantity,avg_price,source) values ('22222222-2222-4222-8222-222222222222','INFY',1,2,500,'manual');
+insert into public.es_watchlist(user_id,symbol,slot) values ('22222222-2222-4222-8222-222222222222','INFY',1);
 update public.es_holdings set quantity=3;
 delete from public.es_watchlist;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
@@ -72,7 +87,7 @@ select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-11111111
 do $$ begin
   if exists(select 1 from public.es_holdings) or exists(select 1 from public.es_watchlist) then raise exception 'anonymous JWT access'; end if;
   begin
-    insert into public.es_watchlist(user_id,symbol) values ('11111111-1111-4111-8111-111111111111','TCS');
+    insert into public.es_watchlist(user_id,symbol,slot) values ('11111111-1111-4111-8111-111111111111','TCS',2);
     raise exception 'anonymous JWT write';
   exception when insufficient_privilege then null; end;
 end $$;

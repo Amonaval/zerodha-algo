@@ -31,8 +31,9 @@ function parseCsv(csv) {
   if (typeof csv !== 'string' || !csv || Buffer.byteLength(csv, 'utf8') > MAX_BYTES || csv.includes('\0')) throw fail('invalid_csv');
   const lines = csv.replace(/^\uFEFF/, '').split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
-  if (lines.length < 2 || lines.length > MAX_HOLDINGS + 1 ||
-      splitLine(lines[0]).join(',') !== 'symbol,quantity,avgPrice') throw fail('invalid_csv');
+  const headers = splitLine(lines[0]);
+  if (lines.length < 2 || lines.length > MAX_HOLDINGS + 1 || headers.length !== 3 ||
+      headers[0] !== 'symbol' || headers[1] !== 'quantity' || headers[2] !== 'avgPrice') throw fail('invalid_csv');
   const rows = [], issues = [], seen = new Set();
   for (let i = 1; i < lines.length; i++) {
     try {

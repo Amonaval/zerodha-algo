@@ -28,6 +28,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
   const [csv,setCsv] = useState('');
   const [preview,setPreview] = useState(null);
   const sequence = useRef(0);
+  const invalidate = useCallback(() => { sequence.current++; }, []);
   const handleError = useCallback(e => {
     if (['signed_out','workspace_session_changed','authentication_required'].includes(e.message)) onSessionLost();
     else setError(errorText[e.message] || 'Unable to confirm the request. Refresh before retrying.');
@@ -47,8 +48,8 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
     void refresh();
     const focus = () => { setData(null); void refresh(); };
     window.addEventListener('focus',focus);
-    return () => { sequence.current++; window.removeEventListener('focus',focus); };
-  },[refresh]);
+    return () => { invalidate(); window.removeEventListener('focus',focus); };
+  },[refresh,invalidate]);
   async function run(action,body,onSuccess) {
     if (busy || signingOut) return;
     setBusy(true); setError(''); setNotice('');
