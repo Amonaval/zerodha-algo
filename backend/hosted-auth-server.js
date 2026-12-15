@@ -1,6 +1,7 @@
 'use strict';
 const { createProvider } = require('./hosted-auth/provider');
 const { createHostedAuthApp } = require('./hosted-auth/app');
+const { configurePersonalBroker } = require('./broker-preview/personal');
 const { configureWorkspace } = require('./workspace/config');
 
 if (process.env.APP_AUTH_MODE !== 'supabase') throw new Error('Set APP_AUTH_MODE=supabase for the isolated account preview.');
@@ -9,5 +10,6 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Inv
 const origin = 'http://127.0.0.1:' + port;
 const provider = createProvider();
 const workspaceRepository = configureWorkspace(process.env,provider);
-const app = createHostedAuthApp({ provider, origin, workspaceRepository });
+const brokerPreview = configurePersonalBroker(process.env,workspaceRepository);
+const app = createHostedAuthApp({ provider, origin, workspaceRepository, brokerPreview });
 app.listen(port, '127.0.0.1', () => console.info('Account-only preview: ' + origin + '/account'));

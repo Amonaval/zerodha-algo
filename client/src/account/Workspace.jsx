@@ -113,7 +113,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         </Stack>
         <Typography variant="h1">Your research workspace</Typography>
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
-        <Alert severity="info">Development workspace. Daily market intelligence and legacy data import are not enabled here. Real broker connection remains approval-gated.</Alert>
+        <Alert severity="info">Development workspace. Daily market intelligence and legacy data import are not enabled here. Multi-user broker connection remains approval-gated.</Alert>
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         <Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>

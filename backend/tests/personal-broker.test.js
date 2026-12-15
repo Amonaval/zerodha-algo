@@ -1,0 +1,59 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createPersonalBroker,configurePersonalBroker}=require('../broker-preview/personal');
+const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222';
+const ctx=(subject,view='a')=>({subject,viewId:view.repeat(43),expires:1000000});
+function fixture(){
+  let now=100,exchanges=0;const revoked=[];
+  const adapter={loginUrl:state=>'https://kite.zerodha.com/connect/login?state='+state,
+    exchange:async()=>{exchanges++;return {brokerUserId:'AB1234',accessToken:'private_token'};},
+    holdings:async()=>[{exchange:'NSE',symbol:'INFY',quantity:7,t1Quantity:2,averagePrice:1234.5}],
+    revoke:async token=>{revoked.push(token);return true;}};
+  const broker=createPersonalBroker({owner:A,brokerUserId:'AB1234',adapter,now:()=>now});
+  const q=c=>({state:new URL(broker.start(c).redirect).searchParams.get('state'),action:'login',status:'success',request_token:'fixture'});
+  return {broker,adapter,q,revoked,advance:n=>{now+=n;},exchanges:()=>exchanges};
+}
+test('personal broker defaults off and fails closed without explicit binding',()=>{
+  assert.equal(configurePersonalBroker({},null),null);
+  assert.throws(()=>configurePersonalBroker({HOSTED_KITE_PERSONAL_ENABLED:'true'},{}),/acknowledgement/);
+});
+test('only bound owner and login can complete callback and read; no token in result',async()=>{
+  const f=fixture(),a=ctx(A),b=ctx(B,'b'),a2=ctx(A,'c'),q=f.q(a);
+  assert.equal(f.broker.status(b).available,false);
+  assert.throws(()=>f.broker.start(b),/broker_approval_required/);
+  await assert.rejects(f.broker.complete(b,q),/broker_approval_required/);
+  await assert.rejects(f.broker.complete(a2,q),/broker_callback_invalid/);
+  await assert.rejects(f.broker.complete(a,{...q,status:'error'}),/broker_callback_invalid/);
+  assert.equal(f.exchanges(),0);
+  assert.equal((await f.broker.complete(a,q)).state,'connected');
+  await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid/);
+  const data=await f.broker.holdings(a);
+  assert.equal(data.holdings[0].symbol,'INFY');
+  assert.ok(!JSON.stringify(data).includes('private_token'));
+  await assert.rejects(f.broker.holdings(b),/broker_approval_required/);
+  await assert.rejects(f.broker.holdings(a2),/broker_not_connected/);
+  assert.equal((await f.broker.disconnect(a)).state,'disconnected');
+  assert.deepEqual(f.revoked,['private_token']);
+});
+test('wrong Kite ID and signout during exchange discard rather than bind',async()=>{
+  const f=fixture(),a=ctx(A);
+  f.adapter.exchange=async()=>({brokerUserId:'OTHER1',accessToken:'wrong'});
+  await assert.rejects(f.broker.complete(a,f.q(a)),/broker_callback_invalid/);
+  assert.deepEqual(f.revoked,['wrong']);
+  let resolve;f.adapter.exchange=()=>new Promise(r=>{resolve=r;});
+  const pending=f.broker.complete(a,f.q(a));f.broker.endSession(a);
+  resolve({brokerUserId:'AB1234',accessToken:'late'});
+  await assert.rejects(pending,/broker_callback_invalid/);
+  assert.deepEqual(f.revoked,['wrong','late']);
+  assert.equal(f.broker.status(a).state,'disconnected');
+});
+test('expired callback does not exchange and upstream rejection clears local connection',async()=>{
+  const f=fixture(),a=ctx(A),q=f.q(a);
+  f.advance(120001);await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid/);
+  assert.equal(f.exchanges(),0);
+  await f.broker.complete(a,f.q(a));
+  f.adapter.holdings=async()=>{throw Object.assign(new Error('private'),{code:'broker_session_rejected'});};
+  await assert.rejects(f.broker.holdings(a),/broker_not_connected/);
+  assert.equal(f.broker.status(a).state,'disconnected');
+});

@@ -119,6 +119,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       status: status => {
         if (status === 401 || status === 403) {
           sessions.delete(id);
+          brokerPreview?.endSession(session);
           res.clearCookie(SESSION, COOKIE);
         }
         res.status(status);
@@ -129,6 +130,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     return verify(req, resultSink, () => {
       if (req.identity.subject !== session.subject || !get(sessions, id)) {
         sessions.delete(id);
+        brokerPreview?.endSession(session);
         res.clearCookie(SESSION, COOKIE);
         return deny(res, 401, 'invalid_session');
       }
@@ -148,17 +150,17 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
         if (!get(sessions, id)) return deny(res, 401, 'invalid_session');
         return res.json(result);
       } catch (error) {
-        const statuses = new Set([400, 401, 409, 503]);
+        const statuses = new Set([400, 401, 403, 409, 503]);
         const codes = new Set(['invalid_input','invalid_symbol','invalid_decimal','invalid_revision','invalid_rows',
           'duplicate_symbol','capacity','capacity_review_required','conflict','authentication_required','storage_unavailable',
-          'invalid_csv','preview_conflict','preview_changed','broker_not_connected','broker_callback_invalid','broker_approval_required']);
+          'invalid_csv','preview_conflict','preview_changed','broker_not_connected','broker_callback_invalid','broker_approval_required','broker_unavailable','broker_invalid_token']);
         return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
           codes.has(error?.code) ? error.code : 'storage_unavailable');
       }
     })), brokerPreview);
   if (workspaceRepository && brokerPreview) app.get('/account/broker-preview/callback', available, (req,res) =>
-    withSession(req,res,session => {
-      try { brokerPreview.complete(session,req.query); return res.redirect(303,'/account'); }
+    withSession(req,res,async (session,id) => {
+      try { await brokerPreview.complete(session,req.query); if(!get(sessions,id)){brokerPreview.endSession(session);return res.redirect(303,'/account?broker=failed');} return res.redirect(303,'/account'); }
       catch { return res.redirect(303,'/account?broker=failed'); }
     }));
   app.post('/api/account/google', available, limit, (req, res) => {
