@@ -1,5 +1,11 @@
-# Kite Algo Trading — Full Codebase Reference
-*Last synced: 2026-11-24 | commit `0e53fcd` | branch `main`*
+# EquitySaar — codebase reference
+*Current authority: [Architecture](ARCHITECTURE.md), [Developer guide](DEVELOPER_GUIDE.md), [.engineering/MODULE_INDEX.md](.engineering/MODULE_INDEX.md), [.product/03_NEXT_MISSION.md](.product/03_NEXT_MISSION.md).*
+
+Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.
+TECH00 approved plan: Node26 primary/24 fallback, CRA-to-Vite, Express5, supported React/MUI/router, TanStack Query and modern verification before MU01B. TECH01 next; no runtime changes in documentation commits. See .plans/TECH_MODERNIZATION.md.
+
+## Historical codebase reference (Nov 2026)
+The older tables and examples below are retained for implementation context only. Do not use historical routes, profile names, order execution or demo defaults as current instructions.
 
 ---
 

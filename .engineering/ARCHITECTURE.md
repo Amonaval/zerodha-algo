@@ -1,3 +1,9 @@
+# Engineering architecture index
+Canonical system diagrams and current/target boundaries are now in [root ARCHITECTURE.md](../ARCHITECTURE.md); [Developer guide](../DEVELOPER_GUIDE.md), [TECH plan](../.plans/TECH_MODERNIZATION.md), [MU00 contract](../.plans/MU00_ARCHITECTURE.md), [security](../docs/SECURITY_AND_RELIABILITY.md). Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.
+TECH00 approved plan: Node26 primary/24 fallback, CRA-to-Vite, Express5, supported React/MUI/router, TanStack Query and modern verification before MU01B. TECH01 next; no runtime changes in documentation commits. See .plans/TECH_MODERNIZATION.md.
+
+---
+## Archived engineering detail (historical only)
 # System architecture — current and target
 
 Current branch: Express/React CRA/MUI, same-origin hosted SPA, dev web 3000/API 5000, legacy JSON storage, Mongo optional, quote coordinator, owner polling, per-profile encrypted broker files, conservative snapshot coverage. Target: Supabase Auth verified UUID + PostgreSQL user-owned repository adapters, server-only broker session store, approved shared app key, distinct tokens, shared licensed market-data cache. Not implemented; design/sequence .plans/MULTI_USER_TRANSFORMATION.md. Historical service timing and file paths below are not current policy.

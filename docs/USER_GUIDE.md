@@ -1,6 +1,11 @@
-# User Guide — Algo-X Market Intelligence
+# User guide — EquitySaar
 
-*Version: Nov 2026 | Paper trading only — no real money executes*
+**Current entry:** [Developer guide](../DEVELOPER_GUIDE.md), [architecture](../ARCHITECTURE.md), [broker setup](../.plans/DS09_BROKER_SETUP.md). Current daily research entry Today (/), My Stocks (/my-stocks), portfolio (/portfolio), Discover/opportunities; advanced legacy screens remain secondary. Broker optional. Explicit sample mode DEMO_MODE=true; daily brokerless mode supported. Sign in with current legacy profile; no Google/email Supabase flow yet. No real orders. Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.
+Modernization is planned, no UI change yet. TECH00 approved plan: Node26 primary/24 fallback, CRA-to-Vite, Express5, supported React/MUI/router, TanStack Query and modern verification before MU01B. TECH01 next; no runtime changes in documentation commits. See .plans/TECH_MODERNIZATION.md.
+
+---
+## Historical user guide (Nov 2026; older screen names and behavior)
+The following sections are retained as feature reference; old startup defaults, auth.html, strategy activation and trading descriptions are not instructions to enable those functions.
 
 ---
 
