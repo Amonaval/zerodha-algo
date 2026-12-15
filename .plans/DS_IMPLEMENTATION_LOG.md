@@ -49,3 +49,5 @@ MU00 (Medium) — architecture/migration spike; start only after confirming clos
 QA02 — final CI 49550301270 passed both npm ci, syntax, 12/12 backend tests, 4/4 frontend tests, strict build. MU00 — source-reviewed architecture contract committed abb2caf, no runtime changes. QA02S — branch-only evidence collector committed cac65d6; actual four report review pending, no upgrades.
 
 QA02S path triage and Node22 candidate ab41b93; no lock changes. MU01A early runtime guard and isolated verified-identity middleware, nine local mock cases passed, full CI pending. No hosted enable or real Supabase flow.
+
+QA02S: Node22 baseline green, targeted npm candidate 49553550163 green; exact reviewed candidate lockfiles promoted, residual high/critical findings open, full CI pending.

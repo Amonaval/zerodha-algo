@@ -301,3 +301,5 @@ MU00 source design contract recorded in .plans/MU00_ARCHITECTURE.md. Supabase no
 QA02S evidence reviewed, no dependency versions changed; candidate generation and Node 22 runtime target prepared. MU01A foundation next; actual hosted auth remains unavailable.
 
 MU01A: isolated verified-identity middleware and early legacy runtime guard added; no Supabase SDK, real accounts, UI login or data migration. Legacy default unchanged. Nine local mock cases passed; full CI pending.
+
+QA02S compatible dependency update candidate verified and promoted after exact blob check; production audit totals root 19, client 6 (candidate evidence). Residual criticals open. Node22 baseline passed. Latest full branch CI pending.
