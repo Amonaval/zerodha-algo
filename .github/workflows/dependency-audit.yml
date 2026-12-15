@@ -1,0 +1,65 @@
+name: Dependency audit evidence
+on:
+  push:
+    branches: [ds01-ds06-ui-transformation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Collect frozen dependency audit reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/equitysaar-audit"
+          mkdir -p "$out"
+          for package in root client; do
+            dir=.
+            if [ "$package" = client ]; then dir=client; fi
+            for scope in full production; do
+              report="$out/$package-$scope.json"
+              tmp=$(mktemp)
+              status=0
+              if [ "$scope" = production ]; then
+                (cd "$dir" && npm audit --package-lock-only --json --omit=dev --audit-level=low) > "$tmp" || status=$?
+              else
+                (cd "$dir" && npm audit --package-lock-only --json --include=dev --audit-level=low) > "$tmp" || status=$?
+              fi
+              node - "$tmp" "$status" "$package/$scope" <<'NODE'
+          const fs = require('node:fs');
+          const [file, status, label] = process.argv.slice(2);
+          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+          const counts = data.metadata?.vulnerabilities;
+          const keys = ['info','low','moderate','high','critical'];
+          if (data.error || data.auditReportVersion !== 2 || !counts ||
+              !data.vulnerabilities || Array.isArray(data.vulnerabilities) ||
+              typeof data.vulnerabilities !== 'object' ||
+              !keys.every(k => Number.isInteger(counts[k]) && counts[k] >= 0) ||
+              counts.total !== keys.reduce((sum,k) => sum + counts[k],0) ||
+              !['0','1'].includes(status) || (status === '0' && counts.total !== 0) ||
+              (status === '1' && counts.total === 0)) throw new Error(label + ': invalid audit evidence');
+          console.log(label + ': ' + JSON.stringify(counts));
+          for (const [name,v] of Object.entries(data.vulnerabilities)) {
+            if (['high','critical'].includes(v.severity)) {
+              console.log(JSON.stringify({package:name,severity:v.severity,direct:v.isDirect,range:v.range,paths:v.nodes,via:v.via?.map(a=>typeof a==='string'?a:{title:a.title,url:a.url,range:a.range}),fix:v.fixAvailable}));
+            }
+          }
+          NODE
+              mv "$tmp" "$report"
+            done
+          done
+      - name: Retain validated reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: ${{ runner.temp }}/equitysaar-audit/*.json
+          if-no-files-found: warn
+          retention-days: 14
