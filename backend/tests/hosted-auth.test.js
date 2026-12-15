@@ -1,0 +1,96 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { createHostedAuthApp } = require('../hosted-auth/app');
+const { createProvider } = require('../hosted-auth/provider');
+
+const token = 'fixture.header.signature';
+const subject = '12345678-1234-4234-8234-123456789abc';
+const valid = { data: { user: { id: subject, role: 'authenticated', is_anonymous: false,
+  email: 'fixture@example.invalid', email_confirmed_at: '2026-12-15T00:00:00Z' } } };
+const issued = { data: { access_token: token, expires_in: 3600, refresh_token: 'never-forward' } };
+const fake = overrides => ({ google: true, email: true, sendEmail: async () => ({ data: {} }),
+  verifyEmail: async () => issued, exchange: async () => issued,
+  getUser: async () => valid, logout: async () => ({ data: null }),
+  googleUrl: (challenge, callback) => 'https://fixture.supabase.co/auth/v1/authorize?' + new URLSearchParams({ challenge, callback }), ...overrides });
+async function fixture(t, provider) {
+  const server = createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  server.on('request', createHostedAuthApp({ provider, origin }));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return { origin, request: (path, options = {}) => fetch(origin + path, { redirect: 'manual', ...options }),
+    post: (path, body, cookie = '', requestOrigin = origin) => fetch(origin + path, { method: 'POST', redirect: 'manual',
+      headers: { origin: requestOrigin, 'content-type': 'application/json', cookie }, body: JSON.stringify(body) }) };
+}
+const cookie = (response, name) => response.headers.getSetCookie().find(value => value.startsWith(name + '='))?.split(';')[0];
+test('unconfigured preview cannot reach legacy data or authentication', async t => {
+  const f = await fixture(t, null);
+  assert.deepEqual(await (await f.request('/api/account/config')).json(), { configured: false, google: false, email: false, storageReady: false });
+  assert.equal((await f.post('/api/account/email', { email: 'a@example.invalid' })).status, 503);
+  for (const route of ['/api/profile', '/api/access/guest', '/api/portfolio', '/socket.io/']) assert.equal((await f.request(route)).status, 404);
+});
+test('email verification issues only opaque cookie, restores and revokes isolated session', async t => {
+  let called = 0;
+  const f = await fixture(t, fake({ verifyEmail: async (email, code) => {
+    assert.equal(email, 'fixture@example.invalid'); assert.equal(code, '123456'); return issued;
+  }, logout: async value => { assert.equal(value, token); called++; return {}; } }));
+  assert.equal((await f.request('/api/account/session')).status, 401);
+  assert.equal((await f.post('/api/account/email', { email: 'fixture@example.invalid' }, '', 'https://evil.invalid')).status, 403);
+  const start = await f.post('/api/account/email', { email: 'fixture@example.invalid' });
+  const flow = cookie(start, 'es_account_flow');
+  assert.ok(flow);
+  const done = await f.post('/api/account/email/verify', { code: '123456' }, flow);
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { verified: true, storageReady: false });
+  const session = cookie(done, 'es_account_session');
+  assert.ok(session && !session.includes(token));
+  assert.match(done.headers.getSetCookie().find(v => v.startsWith('es_account_session=')), /HttpOnly/);
+  assert.equal((await f.post('/api/account/email/verify', { code: '123456' }, flow)).status, 400);
+  const restored = await f.request('/api/account/session', { headers: { cookie: session } });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.headers.get('cache-control'), 'no-store');
+  assert.equal((await f.request('/api/account/session', { headers: { cookie: session, 'x-profile': 'legacy' } })).status, 401);
+  assert.equal((await f.request('/api/account/session')).status, 401);
+  assert.deepEqual(await (await f.post('/api/account/sign-out', {}, session)).json(), { signedOut: true, revoked: true });
+  assert.equal(called, 1);
+  assert.equal((await f.request('/api/account/session', { headers: { cookie: session } })).status, 401);
+});
+test('Google callback needs a browser-bound one-use PKCE verifier', async t => {
+  let verifier;
+  const f = await fixture(t, fake({ exchange: async (code, value) => { assert.equal(code, 'fixture-code'); verifier = value; return issued; } }));
+  const start = await f.post('/api/account/google', {});
+  const flow = cookie(start, 'es_account_flow');
+  assert.match((await start.json()).redirect, /^https:\/\/fixture\.supabase\.co/);
+  assert.equal((await f.request('/account/callback?code=fixture-code')).headers.get('location'), '/account?status=failed');
+  const done = await f.request('/account/callback?code=fixture-code', { headers: { cookie: flow } });
+  assert.equal(done.headers.get('location'), '/account');
+  assert.match(verifier, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(cookie(done, 'es_account_session'));
+  assert.equal((await f.request('/account/callback?code=fixture-code', { headers: { cookie: flow } })).headers.get('location'), '/account?status=failed');
+});
+test('unconfirmed identity never receives a session and provider errors are sanitized', async t => {
+  const f = await fixture(t, fake({ getUser: async () => ({ data: { user: { ...valid.data.user, email_confirmed_at: null } } }) }));
+  const start = await f.post('/api/account/email', { email: 'fixture@example.invalid' });
+  const result = await f.post('/api/account/email/verify', { code: '123456' }, cookie(start, 'es_account_flow'));
+  assert.equal(result.status, 401);
+  assert.equal(cookie(result, 'es_account_session'), undefined);
+});
+test('provider adapter is disabled by default, rejects privileged keys and forwards only approved endpoints', async () => {
+  assert.equal(createProvider({}), null);
+  const env = { HOSTED_AUTH_ENABLED: 'true', HOSTED_AUTH_URL: 'https://fixture.supabase.co', HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_publishable_fixture' };
+  assert.equal(createProvider({ ...env, HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_secret_fixture' }), null);
+  assert.equal(createProvider({ ...env, HOSTED_AUTH_URL: 'https://fixture.supabase.co.evil.invalid' }), null);
+  const calls = [];
+  const provider = createProvider(env, async (url, options) => {
+    calls.push({ url, options });
+    return new Response(JSON.stringify(valid.data.user), { status: 200 });
+  });
+  assert.deepEqual(await provider.getUser(token), valid);
+  assert.equal(calls[0].url, 'https://fixture.supabase.co/auth/v1/user');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer ' + token);
+  assert.equal(calls[0].options.redirect, 'error');
+  await provider.sendEmail('fixture@example.invalid');
+  assert.equal(JSON.parse(calls[1].options.body).create_user, false);
+});

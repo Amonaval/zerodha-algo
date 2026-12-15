@@ -77,3 +77,10 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 
 ## Browser quality gate (TECH05A)
 After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.
+
+## MU01B isolated account preview (source)
+After building the client, stop the legacy server if it occupies port 5000, then run:
+```sh
+APP_AUTH_MODE=supabase npm run start:account-preview
+```
+Open http://127.0.0.1:5000/account (not localhost). Optional HOSTED_AUTH_PORT changes the loopback port. The provider is disabled by default; this process imports no legacy routes, jobs, sockets or profile files. The ordinary start command remains legacy and rejects supabase mode. Only after separate approval: configure app-wide HOSTED_AUTH_ENABLED=true, HOSTED_AUTH_URL (exact HTTPS Supabase project origin), HOSTED_AUTH_PUBLISHABLE_KEY (publishable key only), HOSTED_AUTH_GOOGLE and/or HOSTED_AUTH_EMAIL=true in the process environment; allowlist the exact /account/callback URL and disable public registration in the provider. Email entry expects an existing account and the provider's email OTP template, not magic-link delivery. Never configure real credentials or contact providers in CI. No deployed use: loopback HTTP, opaque HttpOnly cookies, in-memory bounded sessions without refresh, no private feature routes, no persistence across process restart. Re-authenticate on expiry or restart. See next mission for outstanding acceptance.

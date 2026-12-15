@@ -1,0 +1,186 @@
+'use strict';
+const express = require('express');
+const helmet = require('helmet');
+const { randomBytes, createHash } = require('node:crypto');
+const path = require('node:path');
+const { createVerifiedIdentity } = require('../middleware/verified-identity');
+
+const random = () => randomBytes(32).toString('base64url');
+const FLOW = 'es_account_flow';
+const SESSION = 'es_account_session';
+const MAX_ENTRIES = 256;
+const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
+// Loopback preview only. Hosted TLS, durable sessions and distributed limits
+// require a separate review; no legacy routes, sockets or data are imported.
+function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now } = {}) {
+  const parsed = new URL(origin);
+  if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
+    throw new Error('Account preview must use an exact loopback HTTP origin.');
+  }
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    strictTransportSecurity: false }));
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    if (req.headers.host !== parsed.host) return res.status(403).json({ code: 'wrong_origin' });
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin) {
+      return res.status(403).json({ code: 'wrong_origin' });
+    }
+    return next();
+  });
+  app.use(express.json({ limit: '4kb' }));
+  const flows = new Map();
+  const sessions = new Map();
+  let windowStart = 0;
+  let attempts = 0;
+  function readCookie(req, name) {
+    const matches = (req.headers.cookie || '').split(';').map(s => s.trim())
+      .filter(s => s.startsWith(name + '=')).map(s => s.slice(name.length + 1));
+    return matches.length === 1 && /^[A-Za-z0-9_-]{43}$/.test(matches[0]) ? matches[0] : '';
+  }
+  function get(map, id) {
+    const item = map.get(id);
+    if (!item || item.expires <= now()) { map.delete(id); return null; }
+    return item;
+  }
+  function put(map, value) {
+    for (const [id, item] of map) if (item.expires <= now()) map.delete(id);
+    if (map.size >= MAX_ENTRIES) return null;
+    const id = random();
+    map.set(id, value);
+    return id;
+  }
+  const deny = (res, status, code) => res.status(status).json({ code });
+  const verify = provider ? createVerifiedIdentity({ getUser: token => provider.getUser(token) }) : null;
+  function available(req, res, next) {
+    if (!provider) return deny(res, 503, 'auth_unconfigured');
+    if (req.headers.authorization !== undefined || req.headers['x-profile'] !== undefined ||
+        req.headers['x-profile-token'] !== undefined) return deny(res, 401, 'identity_conflict');
+    return next();
+  }
+  function limit(req, res, next) {
+    if (now() - windowStart >= 60000) { windowStart = now(); attempts = 0; }
+    if (++attempts > 20) return deny(res, 429, 'try_later');
+    return next();
+  }
+  function startFlow(req, res, value) {
+    flows.delete(readCookie(req, FLOW));
+    const id = put(flows, { ...value, expires: now() + 10 * 60_000, attempts: 0 });
+    if (id) res.cookie(FLOW, id, { ...COOKIE, maxAge: 10 * 60_000 });
+    return id;
+  }
+  function consumeFlow(req, res) {
+    const id = readCookie(req, FLOW);
+    const flow = get(flows, id);
+    flows.delete(id);
+    res.clearCookie(FLOW, COOKIE);
+    return flow;
+  }
+  async function establish(req, res, result, onSuccess, onFailure) {
+    const token = result?.data?.access_token;
+    const seconds = result?.data?.expires_in;
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) ||
+        token.length > 8000 || !Number.isFinite(seconds) || seconds <= 0) return onFailure();
+    // Reuse the reviewed server identity boundary before issuing a cookie.
+    // Capture only its sanitized result; provider token never goes to browser.
+    const check = { headers: { authorization: 'Bearer ' + token } };
+    let accepted = false;
+    const sink = { set() { return this; }, status() { return this; }, json() { return this; } };
+    await verify(check, sink, () => { accepted = true; });
+    if (!accepted) return onFailure();
+    const old = readCookie(req, SESSION);
+    if (old && sessions.has(old)) return onFailure(); // sign out before changing account
+    const maxAge = Math.min(seconds * 1000, 60 * 60_000);
+    const id = put(sessions, { token, subject: check.identity.subject, expires: now() + maxAge });
+    if (!id) return onFailure();
+    res.cookie(SESSION, id, { ...COOKIE, maxAge });
+    return onSuccess();
+  }
+  app.get('/api/account/config', (req, res) => res.json({
+    configured: !!provider, google: !!provider?.google, email: !!provider?.email,
+    storageReady: false,
+  }));
+  app.get('/api/account/session', available, async (req, res) => {
+    const id = readCookie(req, SESSION);
+    const session = get(sessions, id);
+    if (!session) { res.clearCookie(SESSION, COOKIE); return deny(res, 401, 'authentication_required'); }
+    req.headers.authorization = 'Bearer ' + session.token;
+    return verify(req, res, () => {
+      if (req.identity.subject !== session.subject || !get(sessions, id)) return deny(res, 401, 'invalid_session');
+      return res.json({ verified: true, storageReady: false });
+    });
+  });
+  app.post('/api/account/google', available, limit, (req, res) => {
+    if (!provider.google) return deny(res, 403, 'method_disabled');
+    if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
+    const verifier = random();
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    if (!startFlow(req, res, { kind: 'google', verifier })) return deny(res, 503, 'try_later');
+    return res.json({ redirect: provider.googleUrl(challenge, origin + '/account/callback') });
+  });
+  app.get('/account/callback', async (req, res) => {
+    const flow = consumeFlow(req, res);
+    const failed = () => res.redirect(303, '/account?status=failed');
+    if (!provider?.google || flow?.kind !== 'google' || typeof req.query.code !== 'string' ||
+        !req.query.code || req.query.code.length > 1024 || req.query.error ||
+        get(sessions, readCookie(req, SESSION))) return failed();
+    try {
+      return await establish(req, res, await provider.exchange(req.query.code, flow.verifier),
+        () => res.redirect(303, '/account'), failed);
+    } catch { return failed(); }
+  });
+  app.post('/api/account/email', available, limit, async (req, res) => {
+    if (!provider.email) return deny(res, 403, 'method_disabled');
+    if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return deny(res, 400, 'invalid_email');
+    if (!startFlow(req, res, { kind: 'email', email })) return deny(res, 503, 'try_later');
+    try {
+      const result = await provider.sendEmail(email);
+      // Do not disclose whether an existing account is registered.
+      if (result?.error && ![400, 422].includes(result.error.status)) return deny(res, 503, 'auth_unavailable');
+      return res.json({ accepted: true });
+    } catch { return deny(res, 503, 'auth_unavailable'); }
+  });
+  app.post('/api/account/email/verify', available, limit, async (req, res) => {
+    if (!provider.email) return deny(res, 403, 'method_disabled');
+    if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
+    const flow = get(flows, readCookie(req, FLOW));
+    const token = req.body?.code;
+    if (flow?.kind !== 'email' || typeof token !== 'string' || !/^\d{6,10}$/.test(token) ||
+        ++flow.attempts > 5 || flow.busy) return deny(res, 400, 'invalid_code');
+    flow.busy = true;
+    try {
+      const result = await provider.verifyEmail(flow.email, token);
+      if (result?.error) return deny(res, 400, 'invalid_code');
+      if (get(flows, readCookie(req, FLOW)) !== flow) return deny(res, 400, 'invalid_code');
+      consumeFlow(req, res);
+      return await establish(req, res, result, () => res.json({ verified: true, storageReady: false }),
+        () => deny(res, 401, 'verified_account_required'));
+    } catch { return deny(res, 503, 'auth_unavailable'); }
+    finally { flow.busy = false; }
+  });
+  app.post('/api/account/sign-out', available, async (req, res) => {
+    const id = readCookie(req, SESSION);
+    const session = get(sessions, id);
+    sessions.delete(id);
+    consumeFlow(req, res);
+    res.clearCookie(SESSION, COOKIE);
+    let revoked = !session;
+    try { if (session) revoked = !(await provider.logout(session.token))?.error; } catch { revoked = false; }
+    return res.json({ signedOut: true, revoked });
+  });
+  app.get('/', (req, res) => res.redirect(302, '/account'));
+  app.get(['/account', '/account.html'], (req, res) => res.sendFile(path.join(buildDir, 'account.html')));
+  app.use('/assets', express.static(path.join(buildDir, 'assets'), { index: false, redirect: false }));
+  app.use((req, res) => deny(res, 404, 'route_unavailable'));
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    return deny(res, err?.status === 400 || err?.status === 413 ? err.status : 503, 'request_unavailable');
+  });
+  return app;
+}
+module.exports = { createHostedAuthApp };

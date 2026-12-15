@@ -1,0 +1,40 @@
+'use strict';
+
+// Narrow Supabase Auth HTTP adapter. No privileged key, no data API.
+// Official Auth API and auth-js GoTrueClient are the protocol references.
+function createProvider(env = process.env, request = fetch) {
+  if (env.HOSTED_AUTH_ENABLED !== 'true') return null;
+  const url = env.HOSTED_AUTH_URL || '';
+  const key = env.HOSTED_AUTH_PUBLISHABLE_KEY || '';
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
+      !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return null;
+  const base = url + '/auth/v1';
+  async function call(path, { body, token, method = 'POST' } = {}) {
+    const response = await request(base + path, {
+      method, redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { apikey: key, 'Content-Type': 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) return { error: { status: response.status } };
+    return { data: response.status === 204 || path === '/logout?scope=local' ? null : await response.json() };
+  }
+  return Object.freeze({
+    google: env.HOSTED_AUTH_GOOGLE === 'true',
+    email: env.HOSTED_AUTH_EMAIL === 'true',
+    googleUrl(challenge, callback) {
+      return base + '/authorize?' + new URLSearchParams({
+        provider: 'google', redirect_to: callback, code_challenge: challenge, code_challenge_method: 's256',
+      });
+    },
+    sendEmail(email) { return call('/otp', { body: { email, create_user: false } }); },
+    verifyEmail(email, token) { return call('/verify', { body: { email, token, type: 'email' } }); },
+    exchange(code, verifier) { return call('/token?grant_type=pkce', { body: { auth_code: code, code_verifier: verifier } }); },
+    async getUser(token) {
+      const result = await call('/user', { method: 'GET', token });
+      return result.error ? result : { data: { user: result.data } };
+    },
+    logout(token) { return call('/logout?scope=local', { token }); },
+  });
+}
+module.exports = { createProvider };

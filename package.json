@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node backend/server.js",
+    "start:account-preview": "node backend/hosted-auth-server.js",
     "dev": "nodemon backend/server.js",
     "debug": "node --inspect backend/server.js",
     "debug:brk": "node --inspect-brk backend/server.js",

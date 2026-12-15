@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react';
+import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
+import { accountApi } from './api';
+import { APP_NAME } from '../design-system/brand';
+
+export default function Account({ api = accountApi }) {
+  const [config, setConfig] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const cfg = await api.config();
+        if (!active) return;
+        setConfig(cfg);
+        if (!cfg.configured) { setStatus('disabled'); return; }
+        try {
+          const session = await api.session();
+          if (active) setStatus(session.verified === true ? 'verified' : 'unavailable');
+        } catch (error) {
+          if (active) setStatus(error.message === 'signed_out' ? 'entry' : 'unavailable');
+        }
+      } catch { if (active) setStatus('unavailable'); }
+      if (active && new URLSearchParams(window.location.search).get('status') === 'failed') {
+        setNotice('Google sign-in could not finish. Please try again.');
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, [api]);
+
+  async function run(action) {
+    if (busy) return;
+    setBusy(true); setNotice('');
+    try { await action(); }
+    catch { setNotice('We could not complete that request. Check your connection or try again.'); }
+    finally { setBusy(false); }
+  }
+  const emailAction = event => {
+    event.preventDefault();
+    run(async () => {
+      if (!sent) {
+        await api.email(email);
+        setSent(true);
+        setNotice('If this email is eligible, you will receive a sign-in code.');
+      } else {
+        const result = await api.verify(code);
+        if (result.verified !== true) throw new Error('unverified');
+        setStatus('verified'); setCode(''); setEmail(''); setSent(false);
+      }
+    });
+  };
+  const google = () => run(async () => {
+    const result = await api.google();
+    const redirect = new URL(result.redirect);
+    if (redirect.protocol !== 'https:' || !/^[a-z0-9-]+\.supabase\.co$/.test(redirect.hostname) ||
+        redirect.username || redirect.password || redirect.port || redirect.pathname !== '/auth/v1/authorize') throw new Error('redirect rejected');
+    window.location.assign(redirect.href);
+  });
+  const signOut = () => run(async () => {
+    const result = await api.signOut();
+    if (!result.signedOut) throw new Error('sign out failed');
+    setStatus('entry'); setCode(''); setEmail(''); setSent(false);
+    setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
+  });
+  return (
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, md: 5 } }}>
+      <Paper variant="outlined" sx={{ width: '100%', maxWidth: 960, overflow: 'hidden' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+          <Stack spacing={3} sx={{ p: { xs: 3, sm: 5 }, bgcolor: 'background.default' }}>
+            <Typography color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()}</Typography>
+            <Typography variant="h1">Your stocks. Your daily briefing.</Typography>
+            <Typography color="text.secondary">Research what you own, understand what changed, and make informed decisions at your own pace.</Typography>
+            <Divider />
+            <Stack spacing={1}>
+              <Typography fontWeight={600}>Account access preview</Typography>
+              <Typography variant="body2" color="text.secondary">Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.</Typography>
+              <Chip label="Research only · No real trading" sx={{ alignSelf: 'flex-start' }} />
+            </Stack>
+          </Stack>
+          <Stack spacing={2} sx={{ p: { xs: 3, sm: 5 }, justifyContent: 'center' }}>
+            <Typography variant="h2" component="h1">{status === 'verified' ? 'Account verified' : 'Sign in to EquitySaar'}</Typography>
+            {notice && <Alert severity="info">{notice}</Alert>}
+            {status === 'loading' && <CircularProgress aria-label="Checking account access" size={28} />}
+            {status === 'disabled' && <Alert severity="info">Account sign-in is not configured. No existing profile or data has been changed.</Alert>}
+            {status === 'unavailable' && <><Alert severity="warning">Account verification is unavailable. Private features remain locked.</Alert><Button onClick={() => window.location.reload()}>Retry</Button>{config?.configured && <Button onClick={signOut} disabled={busy}>Sign out</Button>}</>}
+            {status === 'entry' && <>
+              <Typography color="text.secondary">Use an approved account. Registration is not open.</Typography>
+              {config?.google && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}
+              {config?.google && config?.email && <Divider>or</Divider>}
+              {config?.email && <Stack component="form" spacing={2} onSubmit={emailAction}>
+                <TextField label="Email address" type="email" autoComplete="email" required value={email}
+                  disabled={sent || busy} onChange={event => setEmail(event.target.value)} />
+                {sent && <TextField label="Sign-in code" required value={code} onChange={event => setCode(event.target.value)}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 10, pattern: '[0-9]{6,10}' } }} />}
+                <Button type="submit" variant="contained" disabled={busy || !email || (sent && !/^\d{6,10}$/.test(code))}>{sent ? 'Verify code' : 'Send sign-in code'}</Button>
+                {sent && <Button disabled={busy} onClick={() => { setSent(false); setCode(''); setNotice(''); }}>Use another email or request a new code</Button>}
+              </Stack>}
+              {!config?.google && !config?.email && <Alert severity="info">No sign-in methods are enabled.</Alert>}
+            </>}
+            {status === 'verified' && <>
+              <Alert severity="success">Your account has been verified.</Alert>
+              <Typography color="text.secondary">Your workspace is not ready yet. Portfolio, watchlist and broker data are intentionally unavailable in this preview.</Typography>
+              <Button variant="outlined" onClick={signOut} disabled={busy}>Sign out</Button>
+            </>}
+          </Stack>
+        </Box>
+      </Paper>
+    </Box>
+  );
+}
