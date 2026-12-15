@@ -1,0 +1,61 @@
+name: TECH01 runtime compatibility
+on:
+  push:
+    branches: [ds01-ds06-ui-transformation]
+    paths:
+      - '.github/workflows/runtime-compatibility.yml'
+      - 'package*.json'
+      - 'client/**'
+      - 'backend/**'
+      - 'scripts/**'
+      - 'Dockerfile'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24.24.0', '26.15.0']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Record runtime and locked dependency constraints
+        run: |
+          node --version
+          npm --version
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['package-lock.json', 'client/package-lock.json']) {
+            const { packages } = JSON.parse(fs.readFileSync(file, 'utf8'));
+            if (!packages) throw new Error('Missing lockfile packages: ' + file);
+            const ranges = new Map();
+            const platformOrInstall = [];
+            for (const [path, pkg] of Object.entries(packages)) {
+              if (pkg.engines?.node) ranges.set(pkg.engines.node, (ranges.get(pkg.engines.node) || 0) + 1);
+              if (pkg.hasInstallScript || pkg.os || pkg.cpu || pkg.libc || pkg.gypfile) {
+                platformOrInstall.push({path, version: pkg.version, install: !!pkg.hasInstallScript, os: pkg.os, cpu: pkg.cpu, libc: pkg.libc, optional: !!pkg.optional});
+              }
+            }
+            console.log(file, 'Node engine ranges:', JSON.stringify([...ranges]));
+            console.log(file, 'Platform/install candidates:', JSON.stringify(platformOrInstall));
+          }
+          NODE
+      - name: Clean root install (engine checks)
+        run: npm ci --engine-strict
+      - name: Clean client install (engine checks)
+        run: npm ci --prefix client --engine-strict
+      - name: Existing verification gate
+        run: npm run verify:local
+      - name: Check lock and manifest integrity
+        if: always()
+        run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json

@@ -1,5 +1,7 @@
 # UI transformation implementation log
 
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
+
 DS01 — implemented product-owned MUI themes, typography, shared components and development-only playground route; formatter tests added. System font fallback used (no bundled Inter asset). Chart container added; ECharts dependency not installed because lockfile regeneration requires a package environment. Build, browser and screenshots pending. DS02 next.
 
 DS02 — responsive temporary mobile drawer and compact desktop rail, active route highlighting, persisted theme switch, accessible controls, restrained sign-in. All 16 original route declarations retained. Mode pending and ticker labels separated. Static edits only; browser checks pending. DS03 next.

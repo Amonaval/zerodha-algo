@@ -1,5 +1,7 @@
 # EquitySaar (working name)
 
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
+
 **Start here:** [Architecture](ARCHITECTURE.md) · [Developer guide](DEVELOPER_GUIDE.md) · [Roadmap](.plans/MASTER_ROADMAP.md) · [Next mission](.product/03_NEXT_MISSION.md) · [Modernization plan](.plans/TECH_MODERNIZATION.md) · [Security and reliability](docs/SECURITY_AND_RELIABILITY.md) · [User guide](docs/USER_GUIDE.md)
 
 Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.

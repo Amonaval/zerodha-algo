@@ -1,4 +1,6 @@
 # EquitySaar — system architecture
+
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
 Updated 15 December 2026. **Canonical overview.** Current implementation and target are intentionally separated. Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation. Resolve live HEAD before changes. Product: India-first direct-equity research, daily intelligence, manual review and virtual paper ledger; no real orders, no provider redistribution without approval. Historical architecture at [7576375](https://github.com/Amonaval/zerodha-algo/blob/757637547abbd5ecb5fd925c5509c692234df31b/ARCHITECTURE.md) is reference only.
 
 ## 1. Status and technical choices

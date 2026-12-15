@@ -1,5 +1,7 @@
 # Module index — current entry points
 
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
+
 Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md closed; MU00_ARCHITECTURE.md is the new design contract; .product/03_NEXT_MISSION.md points to TECH01–05 then MU01B. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
 
 ---

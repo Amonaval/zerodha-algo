@@ -1,4 +1,6 @@
 # EquitySaar — current handover (15 Dec 2026)
+
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
 Repository Amonaval/zerodha-algo, branch ds01-ds06-ui-transformation. Main baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e; resolve actual remote HEAD, not this historical baseline.
 ## Read order
 1. AGENTS.md / CLAUDE.md

@@ -1,5 +1,7 @@
 # Engineering decisions — current overrides
 
+TECH01 candidate checkpoint (15 Dec 2026): primary Node 26.15.0 and fallback Node 24.24.0 are pinned in `.github/workflows/runtime-compatibility.yml`; separate fail-fast=false CI jobs report bundled npm, lock engine/platform constraints, run engine-strict frozen installs and the existing verification gate, and check manifests/locks unchanged. Current Node22 CI/Docker and local setup remain authoritative until candidate runs pass and promotion is recorded. No runtime or dependency promotion yet; container/browser/host checks remain pending. Next mission stays TECH01. Official security releases: https://nodejs.org/en/blog/release/v26.15.0/ and https://nodejs.org/en/blog/release/v24.24.0/.
+
 D10: daily equity research + secondary paper tools, no real orders. D11: retain MUI/React/Node; no framework migration. D12: Supabase Auth/PostgreSQL target for self-service, supersedes file-based decision for hosted scale; migration not built, JSON remains source until reconciled. D13: single approved application broker key + separate encrypted per-user session; no personal per-user env, public broker off until approval. D14: daily shared data, separate display vs server cadence. D15: QA02 frozen clean install and test gate before auth migration. D16: no main merge/deploy without acceptance; source status not verification.
 
 ---
