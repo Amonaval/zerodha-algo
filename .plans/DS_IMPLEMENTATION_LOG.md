@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU05 portfolio intelligence — acquisition cost source
+Prior advisory import review commit bdbd3fb passed application 49634796515, dependency 49634796283 and container 49634796397.
+Account workspace now displays recorded invested cost, largest and top-five cost concentration, ranked top-ten allocation, and holdings not yet tracked. Integer fixed-point (10^4 input, 10^8 product) preserves precision; round only at display. Invalid/duplicate records fail closed; no market value, P&L, tax lots or broker holdings folded into saved workspace totals. Local Node 22.16.0: 15 isolated assertions passed; exact helper Git blob df62572ae85faaa13ea048ea50913b87712a1b66 matched. Added Vitest, component and browser assertions; full supported-toolchain CI pending. No provider calls or schema changes.
+
 ## MU05 safe import review — source only
 Reconciliation baseline 9d2fcf8 verified green: application 49633988738, dependency 49633988729, container 49633989233. Preserve allowlisted ISIN, instrument token, realised/used/collateral/MTF quantities, discrepancy and product in existing private holdings projection; show advisory import review in reconciliation. Missing/ambiguous/unsupported fields never qualify for persistence. Added adapter, comparison and browser assertions; new CI pending. See [safe import design](MU05_SAFE_IMPORT.md) for transactional provenance/identity gates. No import write path or schema/cloud mutation; real statement semantics and protected persistence remain open.
 

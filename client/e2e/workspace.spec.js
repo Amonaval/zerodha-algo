@@ -29,6 +29,8 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await expect(table.getByText('INFY',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Confirm import'}).click();
   await expect(table.getByText('INFY',{exact:true})).toBeVisible();
+  await expect(page.getByText('₹11,443.50',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Acquisition cost allocation'}).getByText('INFY',{exact:true})).toBeVisible();
   await page.reload();
   await expect(table.getByText('WIPRO',{exact:true})).toBeVisible();
   for (const width of [390,768,1440]) {
@@ -38,6 +40,7 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await page.getByRole('button',{name:'Sign out'}).click();
   await login('bob@example.invalid');
   await expect(page.getByText(/Start with a holding/)).toBeVisible();
+  await expect(page.getByText('₹0.00',{exact:true})).toBeVisible();
   await expect(page.getByRole('table',{name:'Holdings',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Sign out'}).click();
   await login('alice@example.invalid');
