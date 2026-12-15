@@ -145,6 +145,8 @@ class TickerService {
    * Update stock data in database
    */
   async updateStockData(tick) {
+    // The stream can still be used for display without database-backed history.
+    if (require('mongoose').connection.readyState !== 1) return;
     try {
       let stock = await Stock.findOne({ instrumentToken: tick.instrument_token });
       

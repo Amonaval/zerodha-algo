@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router-dom';
 import {
   AppBar,
@@ -50,30 +50,31 @@ import {
 } from '@mui/icons-material';
 import { ListSubheader } from '@mui/material';
 
-import IntelligenceHome from './components/IntelligenceHome/IntelligenceHome';
-import Dashboard from './components/Dashboard/Dashboard';
-import StockFilter from './components/StockFilter/StockFilter';
-import StrategyBuilder from './components/StrategyBuilder/StrategyBuilder';
-import TradeHistory from './components/TradeHistory/TradeHistory';
-import Settings from './components/Settings/Settings';
-import RadarDashboard from './components/RadarDashboard/RadarDashboard';
-import StockScanner from './components/StockScanner/StockScanner';
-import SectorHeatmap from './components/Heatmap/SectorHeatmap';
-import AlertManager from './components/AlertManager/AlertManager';
-import TradeJournal from './components/TradeJournal/TradeJournal';
-import Backtest from './components/Backtest/Backtest';
-import OpportunityRanking from './components/Opportunities/OpportunityRanking';
-import PortfolioIntelligence from './components/Portfolio/PortfolioIntelligence';
-import Attribution from './pages/Attribution';
 import PageHelp from './components/Help/PageHelp';
-import MyStocks from './components/MyStocks/MyStocks';
 import socketService from './services/socket.service';
 import SignIn from './components/Access/SignIn';
 import { getActiveProfile, clearActiveProfile } from './services/activeProfile';
 import { track, FEEDBACK_URL } from './services/usage';
 import apiService from './services/api.service';
 import { createAlgoTheme } from './design-system/theme';
-import Playground from './design-system/Playground';
+
+const IntelligenceHome = lazy(() => import('./components/IntelligenceHome/IntelligenceHome'));
+const Dashboard = lazy(() => import('./components/Dashboard/Dashboard'));
+const StockFilter = lazy(() => import('./components/StockFilter/StockFilter'));
+const StrategyBuilder = lazy(() => import('./components/StrategyBuilder/StrategyBuilder'));
+const TradeHistory = lazy(() => import('./components/TradeHistory/TradeHistory'));
+const Settings = lazy(() => import('./components/Settings/Settings'));
+const RadarDashboard = lazy(() => import('./components/RadarDashboard/RadarDashboard'));
+const StockScanner = lazy(() => import('./components/StockScanner/StockScanner'));
+const SectorHeatmap = lazy(() => import('./components/Heatmap/SectorHeatmap'));
+const AlertManager = lazy(() => import('./components/AlertManager/AlertManager'));
+const TradeJournal = lazy(() => import('./components/TradeJournal/TradeJournal'));
+const Backtest = lazy(() => import('./components/Backtest/Backtest'));
+const OpportunityRanking = lazy(() => import('./components/Opportunities/OpportunityRanking'));
+const PortfolioIntelligence = lazy(() => import('./components/Portfolio/PortfolioIntelligence'));
+const Attribution = lazy(() => import('./pages/Attribution'));
+const MyStocks = lazy(() => import('./components/MyStocks/MyStocks'));
+const Playground = lazy(() => import('./design-system/Playground'));
 
 const expandedWidth = 232;
 const railWidth = 64;
@@ -119,6 +120,7 @@ function App() {
       localStorage.setItem('lastSessionDay', day);
     }
     fetch('/health', { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null).then(d => setOperatingMode(d?.operatingMode || null)).catch(() => {});
+    if (!activeProfile) return;
     socketService.connect();
     socketService.on('ticker:connected', () => setTickerStatus('connected'));
     socketService.on('ticker:disconnected', () => setTickerStatus('disconnected'));
@@ -141,9 +143,6 @@ function App() {
       .catch(() => {});
 
     // Browser notifications for scanner matches
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
     socketService.on('scanner:new_match', (match) => {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         new Notification(`📡 Scanner: ${match.symbol}`, {
@@ -155,7 +154,7 @@ function App() {
     });
 
     return () => { socketService.disconnect(); };
-  }, []);
+  }, [activeProfile]);
 
   const toggleDemoMode = async () => {
     if (modeLocked || !modeConfirmed) return;
@@ -287,6 +286,7 @@ function App() {
             <Container maxWidth="xl" disableGutters>
               <MarketModeNotice mode={operatingMode} />
               <PageHelp />
+              <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography color="text.secondary">Loading page…</Typography></Box>}>
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />
                 <Route path="/my-stocks" element={<MyStocks />} />
@@ -306,6 +306,7 @@ function App() {
                 <Route path="/attribution" element={<Attribution />} />
                 {process.env.NODE_ENV !== "production" && <Route path="/design-system" element={<Playground />} />}
               </Routes>
+              </Suspense>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
                 {FEEDBACK_URL && (

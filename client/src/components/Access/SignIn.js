@@ -18,7 +18,7 @@ export default function SignIn({ onDone, inline = false }) {
   const [cfg, setCfg] = useState({ needsCode: true, signupEnabled: true, guestEnabled: true });
 
   useEffect(() => {
-    axios.get(`${BASE}/access/config`).then(r => setCfg(r.data.data)).catch(() => setError('Cannot reach the server. Is the backend running?'));
+    axios.get(`${BASE}/access/config`, { timeout: 8000 }).then(r => setCfg(r.data.data)).catch(() => setError('Cannot reach the server. Is the backend running?'));
   }, []);
 
   const guest = async () => {

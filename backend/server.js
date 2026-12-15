@@ -1,3 +1,4 @@
+const bootStarted = Date.now();
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -83,13 +84,13 @@ app.use((req, res, next) => {
 });
 
 // Connect to database
-connectDB();
+connectDB().then(() => logger.info(`Database initialization finished in ${Date.now() - bootStarted}ms`));
 
 // Load saved Kite access token on startup (if available)
 const initializeAuth = async () => {
   const { isDemoMode } = require('./config/kite.config');
   
-  if (!isDemoMode()) {
+  if (!isDemoMode() && require('./config/kite.config').getKiteInstance()) {
     logger.info('🔑 Attempting to load saved access token...');
     const tokenData = await authService.loadSavedAccessToken();
     
@@ -175,6 +176,7 @@ app.get('/health', (req, res) => {
     operatingMode,
     profileAuth: require('./middleware/profile-auth').enabled(),
     snapshot,
+    database: require('mongoose').connection.readyState === 1 ? 'connected' : process.env.MONGODB_URI ? 'unavailable' : 'not-configured',
     tickerConnected: tickerService.isConnected()
   });
 });
@@ -236,7 +238,7 @@ process.on('SIGTERM', () => {
 const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, () => {
-  logger.info(`Server running on port ${PORT}`);
+  logger.info(`HTTP listening on port ${PORT} after ${Date.now() - bootStarted}ms; client build ${require('fs').existsSync(clientBuild) ? 'available' : 'not built (development client uses port 3000)'}`);
   logger.info(`Environment: ${process.env.NODE_ENV}`);
   
   try {
@@ -247,7 +249,8 @@ server.listen(PORT, () => {
       logger.warn('Broker-less live mode: ticker, strategy engine, radar, scanner and alerts are NOT started');
     } else {
       tickerService.connect();
-      strategyService.start();
+      if (process.env.ENABLE_STRATEGY_ENGINE === 'true') strategyService.start().catch(err => logger.error('Strategy startup failed:', require('./utils/safe-error')(err)));
+      else logger.info('Strategy engine disabled; opt in with ENABLE_STRATEGY_ENGINE=true');
     }
 
     // VIX monitoring (Yahoo-backed) and heatmap (Yahoo sector-index fallback) work without a broker

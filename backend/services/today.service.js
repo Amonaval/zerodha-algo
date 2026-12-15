@@ -45,10 +45,11 @@ function diffEntry(entry) {
 class TodayService {
   async getToday(profile) {
     const symbols = readWatchlist(profile);
-    let snap = snapshotService.getLatest();
+    const snap = snapshotService.getLatest();
     // Snapshots written before prevState existed can't be diffed — refresh once.
     if (symbols.some(s => snap?.symbols?.[s] && !snap.symbols[s].prevState)) {
-      try { snap = await snapshotService.refresh(); } catch (err) { logger.warn(`[Today] refresh failed: ${err.message}`); }
+      // Do not block a read on a network refresh of every watchlist.
+      snapshotService.refresh().catch(err => logger.warn('[Today] refresh failed:', require('../utils/safe-error')(err)));
     }
 
     const needAttention = [];
@@ -56,7 +57,7 @@ class TodayService {
     const pending = [];
     for (const symbol of symbols) {
       const entry = snap?.symbols?.[symbol];
-      if (!entry) { pending.push(symbol); continue; }
+      if (!entry || !entry.prevState) { pending.push(symbol); continue; }
       const events = diffEntry(entry);
       const material = events.filter(e => e.significance !== 'low');
       if (!material.length) { unchanged.push(symbol); continue; }

@@ -9,7 +9,7 @@ class SocketService {
   }
 
   connect() {
-    if (this.socket && this.connected) {
+    if (this.socket) {
       return this.socket;
     }
 
@@ -17,7 +17,8 @@ class SocketService {
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 10
+      reconnectionAttempts: 3,
+      timeout: 8000
     });
 
     this.socket.on('connect', () => {

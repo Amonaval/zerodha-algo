@@ -13,3 +13,5 @@ DS05 — shared page headers and metric primitives across advanced routes, commo
 DS06 — static review, route and navigation preservation verified, palette contrast verified, targeted fixes and theme test added. Runtime acceptance remains open; see DS06_VALIDATION.md. No claim of independent browser signoff. Next: run verification and fix defects, then AX01–05.
 
 DS07A — targeted high-volume and sensitive log cleanup pushed; runtime diagnosis, quote scheduler, hosted broker integration and branding remain planned in DS07_RUNTIME_AND_BROKER.md. No local verification executed.
+
+DS07B — route lazy-loading and nonblocking snapshot migration read, explicit MongoDB configuration (no implicit localhost), disabled Mongoose buffering, tick database guard, strategy opt-in, bounded socket reconnect, startup timing and log rotation. Local clone blocked by DNS; build/runtime measurements pending. Existing deployments relying on implicit MongoDB must set MONGODB_URI explicitly. Auto notification prompt removed; already granted notifications retained.

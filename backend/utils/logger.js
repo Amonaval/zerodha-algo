@@ -23,11 +23,11 @@ const logger = winston.createLogger({
     // Write all logs with level 'error' and below to error.log
     new winston.transports.File({ 
       filename: path.join(logDir, 'error.log'), 
-      level: 'error' 
+      level: 'error', maxsize: 5 * 1024 * 1024, maxFiles: 3, tailable: true
     }),
     // Write all logs with level 'info' and below to combined.log
     new winston.transports.File({ 
-      filename: path.join(logDir, 'combined.log') 
+      filename: path.join(logDir, 'combined.log'), maxsize: 5 * 1024 * 1024, maxFiles: 3, tailable: true 
     }),
   ],
 });
