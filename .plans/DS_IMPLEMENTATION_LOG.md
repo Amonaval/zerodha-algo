@@ -1,5 +1,7 @@
 # UI transformation implementation log
 
+MU02–04 integration follow-up: 145d030 browser job 152766905523 passed all 11 scenarios, including workspace onboarding. The 6836211 PostgreSQL fixture 152768463884 detected malformed SQL in the slot constraint edit; corrected the entire candidate file before any schema was applied. Final CI pending.
+
 ## MU02–04 integration hardening
 
 MU03 at a76b663 application 49606939147 (including PostgreSQL fixture 152765351935 and browser), audit 49606938992 and container 49606938859 passed. MU04 at 145d030 backend 60/60 and PostgreSQL fixture 152766906105 passed, but strict frontend lint warning in cleanup blocked both Node and container builds; fixed without suppression. Added hard DB slot bounds/unique capacity, strict CSV header structure, and explicit opt-in real repository source wiring (defaults off, reviewed schema/isolation acknowledgement required). Actual project still untouched, no real storage enabled. Final integration CI pending.
