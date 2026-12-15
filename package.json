@@ -15,7 +15,8 @@
     "build": "cd client && npm run build",
     "create-profile": "node create-profile.js",
     "test:backend": "node --test backend/tests/*.test.js",
-    "verify:local": "sh scripts/verify-local.sh"
+    "verify:local": "sh scripts/verify-local.sh",
+    "broker:check": "node scripts/broker-check.js"
   },
   "keywords": [
     "zerodha",

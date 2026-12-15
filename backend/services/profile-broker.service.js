@@ -8,18 +8,26 @@ const { KiteConnect } = require('kiteconnect');
 const root = path.join(__dirname, '../../data/broker-sessions');
 const pending = new Map();
 const MAX_AGE = 10 * 60 * 1000;
-function settings() {
-  const apiKey = process.env.PROFILE_KITE_API_KEY;
-  const secret = process.env.PROFILE_KITE_API_SECRET;
-  const hex = process.env.BROKER_SESSION_KEY || '';
-  if (process.env.ENABLE_PROFILE_BROKER !== 'true' || !apiKey || !secret || !/^[0-9a-f]{64}$/i.test(hex)) return null;
+function configurationIssues(env = process.env) {
+  const issues = [];
+  if (env.ENABLE_PROFILE_BROKER !== 'true') issues.push('ENABLE_PROFILE_BROKER must be true');
+  if (!env.PROFILE_KITE_API_KEY?.trim()) issues.push('PROFILE_KITE_API_KEY is missing');
+  if (!env.PROFILE_KITE_API_SECRET?.trim()) issues.push('PROFILE_KITE_API_SECRET is missing');
+  if (!/^[0-9a-f]{64}$/i.test(env.BROKER_SESSION_KEY || '')) issues.push('BROKER_SESSION_KEY must be 64 hexadecimal characters');
   try {
-    const app = new URL(process.env.PUBLIC_APP_ORIGIN);
-    if (app.username || app.password || app.pathname !== '/' || app.search || app.hash) return null;
-    const local = process.env.NODE_ENV !== 'production' && ['localhost','127.0.0.1'].includes(app.hostname);
-    if (app.protocol !== 'https:' && !(local && app.protocol === 'http:')) return null;
-    return { apiKey, secret, key: Buffer.from(hex,'hex'), origin: app.origin, secure: app.protocol === 'https:' };
-  } catch (_) { return null; }
+    const app = new URL(env.PUBLIC_APP_ORIGIN);
+    const local = env.NODE_ENV !== 'production' && ['localhost','127.0.0.1'].includes(app.hostname);
+    if (app.username || app.password || app.pathname !== '/' || app.search || app.hash ||
+        (app.protocol !== 'https:' && !(local && app.protocol === 'http:'))) throw new Error('Invalid origin');
+  } catch (_) { issues.push('PUBLIC_APP_ORIGIN must be an HTTPS origin (HTTP localhost allowed in development)'); }
+  if (env.ENABLE_MULTI_PROFILE_BROKER !== 'true' && !/^[a-z0-9_-]{2,30}$/.test(env.OWNER_PROFILE || '')) issues.push('OWNER_PROFILE must identify the owner profile');
+  return issues;
+}
+function settings() {
+  if (configurationIssues().length) return null;
+  const app = new URL(process.env.PUBLIC_APP_ORIGIN);
+  return { apiKey: process.env.PROFILE_KITE_API_KEY, secret: process.env.PROFILE_KITE_API_SECRET,
+    key: Buffer.from(process.env.BROKER_SESSION_KEY,'hex'), origin: app.origin, secure: app.protocol === 'https:' };
 }
 function file(profile) {
   if (!/^[a-z0-9_-]{1,30}$/i.test(profile)) throw new Error('Invalid profile');
@@ -95,4 +103,4 @@ async function disconnect(profile,cfg) {
   if (s) await client(cfg,s.token).invalidateAccessToken();
   fs.rmSync(file(profile),{force:true});
 }
-module.exports = {settings,start,consume,exchange,status,holdings,disconnect,seal,unseal,expiry};
+module.exports = {configurationIssues,settings,start,consume,exchange,status,holdings,disconnect,seal,unseal,expiry};

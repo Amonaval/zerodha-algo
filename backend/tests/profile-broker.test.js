@@ -17,3 +17,12 @@ test('callback state is cookie-bound and single use',()=>{
 test('expiry is next day 06:00 IST',()=>{
  assert.equal(new Date(expiry(Date.parse('2026-12-15T10:00:00Z'))).toISOString(),'2026-12-16T00:30:00.000Z');
 });
+
+test('configuration reports missing fields without exposing values',()=>{
+ const {configurationIssues}=require('../services/profile-broker.service');
+ const issues=configurationIssues({ENABLE_PROFILE_BROKER:'true',PROFILE_KITE_API_KEY:'example-secret-value',NODE_ENV:'development',PUBLIC_APP_ORIGIN:'http://localhost:3000',OWNER_PROFILE:'amol'});
+ assert.ok(issues.some(s=>s.includes('PROFILE_KITE_API_SECRET')));
+ assert.ok(issues.some(s=>s.includes('BROKER_SESSION_KEY')));
+ assert.ok(!issues.join(' ').includes('example-secret-value'));
+ assert.deepEqual(configurationIssues({ENABLE_PROFILE_BROKER:'true',PROFILE_KITE_API_KEY:'key',PROFILE_KITE_API_SECRET:'secret',BROKER_SESSION_KEY:'a'.repeat(64),NODE_ENV:'development',PUBLIC_APP_ORIGIN:'http://localhost:3000',OWNER_PROFILE:'amol'}),[]);
+});

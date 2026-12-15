@@ -31,3 +31,5 @@ AX03/AX04 safety batch — persistence mount now fails closed on configured host
 AX05 — explicit Today review event, watchlist-ready proxy, IST dates and mature session windows in pilot usage report; guest/owner exclusions and optional verified exchange calendar. No pilot users or outcome data collected. Current activation proxy and weekday fallback are provisional; measure real cohort before decision.
 
 QA01 — added source-only Nodemon watch, normal dual-process startup, explicit safe .env defaults, local verification script and CI workflow. Disabled scheduled Telegram by default. Updated all living docs. No local dependency install, build or browser execution (DNS blocked); CI result and independent runtime acceptance remain outstanding.
+
+DS11A — broker configuration diagnostics, distinct API/profile/configuration states, safe local preflight script and check-again UI. No credential changes or actual brokerage connection. Runtime verification pending; prior CI failed at client lockfile installation (missing yaml). No bypass of profile authorization added.

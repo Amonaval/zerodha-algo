@@ -16,9 +16,19 @@ function profile(req,res,next) {
   next();
 }
 function allowed(req) { return Boolean(broker.settings()) && (isOwner(req) || (process.env.ENABLE_MULTI_PROFILE_BROKER === 'true' && !req.brokerProfile.startsWith('guest-'))); }
-router.get('/status',profile,(req,res)=>{
-  const enabled=allowed(req);
-  res.json({success:true,enabled,...(enabled?broker.status(req.brokerProfile,broker.settings()):{state:'unavailable'})});
+// Status may explain why sign-in or configuration is needed without authorizing
+// a connection. Never return credentials, session data or other users' identities.
+router.get('/status',(req,res)=>{
+  const name=req.get('x-profile'), token=req.get('x-profile-token');
+  const verified=!!name && profiles.verify(name,token);
+  const issues=broker.configurationIssues();
+  const canInspect=process.env.NODE_ENV !== 'production' || (verified && isOwner(req));
+  const unavailable=(reason,extra={})=>res.json({success:true,enabled:false,state:'unavailable',reason,...extra});
+  if (issues.length) return unavailable('configuration_required',canInspect?{issues}:{});
+  if (!verified) return unavailable('sign_in_required');
+  req.brokerProfile=name;
+  if (!allowed(req)) return unavailable('profile_not_authorized');
+  return res.json({success:true,enabled:true,...broker.status(name,broker.settings())});
 });
 router.post('/connect',profile,(req,res)=>{
   if (!allowed(req)) return res.status(403).json({success:false,error:'Broker connection is not enabled for this profile'});
