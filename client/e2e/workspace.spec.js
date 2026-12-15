@@ -21,7 +21,7 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await page.getByLabel(/^Quantity/).fill('8');
   await page.getByRole('button',{name:'Save changes'}).click();
   await expect(table.getByText('8',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Track WIPRO'}).click();
+  await page.getByRole('button',{name:'Track WIPRO',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove tracked WIPRO'})).toBeVisible();
   await page.getByRole('button',{name:'Use sample CSV'}).click();
   await page.getByRole('button',{name:'Preview import'}).click();

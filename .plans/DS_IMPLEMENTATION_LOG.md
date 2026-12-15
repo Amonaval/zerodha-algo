@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## VALUE00 — roadmap reset and DS13A browser recovery
+DS13A 451e4a4 application run 49637401677 failed browser (13/14 passed): ambiguous Track WIPRO accessible name after Today action added; exact match fixes test without removing either workflow. Node 24/26, RLS, container build, dependency 49637401558 and image security 49637401698 passed. New CI pending. Daily-value priority VALUE01–04 established in roadmap, with approval gates unchanged.
+
 ## DS13A — personalized account Today
 MU06A baseline 8355b72 green: application 49636306799, dependency 49636306574, container 49636306559. Account Today now derives a unique NSE universe from existing session-scoped holdings and watchlist, cost-ranked owned stocks using existing exact portfolio summary, alphabetic watch-only stocks, overlap and tracking gaps, filter/expand, explicit Track via existing mutation and onboarding/management anchors. Device receipt time labeled separately from market data; no verified observations, no evaluated daily events, no live valuation or recommendation. No new API, storage, legacy services, cache or provider calls. Local Node 22.16.0 isolated helper: 15 assertions passed; exact Git hashes c87741ab44724360dc276bc77744acff41c9484d and df62572ae85faaa13ea048ea50913b87712a1b66 confirmed (standalone import extension adjusted). Added Vitest helper/component and extended Playwright tracking/filter/account-switch regression; supported toolchain CI and user acceptance pending. Full local checkout/install blocked by GitHub DNS. DS13B requires approved source-aware observations and session/calendar coverage, not reuse of global legacy profile routes.
 

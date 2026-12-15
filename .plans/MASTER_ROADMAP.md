@@ -5,7 +5,22 @@ TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
 
-## Current authoritative priority (15 Dec 2026)
+## Daily-value pilot priority (16 Dec 2026)
+
+Supersedes the remaining linear MU/DS execution order for product work, not security or release gates. North star: meaningful personalized investor briefing in 90–300 seconds per market day. Prioritize breadth, reuse pure calculations, and defer advanced reconciliation, live admin, advanced charts/backtesting, broad modernization and automation until real demand.
+
+| Mission | Outcome |
+|---|---|
+| VALUE00 | Recover DS13A browser regression and establish this priority |
+| VALUE01 | Daily market/portfolio pulse from approved EOD observations; explicit missing/stale coverage, no fictitious live data |
+| VALUE02 | Top personalized material price/volume observations, plain-language reasons, no trade signals |
+| VALUE03 | Relevant company filings/results/events, original evidence links, explicit missing coverage |
+| VALUE04 | Concise mobile-first briefing, optional detail, completion/feedback, quick setup |
+| VALUE05 | Independent release/security/recovery and approved 5–10 user pilot; observe before expansion |
+
+Data source rights and accuracy are mandatory: no unauthorized scraping, real provider calls, publication/deployment or cloud mutation. A locally supplied approved EOD file and isolated synthetic fixture are acceptable initial source paths, not an automatic live feed. Target first useful insight within 90 seconds after setup, daily completion under five minutes, meaningful insight at least three of five sessions, voluntary repeat use, zero false quiet. Measure with actual users; do not claim retention from tests.
+
+## Historical execution priority (15 Dec 2026)
 
 TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. See [acceptance criteria](TECH_MODERNIZATION.md) and [implemented state](../.product/01_STATE.md). No Next.js/Start rewrite.
 MU00 design completed, MU01A verified, QA02S partially remediated; residuals continue with modernization. Read root ARCHITECTURE.md and DEVELOPER_GUIDE.md. Earlier chronological evidence below is preserved, not active instructions.
