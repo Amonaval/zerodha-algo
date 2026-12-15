@@ -121,7 +121,7 @@ const apiService = {
   getOpportunities: () => axios.get(`${API_BASE_URL}/opportunities`),
 
   // Generic HTTP helpers for new feature components
-  get: (path, params = {}) => axios.get(`${API_BASE_URL}${path}`, { params }),
+  get: (path, params = {}, config = {}) => axios.get(`${API_BASE_URL}${path}`, { ...config, params }),
   post: (path, data = {}) => axios.post(`${API_BASE_URL}${path}`, data),
   put: (path, data = {}) => axios.put(`${API_BASE_URL}${path}`, data),
   delete: (path) => axios.delete(`${API_BASE_URL}${path}`)

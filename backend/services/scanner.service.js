@@ -11,7 +11,7 @@ const mockService = require('./mock.service');
 const logger = require('../utils/logger');
 
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
-const WATCH_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+const WATCH_INTERVAL_MS = 5 * 60 * 1000; // 2 minutes
 
 class ScannerService {
   constructor(io) {
@@ -131,6 +131,12 @@ class ScannerService {
   }
 
   async _runWatchCycle() {
+    if (this.watchRunning || (!this.demoMode && !require('./market-policy').marketOpen())) return;
+    this.watchRunning = true;
+    try { return await this._watchCycle(); } finally { this.watchRunning = false; }
+  }
+
+  async _watchCycle() {
     for (const templateId of this.watchedTemplates) {
       try {
         const matches = await this.runScan(templateId);

@@ -77,6 +77,11 @@ class FreeMarketDataService {
   }
 
   async getMarketData() {
+    if (!this._inflight) this._inflight = this._getMarketData().finally(() => { this._inflight = null; });
+    return this._inflight;
+  }
+
+  async _getMarketData() {
     const now = Date.now();
     if (this._cache && (now - this._cacheTime) < CACHE_TTL_MS) {
       return this._cache;

@@ -139,6 +139,23 @@ app.locals.heatmapService = heatmapService;
 
 // Routes
 app.use('/api', require('./middleware/profile-auth').middleware); // per-profile token (production)
+const marketPolicy = require('./services/market-policy');
+const ownerAuth = require('./middleware/owner-auth');
+function applyMarketPolicy() {
+  const policy = marketPolicy.get();
+  radarService.stop(); alertService.stop();
+  const { kiteConfig } = require('./config/kite.config');
+  if (!isDemoMode() && !kiteConfig.accessToken) return;
+  radarService.config.scanIntervalMs = policy.intervalSeconds * 1000;
+  if (policy.radar) radarService.start();
+  if (policy.alerts) alertService.start();
+}
+app.locals.applyMarketPolicy = applyMarketPolicy;
+app.get('/api/market-policy', (req,res) => res.json({ success: true, data: marketPolicy.get(), editable: ownerAuth.isOwner(req), quote: require('./services/kite.service').quotes.status() }));
+app.put('/api/market-policy', ownerAuth.ownerOnly, (req,res) => {
+  try { const data = marketPolicy.update(req.body); applyMarketPolicy(); res.json({ success: true, data }); }
+  catch (_) { res.status(400).json({ success: false, error: 'Invalid settings or persistence unavailable' }); }
+});
 app.use('/api/auth', authRoutes);
 app.use('/api/market', marketRoutes);
 app.use('/api/orders', orderRoutes);
@@ -257,9 +274,8 @@ server.listen(PORT, () => {
     vixService.start();
     heatmapService.start();
     if (!brokerless) {
-      radarService.start();
       scannerService.start();
-      alertService.start();
+      applyMarketPolicy();
     }
 
     // Wire up cross-service dependencies
@@ -320,10 +336,10 @@ server.listen(PORT, () => {
     logger.info('👥 Profile system ready');
     logger.info('📝 Paper trading available');
     logger.info('📱 Telegram notifications configured');
-    logger.info('📡 Order flow radar active');
+    logger.info('Order flow radar follows owner market policy');
     logger.info('🔍 Market scanner ready (with Watch Mode)');
     logger.info('🗺️  Sector heatmap active');
-    logger.info('🔔 Alert service active');
+    logger.info('Alert evaluation follows owner market policy');
     logger.info('🌅 Morning brief cron scheduled (9:00 AM IST, Mon–Fri)');
     logger.info('💡 Opportunity ranking engine active');
     logger.info('📡 Free market data (Yahoo Finance) — NIFTY, BANK NIFTY, VIX, 7 sector indices');

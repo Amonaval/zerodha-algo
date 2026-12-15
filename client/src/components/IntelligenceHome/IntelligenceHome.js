@@ -683,7 +683,7 @@ export default function IntelligenceHome() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    apiService.get('/today', { params: { profile: getActiveProfile() }, timeout: 20000 })
+    apiService.get('/today', { profile: getActiveProfile() }, { timeout: 20000 })
       .then(r => { setData(r.data?.data || null); track('today_opened', { needAttention: r.data?.data?.needAttention?.length }); })
       .catch(err => setError(err.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.'))
       .finally(() => setLoading(false));

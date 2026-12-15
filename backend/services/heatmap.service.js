@@ -43,7 +43,7 @@ class HeatmapService {
     this.error = null;
     this.source = null;
     this.updateInterval = null;
-    this.updateIntervalMs = 30000;
+    this.updateIntervalMs = 300000;
   }
 
   start() {
@@ -87,6 +87,11 @@ class HeatmapService {
   }
 
   async update() {
+    if (!this._inflight) this._inflight = this._update().finally(() => { this._inflight = null; });
+    return this._inflight;
+  }
+
+  async _update() {
     try {
       if (isDemoMode()) {
         this.sectorData = this._buildDemoData();
@@ -99,7 +104,7 @@ class HeatmapService {
 
       let kiteData = null;
       try {
-        kiteData = await this._buildKiteData();
+        if (process.env.ENABLE_BROKER_HEATMAP === 'true') kiteData = await this._buildKiteData();
       } catch (kiteErr) {
         logger.warn('Heatmap: Kite quotes unavailable, using Yahoo sector indices:', kiteErr.message);
       }

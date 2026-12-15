@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { GridView, Refresh } from '@mui/icons-material';
 import apiService from '../../services/api.service';
+import { readDisplayRefresh } from '../Settings/MarketDataSettings';
 
 const changeColor = (change) => {
   if (typeof change !== 'number' || !Number.isFinite(change) || change === 0) return '#465364';
@@ -77,7 +78,9 @@ export default function SectorHeatmap() {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 30000);
+    const seconds = readDisplayRefresh();
+    if (!seconds) return undefined;
+    const interval = setInterval(() => { if (!document.hidden) fetchData(); }, seconds * 1000);
     return () => clearInterval(interval);
   }, []);
 

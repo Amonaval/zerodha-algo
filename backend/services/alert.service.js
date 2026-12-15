@@ -14,7 +14,9 @@ class AlertService {
   start() {
     if (this.isRunning) return;
     this.isRunning = true;
-    this.scanInterval = setInterval(() => this.evaluate(), 2000);
+    this.scanInterval = setInterval(() => {
+      if (require('../config/kite.config').isDemoMode() || require('./market-policy').marketOpen()) this.evaluate();
+    }, require('./market-policy').get().intervalSeconds * 1000);
     logger.info('🔔 Alert service started');
   }
 
@@ -64,6 +66,12 @@ class AlertService {
   }
 
   async evaluate() {
+    if (this.evaluating) return;
+    this.evaluating = true;
+    try { return await this._evaluate(); } finally { this.evaluating = false; }
+  }
+
+  async _evaluate() {
     const active = Array.from(this.alerts.values()).filter(a => a.status === 'ACTIVE');
     if (active.length === 0) return;
 

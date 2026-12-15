@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
   Box,
@@ -40,6 +41,7 @@ const Settings = () => {
     <Box>
       <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
+      <MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <ProfileSelector onProfileChange={handleProfileChange} />

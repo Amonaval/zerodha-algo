@@ -3,10 +3,13 @@ const mockService = require('./mock.service');
 const logger = require('../utils/logger');
 const safeError = require('../utils/safe-error');
 const { RateLimiter } = require('../utils/helpers');
+const { QuoteCoordinator } = require('./quote-coordinator');
+const { kiteConfig } = require('../config/kite.config');
 
 class KiteService {
   constructor() {
     this.kite = getKiteInstance();
+    this.quotes = new QuoteCoordinator();
     this.rateLimiter = new RateLimiter(10, 1000); // 10 requests per second
     this.instruments = null;
     this.instrumentsMap = new Map();
@@ -85,8 +88,14 @@ class KiteService {
         return mockService.getQuote(instruments);
       }
 
-      await this.rateLimiter.throttle();
-      return await this.kite.getQuote(instruments);
+      const kite = getKiteInstance();
+      const token = kiteConfig.accessToken;
+      if (!kite || !token) throw new Error('Connect Zerodha to request live quotes');
+      const scope = require('crypto').createHash('sha256').update(token).digest('hex');
+      return await this.quotes.get(scope, instruments, keys => {
+        if (isDemoMode() || kiteConfig.accessToken !== token) throw new Error('Quote session changed');
+        return kite.getQuote(keys);
+      });
     } catch (error) {
       logger.error('Error fetching quote:', safeError(error));
       throw error;

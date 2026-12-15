@@ -10,7 +10,7 @@ class RadarService {
     this.scanInterval = null;
     this.config = {
       imbalanceThreshold: 0.30,
-      scanIntervalMs: 2000,
+      scanIntervalMs: 60000,
       maxEntries: 20
     };
     this.radarStocks = [];
@@ -29,7 +29,7 @@ class RadarService {
     }
 
     this.isRunning = true;
-    this.scanInterval = setInterval(() => this.scan(), this.config.scanIntervalMs);
+    this.scanInterval = setInterval(() => { if (this.demoMode || require('./market-policy').marketOpen()) this.scan(); }, this.config.scanIntervalMs);
     logger.info('📡 Radar service started');
   }
 
@@ -47,11 +47,19 @@ class RadarService {
   }
 
   updateConfig(updates) {
-    this.config = { ...this.config, ...updates };
+    const safe = Object.fromEntries(Object.entries(updates).filter(([,v]) => v !== undefined));
+    delete safe.scanIntervalMs; // cadence is controlled by owner market policy only
+    this.config = { ...this.config, ...safe };
     logger.info('📡 Radar config updated:', this.config);
   }
 
   async scan() {
+    if (this.scanning) return;
+    this.scanning = true;
+    try { return await this._scan(); } finally { this.scanning = false; }
+  }
+
+  async _scan() {
     // Lazy-init watchSymbols when demo mode is enabled via runtime toggle after start()
     if (this.watchSymbols.length === 0 && this.demoMode) {
       const instruments = mockService.getAllInstruments();
