@@ -1,0 +1,98 @@
+name: TECH02B isolated Vite candidate
+on:
+  push:
+    branches: [tech02b-vite-candidate]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Inspect actual registry metadata
+        run: |
+          for dep in vite @vitejs/plugin-react vitest jsdom eslint globals eslint-plugin-react eslint-plugin-react-hooks eslint-plugin-jsx-a11y eslint-plugin-import eslint-plugin-jest; do
+            npm view "$dep@latest" version engines peerDependencies --json
+          done
+      - name: Generate parser-based migration from frozen CRA baseline
+        run: |
+          npm ci --prefix client --engine-strict
+          node scripts/prepare-tech02b.cjs
+          npm install --prefix client --save-dev --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund --engine-strict vite@latest @vitejs/plugin-react@latest vitest@latest jsdom@latest eslint@latest globals@latest eslint-plugin-react@latest eslint-plugin-react-hooks@latest eslint-plugin-jsx-a11y@latest eslint-plugin-import@latest eslint-plugin-jest@latest
+          node -e "const p=require('./client/package.json');const l=require('./client/package-lock.json');if(p.devDependencies['react-scripts']||l.packages['node_modules/react-scripts'])process.exit(1);console.log(JSON.stringify(p.devDependencies,null,2))"
+          git add -A -- client scripts/verify-local.sh backend/tests/verify-local.test.js Dockerfile
+          git diff --cached --stat
+          git diff --cached --binary > /tmp/tech02b.patch
+      - name: Capture generated patch and candidate inputs
+        uses: actions/upload-artifact@v6
+        with:
+          name: tech02b-generated-patch
+          path: /tmp/tech02b.patch
+          retention-days: 14
+      - name: Record candidate blob manifest
+        run: |
+          node scripts/tech02b-manifest.cjs
+  verify:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['26.15.0','24.24.0']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: tech02b-generated-patch
+          path: /tmp/tech02b
+      - run: git apply --index /tmp/tech02b/tech02b.patch
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix client --engine-strict
+      - name: Strict verification and synthetic environment exposure
+        env:
+          REACT_APP_NAME: EQUITYSAAR_PUBLIC_FIXTURE_02B
+          VITE_EQUITYSAAR_FORBIDDEN: EQUITYSAAR_PRIVATE_FIXTURE_02B
+          REACT_APP_EQUITYSAAR_FORBIDDEN: EQUITYSAAR_PRIVATE_FIXTURE_02B
+        run: |
+          npm run verify:local
+          grep -R -q EQUITYSAAR_PUBLIC_FIXTURE_02B client/build
+          if grep -R -q EQUITYSAAR_PRIVATE_FIXTURE_02B client/build; then exit 1; fi
+          if grep -R -q '/design-system' client/build; then exit 1; fi
+          npm run test:proxy --prefix client
+          git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
+      - name: Full and production dependency audit evidence
+        if: always()
+        run: |
+          for dir in . client; do
+            (cd "$dir" && npm audit --package-lock-only --json) || true
+            (cd "$dir" && npm audit --package-lock-only --omit=dev --json) || true
+          done
+  container:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: tech02b-generated-patch
+          path: /tmp/tech02b
+      - run: git apply --index /tmp/tech02b/tech02b.patch
+      - run: docker build --tag equitysaar-vite-candidate .
+      - run: docker run --rm --network none --entrypoint sh equitysaar-vite-candidate -ec 'test "$(node --version)" = "v26.15.0"; test -s client/build/index.html; node --check backend/server.js'
