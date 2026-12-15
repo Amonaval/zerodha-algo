@@ -1,5 +1,10 @@
 # UI transformation implementation log
 
+## TECH05A/B — bounded closure (15 Dec 2026)
+
+At [5b0f27c](https://github.com/Amonaval/zerodha-algo/commit/5b0f27c677a5511b44fe6f75ebee1d4d3be28f71), [application 49589183602](https://github.com/Amonaval/zerodha-algo/actions/runs/49589183602), [dependency/SBOM 49589183552](https://github.com/Amonaval/zerodha-algo/actions/runs/49589183552) and [container 49589183615](https://github.com/Amonaval/zerodha-algo/actions/runs/49589183615) all succeeded. Both Node matrices, lint, incremental typecheck, 53 frontend tests, backend suite, build, offline container and all seven Chromium scenarios passed. Browser job 152701467124 verifies paper buy/edit/close/delete/reload with ₹14 realized P&L and ambiguous mode response failing closed then recovering on reconfirmation. The latter is an endpoint simulation, not a real server live-mode switch. Existing financial service and isolated profile restore evidence retained. Maintenance proposal documented; Dependabot not enabled. TECH05A/B bounded modernization scope closed. Full financial parity beyond tested cases, real provider/multi-user isolation, snapshot/Mongo/vault/key/host recovery and pilot acceptance remain MU02/03/QA03 release gates. No live data or provider calls, settings mutation or deployment. Next MU01B source-only preparation.
+
+
 ## Product-first transition / TECH05 acceptance extension
 
 Baseline 1bbed04: application 49585834756, dependency 49585834739 and container 49585834764 all completed successfully. User approved product-first sequencing. Added bounded virtual journal browser lifecycle and simulated ambiguous mode transition tests; real server stays demo-locked, external connections prohibited. Maintenance proposal recorded in security guide; no settings change. New CI pending; do not claim browser acceptance until green. Full real provider/multi-user switching and recovery remain later release gates.
