@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## TECH04C — boundary checkpoint (source, verification pending)
+
+Baseline b073f88: application CI 49575859568 passed both Node matrices and isolated Docker artifact check. Audit 49575859585 reports root production 9 (2 critical, 1 high, 6 moderate) and client production 0; MongoDB SRV advisory GHSA-qmhq-mh7j-xr7c and Mongoose dependency path remain release blockers. Added request-generation/identity guard and isolated tests to prevent stale Axios responses from signing out or updating a newer session. Read-only branch CI preflight resolves an exact TanStack Query lock and inspects the supported MongoDB/Mongoose fix; no dependency promotion, cache migration, cloud changes or mission closure yet.
+
 ## TECH04B — declarative navigation
 
 TECH04A b9b1cee8b1bdcd8fac2da369bb66fcaf5dbb6bf7 passed [verify 49574598088](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598088) and [audit 49574598193](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598193).

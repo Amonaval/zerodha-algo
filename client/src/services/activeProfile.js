@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { isTrustedApiRequest } from './apiTrust';
+import { createRequestScope } from './requestScope';
 
 // Active profile for this browser (localStorage).
 // Dev builds fall back to 'amol' until you sign out; production builds always require sign-in.
@@ -11,12 +12,16 @@ export const getActiveProfile = () => {
   if (!import.meta.env.PROD && !localStorage.getItem('signedOut')) return 'amol';
   return null;
 };
+const requestScope = createRequestScope(() => ({ profile: getActiveProfile(), token: localStorage.getItem('profileToken') }));
+
 export const setActiveProfile = (name, token) => {
+  requestScope.invalidate();
   localStorage.setItem('activeProfile', name);
   if (token) localStorage.setItem('profileToken', token); else localStorage.removeItem('profileToken');
   localStorage.removeItem('signedOut');
 };
 export const clearActiveProfile = () => {
+  requestScope.invalidate();
   localStorage.removeItem('activeProfile');
   localStorage.removeItem('profileToken');
   localStorage.setItem('signedOut', '1');
@@ -27,15 +32,21 @@ const trustedRequest = config => isTrustedApiRequest(
   config, window.location.href, !import.meta.env.PROD, request => axios.getUri(request)
 );
 axios.interceptors.request.use((config) => {
+  if (!trustedRequest(config)) return config;
+  requestScope.capture(config);
   const token = localStorage.getItem('profileToken');
-  if (token && trustedRequest(config)) {
+  if (token) {
     config.headers = config.headers || {};
     config.headers['X-Profile-Token'] = token;
     config.headers['X-Profile'] = localStorage.getItem('activeProfile') || '';
   }
   return config;
-});
-axios.interceptors.response.use(r => r, (err) => {
+}, undefined, { synchronous: true });
+axios.interceptors.response.use(r => {
+  if (!requestScope.isCurrent(r.config)) throw new axios.CanceledError('Session changed');
+  return r;
+}, (err) => {
+  if (!requestScope.isCurrent(err.config)) return Promise.reject(new axios.CanceledError('Session changed'));
   if (err.response?.status === 401 && err.response?.data?.code === 'profile_auth' && trustedRequest(err.config) && localStorage.getItem('activeProfile')) {
     clearActiveProfile();
     window.location.assign('/');
