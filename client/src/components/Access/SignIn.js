@@ -47,9 +47,10 @@ export default function SignIn({ onDone, inline = false }) {
   const needsCodeText = cfg.needsCode ? ' and invite code' : '';
   const form = (
     <Box component="form" onSubmit={submit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Typography variant="h5" fontWeight="bold">Algo-X</Typography>
+      <Typography variant="caption" color="primary.main" fontWeight={700}>ALGO-X / INVESTMENT INTELLIGENCE</Typography>
+      <Typography variant="h4" component="h1">Your stocks. Your daily briefing.</Typography>
       <Typography variant="body2" color="text.secondary">
-        Daily stock intelligence for your own watchlist. Sign in with your name{needsCodeText}, or explore instantly as a guest.
+        Sign in with your name{needsCodeText}{cfg.guestEnabled ? ', or explore as a guest' : ''}.
         New name = new account; an existing name signs you back in.
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
@@ -58,7 +59,7 @@ export default function SignIn({ onDone, inline = false }) {
       {cfg.needsCode && <TextField label="Invite code" value={code} onChange={e => setCode(e.target.value)} size="small" required type="password" />}
       <FormControlLabel control={<Checkbox checked={sample} onChange={e => setSample(e.target.checked)} />}
         label="Start with a sample watchlist (new accounts)" />
-      <Button type="submit" variant="contained" disabled={busy || !name || (cfg.needsCode && !code) || !cfg.signupEnabled}>Continue</Button>
+      <Button type="submit" variant="contained" disabled={busy || !name.trim() || (cfg.needsCode && !code) || !cfg.signupEnabled}>{busy ? "Please wait…" : "Continue"}</Button>
       {cfg.guestEnabled && (
         <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
       )}
@@ -69,8 +70,8 @@ export default function SignIn({ onDone, inline = false }) {
   );
   if (inline) return form;
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-      <Paper sx={{ p: 4, maxWidth: 420, width: '100%' }}>{form}</Paper>
+    <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, maxWidth: 440, width: '100%' }}>{form}</Paper>
     </Box>
   );
 }

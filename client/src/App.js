@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -17,7 +17,10 @@ import {
   Chip,
   Tooltip,
   Divider,
-  Collapse
+  Collapse,
+  IconButton,
+  Button,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -37,7 +40,12 @@ import {
   AccountBalance as PortfolioIcon,
   Analytics,
   ExpandMore,
-  ExpandLess
+  ExpandLess,
+  Menu as MenuIcon,
+  ChevronLeft,
+  LightMode,
+  DarkMode,
+  Logout,
 } from '@mui/icons-material';
 import { ListSubheader } from '@mui/material';
 
@@ -66,12 +74,22 @@ import apiService from './services/api.service';
 import { createAlgoTheme } from './design-system/theme';
 import Playground from './design-system/Playground';
 
-const drawerWidth = 240;
+const expandedWidth = 232;
+const railWidth = 64;
 
-const theme = createAlgoTheme();
 
 function App() {
   const activeProfile = getActiveProfile();
+  const mobile = useMediaQuery('(max-width:899.95px)');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [compact, setCompact] = useState(() => localStorage.getItem('algox.nav.compact') === 'true');
+  const [colorMode, setColorMode] = useState(() => localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');
+  const theme = useMemo(() => createAlgoTheme(colorMode), [colorMode]);
+  const toggleTheme = () => { const next = colorMode === 'dark' ? 'light' : 'dark'; localStorage.setItem('algox.colorMode', next); setColorMode(next); };
+  const toggleRail = () => { localStorage.setItem('algox.nav.compact', String(!compact)); setCompact(!compact); };
+  const rail = compact && !mobile;
+  const drawerWidth = rail ? railWidth : expandedWidth;
+  const [modeConfirmed, setModeConfirmed] = useState(false);
   const [tickerStatus, setTickerStatus] = useState('disconnected');
   const [advancedOpen, setAdvancedOpen] = useState(() =>
     ['/strategies', '/backtest', '/journal', '/trades', '/attribution', '/dashboard'].includes(window.location.pathname)
@@ -107,16 +125,17 @@ function App() {
         const serverEnabled = res.data.enabled;
         setDemoMode(serverEnabled);
         setModeLocked(!!res.data.locked);
+        setModeConfirmed(true);
         localStorage.setItem('demoMode', serverEnabled);
       })
       .catch(() => {});
 
     // Browser notifications for scanner matches
-    if (Notification.permission === 'default') {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
     socketService.on('scanner:new_match', (match) => {
-      if (Notification.permission === 'granted') {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         new Notification(`📡 Scanner: ${match.symbol}`, {
           body: `${match.templateName} — RSI ${match.rsi?.toFixed(1) ?? '—'} | Vol ${match.volumeVsAvg?.toFixed(1) ?? '—'}×`,
           icon: '/favicon.ico',
@@ -129,7 +148,7 @@ function App() {
   }, []);
 
   const toggleDemoMode = async () => {
-    if (modeLocked) { window.alert('This server runs in a fixed mode (sample data). Mode switching is disabled here.'); return; }
+    if (modeLocked || !modeConfirmed) return;
     const next = !demoMode;
     try {
       await apiService.setDemoMode(next);
@@ -192,6 +211,7 @@ function App() {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
+        <Box sx={{ position: "fixed", top: 12, right: 12, zIndex: 1 }}><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === "dark" ? <LightMode /> : <DarkMode />}</IconButton></Box>
         <SignIn />
       </ThemeProvider>
     );
@@ -202,127 +222,58 @@ function App() {
       <CssBaseline />
       <Router>
         <Box sx={{ display: 'flex' }}>
-          <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
-            <Toolbar>
-              <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1, fontWeight: 'bold', letterSpacing: 0.5 }}>
-                Algo-X
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Tooltip title="Signed in as this profile. Click to sign out / switch profile.">
-                  <Chip label={activeProfile} size="small" variant="outlined"
-                    onClick={() => { clearActiveProfile(); window.location.reload(); }}
-                    sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.4)', cursor: 'pointer' }} />
-                </Tooltip>
-                <Tooltip title={demoMode ? 'Demo mode ON — using mock data. Click to switch to live.' : 'Live mode — click to enable mock/demo data.'}>
-                  <Chip
-                    label={demoMode ? '⚡ DEMO' : 'LIVE'}
-                    size="small"
-                    onClick={toggleDemoMode}
-                    sx={{
-                      cursor: 'pointer',
-                      bgcolor: demoMode ? 'warning.dark' : 'transparent',
-                      border: demoMode ? 'none' : '1px solid rgba(255,255,255,0.3)',
-                      color: 'white',
-                      fontWeight: 'bold',
-                      fontSize: '0.72rem',
-                      '&:hover': { opacity: 0.85 }
-                    }}
-                  />
-                </Tooltip>
-                {vixData && (
-                  <Tooltip title={`India VIX — ${vixData.condition || 'NORMAL'}`}>
-                    <Chip
-                      label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`}
-                      size="small"
-                      sx={{
-                        bgcolor: vixData.vix >= 25
-                          ? 'error.dark'
-                          : vixData.vix >= 20
-                          ? 'warning.dark'
-                          : vixData.vix >= 15
-                          ? '#1565c0'
-                          : 'success.dark',
-                        color: 'white',
-                        fontWeight: 'bold',
-                        fontSize: '0.75rem'
-                      }}
-                    />
-                  </Tooltip>
-                )}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Box
-                    sx={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      backgroundColor: tickerStatus === 'connected' ? 'success.main' : 'error.main'
-                    }}
-                  />
-                  <Typography variant="body2">
-                    {tickerStatus === 'connected' ? 'Live' : 'Disconnected'}
-                  </Typography>
-                </Box>
+          <AppBar position="fixed" sx={{ zIndex: t => mobile ? t.zIndex.appBar : t.zIndex.drawer + 1 }}>
+            <Toolbar disableGutters sx={{ px: { xs: 1.5, sm: 2.5 }, gap: 1, minHeight: 60 }}>
+              <IconButton aria-label={mobile ? 'Open navigation' : rail ? 'Expand navigation' : 'Collapse navigation'} onClick={mobile ? () => setMobileOpen(true) : toggleRail}>
+                {mobile || rail ? <MenuIcon /> : <ChevronLeft />}
+              </IconButton>
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>Algo-X</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
+              <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
+                <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked} onClick={modeConfirmed && !modeLocked ? toggleDemoMode : undefined} /></span>
+              </Tooltip>
+              {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
+              <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
+              <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
+              <Tooltip title={`Sign out of ${activeProfile}`}><IconButton aria-label="Sign out" onClick={() => { clearActiveProfile(); window.location.reload(); }}><Logout /></IconButton></Tooltip>
             </Toolbar>
           </AppBar>
-
-          <Drawer
-            variant="permanent"
-            sx={{
-              width: drawerWidth,
-              flexShrink: 0,
-              [`& .MuiDrawer-paper`]: { width: drawerWidth, boxSizing: 'border-box' },
-            }}
-          >
-            <Toolbar />
-            <Box sx={{ overflow: 'auto' }}>
-              <List dense>
+          <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
+            sx={{ width: mobile ? 0 : drawerWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' } }}>
+            {!mobile && <Toolbar />}
+            <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
+              {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">Algo-X</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
+              {!rail && <Typography variant="caption" color="text.secondary" sx={{ px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
+              <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
-                    {section.header && (
-                      <ListSubheader
-                        onClick={section.collapsible ? () => setAdvancedOpen(o => !o) : undefined}
-                        sx={{
-                          bgcolor: 'transparent', lineHeight: '28px', fontSize: '0.65rem', letterSpacing: 1.2, mt: si > 0 ? 0.5 : 0,
-                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                          cursor: section.collapsible ? 'pointer' : 'default',
-                        }}
-                      >
-                        {section.header}
-                        {section.collapsible && (advancedOpen ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />)}
-                      </ListSubheader>
-                    )}
-                    <Collapse in={!section.collapsible || advancedOpen} timeout="auto" unmountOnExit={false}>
-                    {section.items.map((item) => (
-                      <ListItem key={item.text} disablePadding>
-                        <ListItemButton
-                          component={item.soon ? 'div' : Link}
-                          to={item.soon ? undefined : item.path}
-                          disabled={item.soon}
-                          sx={{ opacity: item.soon ? 0.45 : 1, py: 0.6 }}
-                        >
-                          <ListItemIcon sx={{ minWidth: 36, '& svg': { fontSize: '1.1rem' } }}>{item.icon}</ListItemIcon>
-                          <ListItemText
-                            primary={item.text}
-                            primaryTypographyProps={{ fontSize: '0.85rem' }}
-                          />
-                          {item.soon && (
-                            <Chip label="soon" size="small" sx={{ fontSize: '0.6rem', height: 16, px: 0 }} />
-                          )}
-                        </ListItemButton>
-                      </ListItem>
-                    ))}
+                    {section.header && !rail && (section.collapsible ?
+                      <Button fullWidth size="small" color="inherit" aria-expanded={advancedOpen} endIcon={advancedOpen ? <ExpandLess /> : <ExpandMore />} onClick={() => setAdvancedOpen(o => !o)} sx={{ justifyContent: 'space-between', color: 'text.secondary', fontSize: '.75rem' }}>{section.header}</Button> :
+                      <ListSubheader disableSticky sx={{ bgcolor: 'transparent', lineHeight: '28px', fontSize: '.72rem', color: 'text.secondary', px: 1 }}>{section.header}</ListSubheader>)}
+                    <Collapse in={rail || !section.collapsible || advancedOpen} timeout="auto">
+                      {section.items.map(item => (
+                        <ListItem key={item.path} disablePadding sx={{ mb: .25 }}>
+                          <Tooltip title={rail ? item.text : ''} placement="right">
+                            <ListItemButton component={NavLink} to={item.path} end aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
+                              sx={{ minHeight: 38, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
+                              <ListItemIcon sx={{ minWidth: rail ? 0 : 32, color: 'text.secondary', '& svg': { fontSize: '1.15rem' } }}>{item.icon}</ListItemIcon>
+                              {!rail && <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: '.82rem', fontWeight: 'inherit' }} />}
+                            </ListItemButton>
+                          </Tooltip>
+                        </ListItem>
+                      ))}
                     </Collapse>
-                    {si < navSections.length - 1 && <Divider sx={{ my: 0.5 }} />}
+                    {si < navSections.length - 1 && <Divider sx={{ my: 1 }} />}
                   </React.Fragment>
                 ))}
               </List>
             </Box>
           </Drawer>
-
-          <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
+          <Box component="main" id="main-content" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
             <Toolbar />
-            <Container maxWidth="xl">
+            <Container maxWidth="xl" disableGutters>
               <PageHelp />
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />
@@ -344,7 +295,7 @@ function App() {
                 {process.env.NODE_ENV !== "production" && <Route path="/design-system" element={<Playground />} />}
               </Routes>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
-                Market intelligence for research. Not investment advice. Free-feed data may be ~15 minutes delayed.
+                Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
                 {FEEDBACK_URL && (
                   <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')} style={{ color: 'inherit' }}>Send feedback</a></>
                 )}
