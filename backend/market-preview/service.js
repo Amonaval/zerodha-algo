@@ -1,6 +1,7 @@
 'use strict';
 // Approved operator-supplied EOD observations only. No network, legacy profiles or broker tokens.
 const fs=require('node:fs/promises');
+const {validateEvents,projectEvents}=require('./events');
 const MAX_BYTES=2*1024*1024;
 const SYMBOL=/^[A-Z0-9&-]{1,20}$/;
 const INDEXES=new Set(['NIFTY50','NIFTYMIDCAP100','NIFTYSMALLCAP100']);
@@ -31,11 +32,11 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
   // Calendar/rights are not inferred. Treat aged bundles as historical regardless of asserted session.
   const ageDays=(Date.parse(istDate(now))-Date.parse(raw.session))/86400000;
   const stale=raw.session!==raw.expectedSession||ageDays>3;
-  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices};
+  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices,events:validateEvents(raw.events,{synthetic,referenceDate:istDate(now)})};
 }
 function project(snapshot,symbols){
   const wanted=new Set(symbols);
-  return {...snapshot,stocks:snapshot.stocks.filter(row=>wanted.has(row.symbol))};
+  return {...snapshot,stocks:snapshot.stocks.filter(row=>wanted.has(row.symbol)),events:projectEvents(snapshot.events,wanted)};
 }
 function configureMarketPreview(env){
   if(env.HOSTED_EOD_FILE===undefined&&!env.HOSTED_EOD_APPROVED_ACK)return null;

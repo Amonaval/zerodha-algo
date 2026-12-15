@@ -37,6 +37,10 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   const attention=today.getByRole('region',{name:'What matters today'});
   await expect(attention.getByText('INFY',{exact:true})).toBeVisible();
   await expect(attention.getByText(/2.5× the previous 20-session average/)).toBeVisible();
+  const events=today.getByRole('region',{name:'Company developments'});
+  await expect(events.getByText('Sample business disclosure for review')).toBeVisible();
+  await expect(events.getByText('Sample upcoming results meeting')).toBeVisible();
+  await expect(events.getByRole('link',{name:'Original exchange source'})).toHaveCount(0);
   await today.getByRole('button',{name:'Not followed',exact:true}).click();
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await today.getByRole('button',{name:'Track INFY from Today'}).click();

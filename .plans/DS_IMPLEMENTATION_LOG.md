@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## VALUE03 — company developments
+Optional approved bundle events with explicit supplied coverage, bounded recent/upcoming windows, original allowlisted HTTPS NSE/BSE source links, and account-universe projection. Invalid/missing event block fails independently of prices. Synthetic event links suppressed. Added source validation and browser assertions; no automatic exchange fetching, no claim of exhaustive coverage. CI pending.
+
 ## VALUE02 — What matters today
 Rule-based descriptive close move (>=3% absolute) and volume (>=2x verified supplied 20-session baseline) observations, exact threshold checks, dual-observation then owned-stock priority, top five with expansion, explicitly incomplete price/volume coverage, no prediction/causality claims. Fixture volume and threshold tests added; CI pending.
 
