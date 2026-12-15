@@ -18,7 +18,8 @@ const { computeMarketState } = require('../utils/market-state');
 
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
 // Demo and live snapshots are kept apart so sample candles can never reach live users.
-const snapDir = () => path.join(__dirname, '../../data/snapshots', isDemoMode() ? 'demo' : 'live');
+const snapDir = (demo = isDemoMode()) => path.join(__dirname, '../../data/snapshots', demo ? 'demo' : 'live');
+const { SerialQueue } = require('../utils/serial-queue');
 const KEEP_FILES = 14;
 const CONCURRENCY = 4;
 const MIN_CANDLES = 30;
@@ -34,7 +35,7 @@ function writeAtomic(file, obj) {
 }
 
 class SnapshotService {
-  constructor() { this._running = null; }
+  constructor() { this._running = new Map(); this._queue = new SerialQueue(); }
 
   /** Union of all profiles' default-watchlist symbols. */
   getAllWatchlistSymbols() {
@@ -53,18 +54,19 @@ class SnapshotService {
   }
 
   /** Newest snapshot on disk, or null. */
-  getLatest() {
-    if (!fs.existsSync(snapDir())) return null;
-    const files = fs.readdirSync(snapDir()).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+  getLatest(demo = isDemoMode()) {
+    const dir = snapDir(demo);
+    if (!fs.existsSync(dir)) return null;
+    const files = fs.readdirSync(dir).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
     if (!files.length) return null;
-    try { return JSON.parse(fs.readFileSync(path.join(snapDir(), files[files.length - 1]), 'utf8')); }
+    try { return JSON.parse(fs.readFileSync(path.join(dir, files[files.length - 1]), 'utf8')); }
     catch (err) { logger.warn(`[Snapshot] unreadable ${files[files.length - 1]}: ${err.message}`); return null; }
   }
 
-  async _fetchEntry(symbol) {
+  async _fetchEntry(symbol, demo) {
     let candles;
     let source;
-    if (isDemoMode()) {
+    if (demo) {
       candles = mockService.getHistoricalOHLCV(symbol, 180);
       source = 'demo';
     } else {
@@ -112,46 +114,56 @@ class SnapshotService {
    * previous entry. Returns the written snapshot.
    */
   refresh(symbols) {
-    if (this._running) return this._running;           // coalesce concurrent calls
-    this._running = this._refresh(symbols).finally(() => { this._running = null; });
-    return this._running;
+    const demo = isDemoMode();
+    const targets = symbols ? [...new Set(symbols)].sort() : null;
+    const key = JSON.stringify([demo, targets]);
+    if (this._running.has(key)) return this._running.get(key);
+    const p = this._queue.run(demo ? 'demo' : 'live', async () => {
+      // Capture the data mode for the whole operation; never write into the other mode's directory.
+      if (demo !== isDemoMode()) throw new Error('Snapshot mode changed before refresh');
+      return this._refresh(targets, demo);
+    }).finally(() => this._running.delete(key));
+    this._running.set(key, p);
+    return p;
   }
 
-  async _refresh(symbols) {
-    const targets = symbols || this.getAllWatchlistSymbols();
-    const prev = this.getLatest();
+  async _refresh(symbols, demo) {
+    const targets = [...new Set(symbols || this.getAllWatchlistSymbols())].filter(s => typeof s === 'string' && /^[A-Z0-9&-]{1,20}$/.test(s));
+    const prev = this.getLatest(demo);
     const entries = { ...(prev?.symbols || {}) };
-    const failed = [];
-    const notFound = [];
-
+    const failed = new Set(prev?.failed || []);
+    const invalid = new Set(prev?.invalid || []);
     const queue = [...targets];
     const worker = async () => {
       while (queue.length) {
         const sym = queue.shift();
-        try { entries[sym] = await this._fetchEntry(sym); }
-        catch (err) { (err.notFound ? notFound : failed).push(sym); logger.warn(`[Snapshot] ${sym}: ${err.message}`); }
+        try {
+          entries[sym] = await this._fetchEntry(sym, demo);
+          failed.delete(sym); invalid.delete(sym);
+        } catch (err) {
+          if (err.notFound) { invalid.add(sym); failed.delete(sym); }
+          else { failed.add(sym); invalid.delete(sym); }
+          logger.warn(`[Snapshot] ${sym}: ${err.notFound ? 'not found' : 'provider or data unavailable'}`);
+        }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
-
-    // Drop symbols nobody watches any more (only on a full refresh).
+    await Promise.all(Array.from({length: Math.min(CONCURRENCY,targets.length)},worker));
     if (!symbols) {
       const wanted = new Set(targets);
-      Object.keys(entries).forEach(s => { if (!wanted.has(s)) delete entries[s]; });
+      Object.keys(entries).forEach(s=>{if(!wanted.has(s))delete entries[s];});
+      for (const set of [failed,invalid]) for (const sym of set) if(!wanted.has(sym))set.delete(sym);
     }
-
-    const snap = { date: istDate(), generatedAt: new Date().toISOString(), failed, symbols: entries };
-    Object.defineProperty(snap, 'notFound', { value: notFound, enumerable: false });
-    writeAtomic(path.join(snapDir(), `${snap.date}.json`), snap);
-    this._prune();
-    logger.info(`[Snapshot] ${Object.keys(entries).length} symbols, ${failed.length} failed`);
+    const snap = {date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
+    const dir=snapDir(demo);
+    writeAtomic(path.join(dir,`${snap.date}.json`),snap);
+    this._prune(dir);
+    logger.info(`[Snapshot] ${Object.keys(entries).length} symbols, ${failed.size} failed, ${invalid.size} invalid`);
     return snap;
   }
 
-  _prune() {
-    const files = fs.readdirSync(snapDir()).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
-    files.slice(0, Math.max(0, files.length - KEEP_FILES))
-      .forEach(f => fs.unlinkSync(path.join(snapDir(), f)));
+  _prune(dir) {
+    const files=fs.readdirSync(dir).filter(f=>/^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+    files.slice(0,Math.max(0,files.length-KEEP_FILES)).forEach(f=>fs.unlinkSync(path.join(dir,f)));
   }
 
   /**
@@ -159,9 +171,12 @@ class SnapshotService {
    * doesn't exist; any other fetch failure is swallowed (symbol shows as "pending").
    */
   async ensureSymbol(symbol) {
-    if (this.getLatest()?.symbols?.[symbol]) return;
+    const demo = isDemoMode();
+    const current = this.getLatest(demo);
+    if (current?.symbols?.[symbol] && !current.invalid?.includes(symbol) && !current.failed?.includes(symbol)) return;
     const snap = await this.refresh([symbol]);
-    if (snap.notFound?.includes(symbol)) { const e = new Error(`${symbol} not found`); e.notFound = true; throw e; }
+    if (demo !== isDemoMode()) throw new Error('Snapshot mode changed');
+    if (snap.invalid?.includes(symbol)) { const e = new Error(`${symbol} not found`); e.notFound = true; throw e; }
   }
 }
 
