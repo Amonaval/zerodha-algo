@@ -53,7 +53,8 @@ import { ListSubheader } from '@mui/material';
 import PageHelp from './components/Help/PageHelp';
 import socketService from './services/socket.service';
 import SignIn from './components/Access/SignIn';
-import { getActiveProfile, clearActiveProfile } from './services/activeProfile';
+import { getActiveProfile, clearActiveProfile, invalidateActiveRequests } from './services/activeProfile';
+import { PrivateQueryProvider } from './services/PrivateQueryProvider';
 import { track, FEEDBACK_URL } from './services/usage';
 import apiService from './services/api.service';
 import { APP_NAME } from './design-system/brand';
@@ -101,6 +102,8 @@ function App() {
   const rail = compact && !mobile;
   const drawerWidth = rail ? railWidth : expandedWidth;
   const [modeConfirmed, setModeConfirmed] = useState(false);
+  const [modeError, setModeError] = useState(false);
+  const [switchingMode, setSwitchingMode] = useState(false);
   const [operatingMode, setOperatingMode] = useState(null);
   const [tickerStatus, setTickerStatus] = useState('disconnected');
   const [advancedOpen, setAdvancedOpen] = useState(() =>
@@ -140,9 +143,10 @@ function App() {
         setDemoMode(serverEnabled);
         setModeLocked(!!res.data.locked);
         setModeConfirmed(true);
+        setModeError(false);
         localStorage.setItem('demoMode', serverEnabled);
       })
-      .catch(() => {});
+      .catch(() => setModeError(true));
 
     // Browser notifications for scanner matches
     socketService.on('scanner:new_match', (match) => {
@@ -158,9 +162,22 @@ function App() {
     return () => { socketService.disconnect(); };
   }, [activeProfile]);
 
+  useEffect(() => {
+    const onStorage = event => {
+      if (event.storageArea === localStorage && (event.key === null || ['activeProfile', 'profileToken', 'signedOut', 'demoMode'].includes(event.key))) {
+        invalidateActiveRequests();
+        window.location.reload();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const toggleDemoMode = async () => {
-    if (modeLocked || !modeConfirmed) return;
+    if (modeLocked || !modeConfirmed || switchingMode) return;
     const next = !demoMode;
+    setSwitchingMode(true);
+    invalidateActiveRequests();
     try {
       await apiService.setDemoMode(next);
       setDemoMode(next);
@@ -168,12 +185,20 @@ function App() {
       // Reload the page so all components re-fetch with the new mode
       window.location.reload();
     } catch (err) {
+      setSwitchingMode(false);
       console.error('Failed to toggle demo mode:', err);
       window.alert(err.response?.data?.error
         ? `Could not switch mode: ${err.response.data.error}`
         : 'Could not switch mode - the backend is not reachable. Start it with "npm run dev" (port 5000) and try again.');
     }
   };
+
+  const queryMode = modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
+  const privateRoute = element => queryMode !== 'unknown' ? element : (
+    <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => window.location.reload()}>Retry</Button>}>
+      {modeError ? 'Could not confirm the server data mode. Retry before loading private data.' : 'Confirming data mode…'}
+    </Alert>
+  );
 
   const navSections = [
     {
@@ -244,7 +269,7 @@ function App() {
                 <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
               <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
-                <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked} onClick={modeConfirmed && !modeLocked ? toggleDemoMode : undefined} /></span>
+                <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
               </Tooltip>
               {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
               <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
@@ -289,9 +314,10 @@ function App() {
               <MarketModeNotice mode={operatingMode} />
               <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
+              <PrivateQueryProvider key={JSON.stringify([activeProfile, queryMode])} subject={activeProfile} mode={queryMode}>
               <Routes>
-                <Route path="/" element={<IntelligenceHome />} />
-                <Route path="/my-stocks" element={<MyStocks />} />
+                <Route path="/" element={privateRoute(<IntelligenceHome />)} />
+                <Route path="/my-stocks" element={privateRoute(<MyStocks />)} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/filter" element={<StockFilter />} />
                 <Route path="/strategies" element={<StrategyBuilder />} />
@@ -304,10 +330,11 @@ function App() {
                 <Route path="/journal" element={<TradeJournal />} />
                 <Route path="/backtest" element={<Backtest />} />
                 <Route path="/opportunities" element={<OpportunityRanking />} />
-                <Route path="/portfolio" element={<PortfolioIntelligence />} />
+                <Route path="/portfolio" element={privateRoute(<PortfolioIntelligence />)} />
                 <Route path="/attribution" element={<Attribution />} />
                 {!import.meta.env.PROD && <Route path="/design-system" element={<Playground />} />}
               </Routes>
+              </PrivateQueryProvider>
               </Suspense>
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.

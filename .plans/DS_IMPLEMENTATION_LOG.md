@@ -1,8 +1,10 @@
 # UI transformation implementation log
 
-## TECH04C — boundary checkpoint (source, verification pending)
+## TECH04C — session-scoped server state
 
-Baseline b073f88: application CI 49575859568 passed both Node matrices and isolated Docker artifact check. Audit 49575859585 reports root production 9 (2 critical, 1 high, 6 moderate) and client production 0; MongoDB SRV advisory GHSA-qmhq-mh7j-xr7c and Mongoose dependency path remain release blockers. Added request-generation/identity guard and isolated tests to prevent stale Axios responses from signing out or updating a newer session. Read-only branch CI preflight resolves an exact TanStack Query lock and inspects the supported MongoDB/Mongoose fix; no dependency promotion, cache migration, cloud changes or mission closure yet.
+Baseline b073f88: application CI 49575859568 passed both Node matrices and isolated Docker artifact check. Audit 49575859585 reports root production 9 (2 critical, 1 high, 6 moderate) and client production 0; MongoDB SRV advisory GHSA-qmhq-mh7j-xr7c and Mongoose dependency path remain release blockers. Added request-generation/identity guard and isolated tests to prevent stale Axios responses from signing out or updating a newer session. Read-only branch CI preflight resolves an exact TanStack Query lock and inspects the supported MongoDB/Mongoose fix; no cloud changes. Checkpoint 767c6f3 passed application CI 49578639582 and audit 49578639605; preflight 49578639691 passed strict client install, lint, 44 tests and build with Query 5.108.7; generated manifest and lock blob hashes matched exactly. Registry confirms Mongoose 9.13.5 depends on MongoDB ~7.9, outside the affected range. Mongoose upgrade remains subject to compatibility tests.
+
+Source migration: exact Query 5.108.7 lock promoted; scoped private reads in Today (including details), My Stocks and portfolio/holdings; confirmed write replacement and related invalidation; unknown mode blocks private reads; logout/mode/cross-tab boundaries clear and cancel caches. Existing routes, financial calculations and stored data unchanged. New query tests cover deduplication, cancellation, late responses, key isolation, auth retries, unknown mode and write invalidation. Full application CI and browser regression on this source revision pending; do not mark TECH04C verified until gates pass.
 
 ## TECH04B — declarative navigation
 

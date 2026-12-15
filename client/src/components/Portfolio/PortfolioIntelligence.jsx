@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -12,7 +12,7 @@ import {
 import apiService from '../../services/api.service';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
-import { getActiveProfile } from '../../services/activeProfile';
+import { usePrivateQuery } from '../../services/PrivateQueryProvider';
 
 const HEALTH_CONFIG = {
   URGENT: { color: 'error',   label: 'URGENT', icon: <Warning sx={{ fontSize: 14 }} />,       chip: 'error'   },
@@ -103,24 +103,15 @@ function HoldingRow({ h }) {
 }
 
 export default function PortfolioIntelligence() {
-  const [data, setData]       = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError]     = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const res = await apiService.get(`/portfolio/intelligence?profile=${getActiveProfile()}`);
-      if (res.data?.success) setData(res.data.data);
-      else setError(res.data?.message || 'Failed to load');
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Server error');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const query = usePrivateQuery('portfolio', {}, async ({ signal, subject }) => {
+    const res = await apiService.get('/portfolio/intelligence', { profile: subject }, { signal, timeout: 20000 });
+    if (!res.data?.success) throw new Error(res.data?.message || 'Failed to load');
+    return res.data.data ?? null;
+  });
+  const data = query.data ?? null;
+  const loading = query.isFetching;
+  const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
+  const load = () => { void query.refetch(); };
 
   const { summary, holdings = [], sectors = [], correlations = [] } = data || {};
 
@@ -136,7 +127,7 @@ export default function PortfolioIntelligence() {
         </Alert>
       )}
 
-      <HoldingsEditor onChange={load} />
+      <HoldingsEditor />
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, Chip, Divider,
   Button, Alert, Skeleton, Paper, Collapse, Tooltip, List, ListItem,
@@ -12,7 +12,8 @@ import {
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router';
 import apiService from '../../services/api.service';
-import { getActiveProfile } from '../../services/activeProfile';
+import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
+import { invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import BrokerConnection from '../Settings/BrokerConnection';
 import { PageHeader, MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
@@ -518,33 +519,23 @@ const OLD_CHANGE_TYPE_LABEL = {
 };
 
 function WhatChangedCard() {
-  const [data, setData]       = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const scope = usePrivateScope();
+  const [writeError, setWriteError] = useState(null);
+  const query = usePrivateQuery('changes', {}, async ({ signal }) =>
+    (await apiService.get('/changes', {}, { signal, timeout: 20000 })).data.data);
+  const data = query.data ?? null;
+  const loading = query.isFetching;
+  const error = writeError || (query.error && (query.error.response?.data?.message || 'Failed to load changes'));
+  const load = () => { setWriteError(null); void query.refetch(); };
+  const newSession = async () => {
     try {
-      const res = await apiService.get('/changes');
-      setData(res.data.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load changes');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const newSession = useCallback(async () => {
-    try {
+      setWriteError(null);
       await apiService.post('/changes/snapshot');
-      load();
+      await invalidatePrivateFeatures(scope, ['changes', 'morning-brief']);
     } catch (err) {
-      setError('Could not reset snapshot: ' + (err.response?.data?.message || err.message));
+      setWriteError('Could not reset snapshot: ' + (err.response?.data?.message || err.message));
     }
-  }, [load]);
-
-  useEffect(() => { load(); }, [load]);
+  };
 
   const changes = (data?.changes ?? []).slice(0, 5);
 
@@ -662,36 +653,23 @@ function WhatChangedCard() {
 
 export default function IntelligenceHome() {
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [showMore, setShowMore] = useState(false);
   const [showTools, setShowTools] = useState(false);
   const [reviewed, setReviewed] = useState(false);
-  const [brief, setBrief] = useState(null);
-  const [briefLoading, setBriefLoading] = useState(false);
-
-  // Legacy detail cards are fetched only when the section is opened.
-  const loadBrief = useCallback(() => {
-    setBriefLoading(true);
-    apiService.get('/morning-brief')
-      .then(r => setBrief(r.data?.data || null))
-      .catch(() => setBrief(null))
-      .finally(() => setBriefLoading(false));
-  }, []);
-  useEffect(() => { if (showMore && !brief) loadBrief(); }, [showMore, brief, loadBrief]);
-
-  const load = useCallback(() => {
-    setLoading(true);
-    setReviewed(false);
-    setError(null);
-    apiService.get('/today', { profile: getActiveProfile() }, { timeout: 20000 })
-      .then(r => { setData(r.data?.data || null); track('today_opened', { needAttention: r.data?.data?.needAttention?.length }); })
-      .catch(err => setError(err.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject }) => {
+    const response = await apiService.get('/today', { profile: subject }, { signal, timeout: 20000 });
+    if (!signal.aborted) track('today_opened', { needAttention: response.data?.data?.needAttention?.length });
+    return response.data?.data || null;
+  });
+  const briefQuery = usePrivateQuery('morning-brief', {}, async ({ signal }) =>
+    (await apiService.get('/morning-brief', {}, { signal, timeout: 20000 })).data?.data || null, showMore);
+  const data = todayQuery.data ?? null;
+  const loading = todayQuery.isFetching;
+  const error = todayQuery.error && (todayQuery.error.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.');
+  const brief = briefQuery.data ?? null;
+  const briefLoading = briefQuery.isFetching;
+  const load = () => { setReviewed(false); void todayQuery.refetch(); };
+  const loadBrief = () => { void briefQuery.refetch(); };
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });

@@ -1,11 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
   TableBody, IconButton, Collapse, CircularProgress,
 } from '@mui/material';
 import { Delete, ExpandMore, ExpandLess } from '@mui/icons-material';
 import axios from 'axios';
-import { getActiveProfile } from '../../services/activeProfile';
+import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
+import { confirmPrivateWrite } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
@@ -21,14 +22,14 @@ const MOMENTUM = {
 };
 const SIGNAL_COLOR = { positive: 'success', risk: 'error', neutral: 'default' };
 
-function Row({ item, onRemove }) {
+function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   if (item.pending) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
         <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
-        <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
+        <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
   }
@@ -46,7 +47,7 @@ function Row({ item, onRemove }) {
         <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Cached · refresh failed" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
           <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
-          <IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
+          <IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
         </TableCell>
       </TableRow>
       <TableRow>
@@ -72,32 +73,40 @@ function Row({ item, onRemove }) {
 }
 
 export default function MyStocks() {
-  const profile = getActiveProfile();
-  const [data, setData] = useState(null);
+  const scope = usePrivateScope();
+  const profile = encodeURIComponent(scope.subject);
+  const query = usePrivateQuery('watchlist', {}, async ({ signal }) =>
+    (await axios.get(`${API}/profiles/${profile}/watchlist`, { signal, timeout: 20000 })).data);
+  const data = query.data ?? null;
   const [input, setInput] = useState('');
-  const [error, setError] = useState(null);
+  const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const error = writeError || (query.error && (query.error.response?.data?.error || 'Could not load your stocks'));
 
-  const load = useCallback(async () => {
-    try { setError(null); setData((await axios.get(`${API}/profiles/${profile}/watchlist`)).data); }
-    catch (e) { setError(e.response?.data?.error || 'Could not load your stocks'); }
-  }, [profile]);
-
-  useEffect(() => { load(); }, [load]);
   useEffect(() => { track('my_stocks_opened'); }, []);
 
   const add = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || busy) return;
     setBusy(true); setError(null);
-    try { const next=(await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data; setData(next); setInput(''); track('stocks_added', { symbol: input.toUpperCase() }); if(next.symbols?.length>=5)track('watchlist_ready',{count:next.symbols.length}); }
-    catch (err) { setError(err.response?.data?.error || 'Could not add that stock'); }
-    setBusy(false);
+    try {
+      const next = (await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data;
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief'])) {
+        setInput(''); track('stocks_added', { symbol: input.toUpperCase() });
+        if (next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
+      }
+    } catch (err) { setError(err.response?.data?.error || 'Could not add that stock'); }
+    finally { setBusy(false); }
   };
 
   const remove = async (symbol) => {
-    try { setData((await axios.delete(`${API}/profiles/${profile}/watchlist/${symbol}`)).data); track('stocks_removed', { symbol }); }
-    catch (err) { setError(err.response?.data?.error || 'Could not remove that stock'); }
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const next = (await axios.delete(`${API}/profiles/${profile}/watchlist/${encodeURIComponent(symbol)}`)).data;
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief'])) track('stocks_removed', { symbol });
+    } catch (err) { setError(err.response?.data?.error || 'Could not remove that stock'); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -112,7 +121,7 @@ export default function MyStocks() {
         </Button>
       </Box>
 
-      {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <Alert severity="error" action={query.error && <Button size="small" onClick={() => { setError(null); void query.refetch(); }}>Retry</Button>} onClose={writeError ? () => setError(null) : undefined} sx={{ mb: 2 }}>{error}</Alert>}
       {!data && !error && <StatePanel kind="loading" title="Loading your watchlist" />}
 
       {data && data.symbols.length === 0 && (
@@ -129,7 +138,7 @@ export default function MyStocks() {
                 <TableCell>As of</TableCell><TableCell />
               </TableRow>
             </TableHead>
-            <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} />)}</TableBody>
+            <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy} />)}</TableBody>
           </Table>
         </FinancialTable>
       )}

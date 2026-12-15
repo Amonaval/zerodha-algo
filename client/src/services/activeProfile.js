@@ -14,14 +14,24 @@ export const getActiveProfile = () => {
 };
 const requestScope = createRequestScope(() => ({ profile: getActiveProfile(), token: localStorage.getItem('profileToken') }));
 
-export const setActiveProfile = (name, token) => {
+const invalidationListeners = new Set();
+export function subscribeSessionInvalidation(listener) {
+  invalidationListeners.add(listener);
+  return () => { invalidationListeners.delete(listener); };
+}
+export function invalidateActiveRequests() {
   requestScope.invalidate();
+  for (const listener of invalidationListeners) listener();
+}
+
+export const setActiveProfile = (name, token) => {
+  invalidateActiveRequests();
   localStorage.setItem('activeProfile', name);
   if (token) localStorage.setItem('profileToken', token); else localStorage.removeItem('profileToken');
   localStorage.removeItem('signedOut');
 };
 export const clearActiveProfile = () => {
-  requestScope.invalidate();
+  invalidateActiveRequests();
   localStorage.removeItem('activeProfile');
   localStorage.removeItem('profileToken');
   localStorage.setItem('signedOut', '1');
