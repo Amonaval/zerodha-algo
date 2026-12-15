@@ -15,7 +15,7 @@ function profile(req,res,next) {
   req.brokerProfile=name;
   next();
 }
-function allowed(req) { return Boolean(broker.settings()) && (isOwner(req) || process.env.ENABLE_MULTI_PROFILE_BROKER === 'true'); }
+function allowed(req) { return Boolean(broker.settings()) && (isOwner(req) || (process.env.ENABLE_MULTI_PROFILE_BROKER === 'true' && !req.brokerProfile.startsWith('guest-'))); }
 router.get('/status',profile,(req,res)=>{
   const enabled=allowed(req);
   res.json({success:true,enabled,...(enabled?broker.status(req.brokerProfile,broker.settings()):{state:'unavailable'})});
@@ -36,7 +36,7 @@ router.get('/callback',async(req,res)=>{
   res.clearCookie(cookieName,cookieOptions(cfg));
   const state = typeof req.query.state==='string' ? req.query.state : typeof req.query.redirect_params==='string' ? new URLSearchParams(req.query.redirect_params).get('state') : null;
   const flow=broker.consume(state,cookie);
-  if (!flow || !profiles.verify(flow.profile,flow.profileToken) || (process.env.ENABLE_MULTI_PROFILE_BROKER!=='true' && flow.profile!==process.env.OWNER_PROFILE)) return finish('invalid');
+  if (!flow || !profiles.verify(flow.profile,flow.profileToken) || (flow.profile!==process.env.OWNER_PROFILE && (process.env.ENABLE_MULTI_PROFILE_BROKER!=='true'||flow.profile.startsWith('guest-')))) return finish('invalid');
   if (typeof req.query.request_token!=='string' || !req.query.request_token || req.query.request_token.length>2048) return finish('cancelled');
   try { await broker.exchange(flow.profile,req.query.request_token,cfg); return finish('connected'); }
   catch (error) { logger.warn('Broker exchange failed:',safeError(error)); return finish('failed'); }

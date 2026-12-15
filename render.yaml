@@ -16,6 +16,18 @@ services:
         value: production
       - key: PERSIST_DIR
         value: /var/data
+      - key: REQUIRE_PERSISTENCE
+        value: "true"
+      - key: ENABLE_LEGACY_BROKER
+        value: "false"
+      - key: ENABLE_PROFILE_BROKER
+        value: "false"
+      - key: ENABLE_MULTI_PROFILE_BROKER
+        value: "false"
+      - key: ENABLE_STRATEGY_ENGINE
+        value: "false"
+      - key: ENABLE_AUTO_TRADING
+        value: "false"
       - key: DEMO_MODE        # real market data only; never silently sample data
         value: "false"
       - key: LOCK_DEMO_MODE   # users cannot flip the server to demo

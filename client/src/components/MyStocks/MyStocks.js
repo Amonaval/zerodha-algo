@@ -27,7 +27,7 @@ function Row({ item, onRemove }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" color="text.secondary">Waiting for data — will appear after the next update.</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" color="text.secondary">{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
@@ -43,7 +43,7 @@ function Row({ item, onRemove }) {
           <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
           <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
         </TableCell>
-        <TableCell><Typography variant="caption" color="text.secondary">{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography></TableCell>
+        <TableCell><Typography variant="caption" color="text.secondary">{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Cached · refresh failed" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
           <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           <IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>

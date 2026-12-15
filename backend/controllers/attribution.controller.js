@@ -3,7 +3,7 @@ const { isDemoMode } = require('../config/kite.config');
 const mockService = require('../services/mock.service');
 
 exports.getAttribution = (req, res) => {
-  const profile = req.query.profile || 'amol';
+  const profile = req.profile || req.query.profile || 'amol';
 
   if (isDemoMode()) {
     const demo = mockService.getAttributionData();
@@ -16,7 +16,7 @@ exports.getAttribution = (req, res) => {
 };
 
 exports.getOutcomes = (req, res) => {
-  const profile = req.query.profile || 'amol';
+  const profile = req.profile || req.query.profile || 'amol';
 
   if (isDemoMode()) {
     return res.json(mockService.getOutcomeAnalysis());

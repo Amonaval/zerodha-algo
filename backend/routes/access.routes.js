@@ -16,6 +16,8 @@ const logger = require('../utils/logger');
 const profileAuth = require('../middleware/profile-auth');
 
 const router = express.Router();
+const { SerialQueue } = require('../utils/serial-queue');
+const signupQueue = new SerialQueue();
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
 const NAME_RE = /^[a-z0-9_-]{2,30}$/;
 const SAMPLE_WATCHLIST = ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'SBIN'];
@@ -52,8 +54,8 @@ const track = (name, event, meta) =>
 
 // What the sign-in screen needs to know
 router.get('/access/config', (req, res) => {
-  const needsCode = inviteCodes().length > 0 || process.env.NODE_ENV === 'production';
-  res.json({ success: true, data: { needsCode, signupEnabled: inviteCodes().length > 0 || process.env.NODE_ENV !== 'production', guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
+  const needsCode = inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV === 'production';
+  res.json({ success: true, data: { needsCode, signupEnabled: inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV !== 'production', guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
 });
 
 // One-click "explore" account: no code, random name, sample watchlist, paper trading.
@@ -79,20 +81,24 @@ router.post('/access/guest', async (req, res) => {
 router.post('/access/signup', async (req, res) => {
   if (limited(req.ip)) return res.status(429).json({ success: false, message: 'Too many attempts. Try again later.' });
   const name = String(req.body?.name || '').trim().toLowerCase();
-  const ok = codeValid(req.body?.inviteCode);
+  const reserved = name === process.env.OWNER_PROFILE;
+  const ownerCode = String(process.env.OWNER_INVITE_CODE || '');
+  const given = String(req.body?.inviteCode || '');
+  const ok = reserved ? !!ownerCode && Buffer.byteLength(ownerCode) === Buffer.byteLength(given) && crypto.timingSafeEqual(Buffer.from(ownerCode),Buffer.from(given)) : codeValid(given);
   if (ok === null) return res.status(503).json({ success: false, message: 'Sign-up is not enabled on this server (no INVITE_CODES set).' });
   if (!ok) return res.status(403).json({ success: false, message: 'Invalid invite code.' });
-  if (!NAME_RE.test(name)) return res.status(400).json({ success: false, message: 'Name: 2-30 characters, letters, numbers, - or _.' });
+  if (name.startsWith('guest-') || !NAME_RE.test(name)) return res.status(400).json({ success: false, message: 'Name: 2-30 characters, letters, numbers, - or _.' });
   try {
+    await signupQueue.run(name, async () => {
     const dir = path.join(PROFILES_DIR, name);
     const exists = fs.existsSync(path.join(dir, 'config.json'));
     let token = null;
     if (exists) {
       // Existing name: only claimable if it has no token yet (legacy profile). Otherwise it belongs to whoever holds the token.
-      if (profileAuth.enabled() && profileAuth.hasToken(name)) {
+      if ((profileAuth.enabled() || reserved) && profileAuth.hasToken(name)) {
         return res.status(409).json({ success: false, message: 'That name is already taken. Choose another name. (If it is yours and you lost your browser session, ask the admin to reset it.)' });
       }
-      if (profileAuth.enabled()) token = profileAuth.issueToken(name);
+      if (profileAuth.enabled() || reserved) token = profileAuth.issueToken(name);
     } else {
       await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
       token = profileAuth.issueToken(name);
@@ -103,6 +109,7 @@ router.post('/access/signup', async (req, res) => {
     }
     await track(name, exists ? 'signed_in' : 'signed_up');
     res.json({ success: true, data: { name, token, created: !exists } });
+    });
   } catch (err) {
     logger.error('[Access] signup failed:', err.message);
     res.status(500).json({ success: false, message: 'Could not create profile.' });
@@ -114,6 +121,7 @@ router.post('/events', async (req, res) => {
   if (!NAME_RE.test(String(profile || '')) || !EVENTS.has(event) || !fs.existsSync(path.join(PROFILES_DIR, profile, 'config.json'))) {
     return res.status(400).json({ success: false });
   }
+  if (profileAuth.enabled() && (!req.profile || req.profile !== profile)) return res.status(403).json({success:false});
   const safeMeta = meta && typeof meta === 'object' && JSON.stringify(meta).length < 300 ? meta : undefined;
   await track(profile, event, safeMeta);
   res.json({ success: true });

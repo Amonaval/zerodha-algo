@@ -11,6 +11,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { tradesFile, PROFILES_DIR } = require('../utils/profile-paths');
 const snapshotService = require('./snapshot.service');
+const { SerialQueue }=require('../utils/serial-queue');
+const mutations=new SerialQueue();
 const { SECTOR_MAP } = require('../config/sector-mapping');
 
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -25,7 +27,7 @@ function capitalOf(profile) {
 
 function read(profile) {
   try { return JSON.parse(fs.readFileSync(tradesFile(profile), 'utf8')); }
-  catch (_) { return []; }
+  catch (err) { if(err.code==='ENOENT')return []; throw err; }
 }
 
 function write(profile, trades) {
@@ -66,7 +68,7 @@ class PaperPortfolioService {
     let snap = snapshotService.getLatest();
     const missing = [...new Set(trades.filter(isOpen).map(t => t.tradingSymbol))].filter(s => !snap?.symbols?.[s]);
     if (missing.length) {
-      try { snap = await snapshotService.refresh(missing); } catch (_) { /* show positions without live price */ }
+      snapshotService.refresh(missing).catch(() => {}); // display cached positions immediately
     }
     const { cash, invested, realized } = cashOf(profile, trades);
 
@@ -94,7 +96,8 @@ class PaperPortfolioService {
     };
   }
 
-  async open(profile, body) {
+  async open(profile, body, intelligence = null) { return mutations.run(profile,()=>this._open(profile,body,intelligence)); }
+  async _open(profile, body, intelligence) {
     const symbol = String(body.symbol || '').trim().toUpperCase().replace(/\.NS$/, '');
     if (!/^[A-Z0-9&-]{1,20}$/.test(symbol)) throw fail('Invalid symbol');
     const qty = num(body.qty, 'Quantity');
@@ -125,12 +128,14 @@ class PaperPortfolioService {
       stopLoss, target, status: 'OPEN', pnl: null, pnlPercentage: null,
       isPaperTrade: true, notes: String(body.notes || '').slice(0, 500), source: 'manual',
     };
+    if(intelligence){trade.intelligence=intelligence;trade.source='opportunity';}
     trades.push(trade);
     write(profile, trades);
     return trade;
   }
 
-  async close(profile, id, body) {
+  async close(profile,id,body){return mutations.run(profile,()=>this._close(profile,id,body));}
+  async _close(profile, id, body) {
     const trades = read(profile);
     const t = trades.find(x => x._id === id && isPaper(x));
     if (!t) throw fail('Paper trade not found', 404);
@@ -153,7 +158,8 @@ class PaperPortfolioService {
     t.closedAt = t.closedAt || new Date().toISOString();
   }
 
-  async edit(profile, id, body) {
+  async edit(profile,id,body){return mutations.run(profile,()=>this._edit(profile,id,body));}
+  async _edit(profile, id, body) {
     const trades = read(profile);
     const t = trades.find(x => x._id === id && isPaper(x));
     if (!t) throw fail('Paper trade not found', 404);
@@ -181,7 +187,8 @@ class PaperPortfolioService {
     return t;
   }
 
-  remove(profile, id) {
+  async remove(profile,id){return mutations.run(profile,()=>this._remove(profile,id));}
+  _remove(profile, id) {
     const trades = read(profile);
     const next = trades.filter(x => !(x._id === id && isPaper(x)));
     if (next.length === trades.length) throw fail('Paper trade not found', 404);

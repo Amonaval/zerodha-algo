@@ -21,7 +21,7 @@ const NAME_RE = /^[a-z0-9_-]{1,30}$/i;
 const PER_USER = ['/today', '/portfolio', '/attribution', '/paper', '/paper-trade'];
 const OPEN_POST = ['/backtest'];
 
-const enabled = () => process.env.PROFILE_AUTH ? process.env.PROFILE_AUTH === 'true' : process.env.NODE_ENV === 'production';
+const enabled = () => process.env.NODE_ENV === 'production' || process.env.PROFILE_AUTH === 'true';
 const hash = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const authFile = name => path.join(PROFILES_DIR, name, 'auth.json');
 
@@ -33,7 +33,7 @@ function issueToken(name) {
 const hasToken = name => fs.existsSync(authFile(name));
 
 function verify(name, token) {
-  if (!token || !NAME_RE.test(name)) return false;
+  if (typeof name !== 'string' || typeof token !== 'string' || !NAME_RE.test(name)) return false;
   try {
     const stored = Buffer.from(JSON.parse(fs.readFileSync(authFile(name), 'utf8')).tokenHash || '');
     const given = Buffer.from(hash(token));
@@ -52,7 +52,9 @@ function middleware(req, res, next) {
   if (m && /^\/profiles\/[^/]+\/(export|import)/.test(req.path)) return deny(403, 'Not available on this server.');
   if (m && req.method === 'DELETE' && req.path === `/profiles/${m[1]}`) return deny(403, 'Not available on this server.');
 
-  const named = (m && m[1]) || req.query.profile || req.body?.profile || req.get('x-profile') || null;
+  const names = [m && m[1], req.query.profile, req.body?.profile, req.get('x-profile')].filter(v => v != null && v !== '');
+  if (names.some(v => typeof v !== 'string' || !NAME_RE.test(v)) || new Set(names).size > 1) return deny(403,'Conflicting or invalid profile identity.');
+  const named = names[0] || null;
   const perUser = m || PER_USER.some(p => req.path === p || req.path.startsWith(p + '/'));
 
   if (!named) {

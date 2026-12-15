@@ -8,7 +8,7 @@ const SYMBOL_RE = /^[A-Z0-9&-]{1,20}$/;
 const MAX_HOLDINGS = 50;
 
 function profileOf(req, res) {
-  const profile = req.query.profile || req.body?.profile || 'amol';
+  const profile = req.profile || req.query.profile || req.body?.profile || 'amol';
   if (!NAME_RE.test(profile) || !fs.existsSync(path.join(PROFILES_DIR, profile))) {
     res.status(404).json({ success: false, message: 'Profile not found' });
     return null;
