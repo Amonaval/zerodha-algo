@@ -15,3 +15,6 @@ QA02 High: inspect actual CI, repair/fix, run npm ci both, npm run verify:local,
 Existing .env: do not overwrite. npm ci; npm ci --prefix client; npm run dev:all. Web :3000, API :5000/health, production built SPA same origin. npm run broker:check prints no secrets. See DS09_BROKER_SETUP.md. Do not sign out/delete auth record of a valid user merely to troubleshoot; recovery is a migration requirement. No broker required for daily mode. Use existing QA01 checklist for browser/host.
 ## Short prompt
 See .product/HANDOVER.md. Future agent should only need repo, branch and these docs, not a prior chat transcript.
+
+## QA02 evidence update (15 Dec 2026)
+CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.

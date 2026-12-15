@@ -35,3 +35,6 @@ QA01 — added source-only Nodemon watch, normal dual-process startup, explicit 
 DS11A — broker configuration diagnostics, distinct API/profile/configuration states, safe local preflight script and check-again UI. No credential changes or actual brokerage connection. Runtime verification pending; prior CI failed at client lockfile installation (missing yaml). No bypass of profile authorization added.
 
 15 Dec follow-up: user confirmed local Zerodha flow worked after DS11A. QA02 candidate 9918030 addresses CI missing YAML peer; no verified pass. Consolidated plan in MASTER_ROADMAP.md, multi-user target in MULTI_USER_TRANSFORMATION.md. Current next mission QA02; all prior validation gaps retained. No Supabase integration/deployment or real credentials touched.
+
+## QA02 evidence update (15 Dec 2026)
+CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.

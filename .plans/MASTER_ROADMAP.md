@@ -48,3 +48,9 @@ MU00–MU07 design: .plans/MULTI_USER_TRANSFORMATION.md. DS11–15 previously di
 - Pilot targets (hypotheses): >=70% activation (genuine tracked holdings + meaningful review); median <=3 min first value; >=60% useful insight over five sessions; week2 >=50%, week4 >=30% meaningful retention among mature cohorts; >=99% symbol-session evaluated; zero false quiet, privacy breaches, data loss. IST and verified sessions; do not treat a page view as review.
 - No real money trading, F&O, payments, native mobile app, leaderboard, prediction chatbot or feature bloat. Responsive web first; keep advanced capability secondary.
 - Closure: implementation, unit/integration tests, docs/guide, demo/playground where applicable, launch/feature flags, status and handover, independent runtime evidence. Never confuse commit with validation.
+
+## QA02 evidence update (15 Dec 2026)
+CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.
+
+### Additional integrity gates from QA02 source review
+Before pilot, replace Settings legacy mock paper dashboard with actual per-profile ledger (or clearly hide unsupported view); no fabricated live P&L. Replace legacy profile selector global listing with verified self-account. These are MU03/QA03 acceptance cases, not closed by lint cleanup.

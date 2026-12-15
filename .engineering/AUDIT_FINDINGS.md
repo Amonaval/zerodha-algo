@@ -76,3 +76,8 @@ These indicators are correctly implemented in `backend/services/indicators.servi
 
 ### VIX adjustment system location
 VIX band multipliers are hardcoded in `vix.service.js`. The strategy service and paper trading service apply them. If VIX bands need tuning, change them in `vix.service.js` only.
+
+## QA02 evidence update (15 Dec 2026)
+CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.
+
+Additional source audit: Settings/PaperTradingDashboard renders fabricated 30% deployed/5% P&L and sample trades even on a real profile. Fix or hide this legacy dashboard before pilot; use per-profile /api/paper ledger and explicit sample labels. ProfileSelector still requests global profile list which hosted auth denies; MU03 must replace it with verified self-profile, not weaken guard. QA02 hook cleanup is not a functional fix for these issues.

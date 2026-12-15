@@ -285,3 +285,6 @@ Source-level UI changes pushed on feature branch: responsive nav, light/dark the
 
 ## Runtime and broker implementation status
 DS07B–DS10 and AX01–05 source changes are pushed on `ds01-ds06-ui-transformation`. EquitySaar is a provisional display brand. New broker connection disabled by default and isolated/read-only; legacy global broker disabled. Quote policy defaults off for radar/alerts; optional owner settings. Local/CI runtime validation and public pilot gates pending. Read `.plans/QA01_RUNTIME_ACCEPTANCE.md`.
+
+## QA02 evidence update (15 Dec 2026)
+CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.
