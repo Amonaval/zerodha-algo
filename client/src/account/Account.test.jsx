@@ -19,9 +19,9 @@ describe('isolated account access', () => {
       signOut: vi.fn(async () => ({ signedOut: true, revoked: true })) };
     render(<Account api={api} />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Email address'), 'test@example.invalid');
+    await user.type(await screen.findByLabelText(/Email address/), 'test@example.invalid');
     await user.click(screen.getByRole('button', { name: 'Send sign-in code' }));
-    await user.type(await screen.findByLabelText('Sign-in code'), '123456');
+    await user.type(await screen.findByLabelText(/Sign-in code/), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify code' }));
     expect(await screen.findByText('Your account has been verified.')).toBeTruthy();
     expect(screen.getByText(/workspace is not ready/)).toBeTruthy();

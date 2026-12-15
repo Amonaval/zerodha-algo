@@ -19,9 +19,9 @@ test('built account screen supports email code, reload, locked workspace and sig
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.getByLabel('Email address').fill('fixture@example.invalid');
+  await page.getByLabel(/Email address/).fill('fixture@example.invalid');
   await page.getByRole('button', { name: 'Send sign-in code' }).click();
-  await page.getByLabel('Sign-in code').fill('123456');
+  await page.getByLabel(/Sign-in code/).fill('123456');
   await page.getByRole('button', { name: 'Verify code' }).click();
   await expect(page.getByRole('heading', { name: 'Account verified' })).toBeVisible();
   await expect(page.getByText(/workspace is not ready/)).toBeVisible();
