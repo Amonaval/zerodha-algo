@@ -8,12 +8,15 @@ const { backupProfiles } = require('../utils/profile-backup');
 function isolated(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'equitysaar-ledger-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  for (const dir of ['backend/services', 'backend/utils', 'backend/config', 'profiles/a', 'profiles/b'])
+  for (const dir of ['backend/services', 'backend/utils', 'backend/config', 'profiles/a', 'profiles/b', 'node_modules/kiteconnect'])
     fs.mkdirSync(path.join(root, dir), { recursive: true });
-  for (const file of ['services/paper-portfolio.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'config/sector-mapping.js'])
+  for (const file of ['services/paper-portfolio.service.js', 'services/portfolio-intelligence.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'utils/data-mode.js', 'utils/market-state.js', 'config/kite.config.js', 'config/sector-mapping.js'])
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, 'backend', file));
   const put = (file, value) => fs.writeFileSync(path.join(root, file), value);
-  put('backend/config/kite.config.js', 'let demo=true; exports.isDemoMode=()=>demo; exports.setDemoModeOverride=v=>demo=v;');
+  put('node_modules/kiteconnect/index.js', 'exports.KiteConnect=class {constructor(){throw Error("Fixture broker disabled")}};');
+  put('backend/utils/logger.js', 'module.exports={info(){},warn(){},error(){}};');
+  const mode=require(path.join(root, 'backend/config/kite.config.js'));
+  mode.setDemoModeOverride(true);
   put('backend/services/snapshot.service.js', 'module.exports={ensureSymbol:async()=>{},refresh:async()=>{},getLatest:()=>({generatedAt:"fixture",symbols:{TEST:{price:110}}})};');
   for (const profile of ['a', 'b']) {
     put('profiles/'+profile+'/config.json', JSON.stringify({trading:{capital:1000}}));
@@ -21,7 +24,8 @@ function isolated(t) {
     put('profiles/'+profile+'/trades.demo.json', '[]');
   }
   return { root, service: require(path.join(root, 'backend/services/paper-portfolio.service.js')),
-    mode: require(path.join(root, 'backend/config/kite.config.js')) };
+    mode, snapshot:require(path.join(root,'backend/services/snapshot.service.js')),
+    holdings:require(path.join(root,'backend/services/portfolio-intelligence.service.js')) };
 }
 
 test('paper ledger: confirmed writes, marks, settlement, edits, deletion and cash reconciliation', async t => {
@@ -100,4 +104,63 @@ test('profile backup retains seven completed dates and leaves unrelated paths al
   assert.equal(fs.readdirSync(backups).filter(n=>/^\d{4}-/.test(n)).length,7);
   assert.equal(fs.existsSync(path.join(backups,'manual')),true);
   assert.throws(()=>backupProfiles(profiles,path.join(profiles,'nested')),/disjoint/);
+});
+
+function pausePrice(snapshot) {
+  let release,started;
+  const ready=new Promise(r=>started=r);
+  const pause=new Promise(r=>release=r);
+  snapshot.ensureSymbol=async()=>{started();await pause;};
+  return {ready,release};
+}
+
+test('mode epoch rejects an in-flight open and queued removal even after switching back', async t=>{
+  const {root,service,mode,snapshot}=isolated(t);
+  const existing=await service.open('a',{symbol:'TEST',qty:1,price:100});
+  const before=inventory(path.join(root,'profiles'));
+  const pause=pausePrice(snapshot);
+  const pending=service.open('a',{symbol:'TEST',qty:1,price:100});
+  const opened=assert.rejects(pending,{status:409});
+  await pause.ready;
+  const queued=assert.rejects(service.remove('a',existing._id),{status:409});
+  mode.setDemoModeOverride(false); mode.setDemoModeOverride(true);
+  pause.release();
+  await Promise.all([opened,queued]);
+  assert.deepEqual(inventory(path.join(root,'profiles')),before);
+});
+
+test('mode epoch prevents an in-flight settlement from overwriting another mode',async t=>{
+  const {root,service,mode,snapshot}=isolated(t);
+  const entry=await service.open('a',{symbol:'TEST',qty:2,price:100});
+  mode.setDemoModeOverride(false);
+  await service.open('a',{symbol:'TEST',qty:3,price:100});
+  mode.setDemoModeOverride(true);
+  const before=inventory(path.join(root,'profiles'));
+  const pause=pausePrice(snapshot);
+  const pending=assert.rejects(service.close('a',entry._id,{}),{status:409});
+  await pause.ready; mode.setDemoModeOverride(false); pause.release();
+  await pending;
+  assert.deepEqual(inventory(path.join(root,'profiles')),before);
+});
+
+test('holding writes reject mode changes, preserve corrupt bytes and enforce cap at commit time',async t=>{
+  const {root,holdings,mode,snapshot}=isolated(t);
+  await holdings.upsertHolding('a','TEST',1,100);
+  const before=inventory(path.join(root,'profiles'));
+  const pause=pausePrice(snapshot);
+  const pending=assert.rejects(holdings.upsertHolding('a','TEST',2,100),{status:409});
+  await pause.ready; mode.setDemoModeOverride(false); mode.setDemoModeOverride(true);
+  pause.release(); await pending;
+  assert.deepEqual(inventory(path.join(root,'profiles')),before);
+  snapshot.ensureSymbol=async()=>{};
+  const file=path.join(root,'profiles/a/holdings.demo.json');
+  fs.writeFileSync(file,'{broken');
+  await assert.rejects(holdings.upsertHolding('a','TEST',5,100),/no changes saved/);
+  assert.throws(()=>holdings.removeHolding('a','TEST'),/no changes saved/);
+  assert.equal(fs.readFileSync(file,'utf8'),'{broken');
+  fs.writeFileSync(file,JSON.stringify(Array.from({length:49},(_,i)=>({symbol:'S'+i,qty:1,avgPrice:1}))));
+  const results=await Promise.allSettled([holdings.upsertHolding('a','NEW1',1,100),holdings.upsertHolding('a','NEW2',1,100)]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(results.filter(r=>r.status==='rejected'&&r.reason.status===400).length,1);
+  assert.equal(holdings.getHoldings('a').length,50);
 });

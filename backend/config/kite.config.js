@@ -84,6 +84,7 @@ const setAccessToken = (accessToken) => {
 
 // Runtime override — null means "use env vars", true/false overrides both flags
 let runtimeDemoOverride = null;
+let dataModeGeneration = 0;
 
 // Switching to demo may force the in-memory store; switching to live never forces MongoDB on.
 const isDemoMode    = () => runtimeDemoOverride !== null ? runtimeDemoOverride : kiteConfig.demoMode;
@@ -94,6 +95,7 @@ const isDemoModeDb = () => isDemoMode() || kiteConfig.demoModeDb;
  * Also updates kiteConfig so getKiteInstance() returns null in demo mode.
  */
 const setDemoModeOverride = (enabled) => {
+  if (isDemoMode() !== enabled) dataModeGeneration += 1;
   runtimeDemoOverride = enabled;
   logger.info(`🔄 Demo mode ${enabled ? 'ENABLED' : 'DISABLED'} via runtime toggle`);
 };
@@ -108,5 +110,6 @@ module.exports = {
   isDemoMode,
   isDemoModeDb,
   setDemoModeOverride,
-  getDemoModeOverride
+  getDemoModeOverride,
+  getDataModeGeneration: () => dataModeGeneration
 };

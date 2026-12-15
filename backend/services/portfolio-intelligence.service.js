@@ -3,6 +3,8 @@ const { computeMarketState } = require('../utils/market-state');
 const { SECTOR_MAP } = require('../config/sector-mapping');
 const fs = require('fs');
 const { holdingsFile } = require('../utils/profile-paths');
+const { captureDataMode, assertDataMode } = require('../utils/data-mode');
+const MAX_HOLDINGS = 50;
 const snapshotService = require('./snapshot.service');
 const logger = require('../utils/logger');
 
@@ -95,8 +97,14 @@ class PortfolioIntelligenceService {
   // ── Holdings (user-entered; demo mode uses a separate sample file) ─────────
 
   getHoldings(profileName) {
-    try { return JSON.parse(fs.readFileSync(holdingsFile(profileName), 'utf8')); }
-    catch (_) { return []; }
+    try {
+      const holdings = JSON.parse(fs.readFileSync(holdingsFile(profileName), 'utf8'));
+      if (!Array.isArray(holdings)) throw new Error('Invalid holdings');
+      return holdings;
+    } catch (err) {
+      if (err.code === 'ENOENT') return [];
+      throw Object.assign(new Error('Holdings data unavailable; no changes saved'), { status: 500 });
+    }
   }
 
   _saveHoldings(profileName, holdings) {
@@ -107,14 +115,23 @@ class PortfolioIntelligenceService {
 
   /** Add or edit (same symbol replaces). */
   async upsertHolding(profileName, symbol, qty, avgPrice) {
-    await snapshotService.ensureSymbol(symbol);   // throws {notFound} for unknown symbols
-    const holdings = this.getHoldings(profileName).filter(h => h.symbol !== symbol);
+    const scope = captureDataMode();
+    try { await snapshotService.ensureSymbol(symbol); }
+    catch (err) { assertDataMode(scope); throw err; }
+    assertDataMode(scope);
+    const existing = this.getHoldings(profileName);
+    if (!existing.some(h => h.symbol === symbol) && existing.length >= MAX_HOLDINGS)
+      throw Object.assign(new Error(`Limited to ${MAX_HOLDINGS} holdings`), { status: 400 });
+    const holdings = existing.filter(h => h.symbol !== symbol);
     holdings.push({ symbol, qty, avgPrice });
     this._saveHoldings(profileName, holdings);
+    return holdings;
   }
 
   removeHolding(profileName, symbol) {
-    this._saveHoldings(profileName, this.getHoldings(profileName).filter(h => h.symbol !== symbol));
+    const holdings=this.getHoldings(profileName).filter(h => h.symbol !== symbol);
+    this._saveHoldings(profileName, holdings);
+    return holdings;
   }
 
   async analyze(profileName = 'amol') {

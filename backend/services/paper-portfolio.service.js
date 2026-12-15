@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const { tradesFile, PROFILES_DIR } = require('../utils/profile-paths');
 const snapshotService = require('./snapshot.service');
 const { SerialQueue }=require('../utils/serial-queue');
+const { captureDataMode, assertDataMode }=require('../utils/data-mode');
 const mutations=new SerialQueue();
 const { SECTOR_MAP } = require('../config/sector-mapping');
 
@@ -53,13 +54,16 @@ function num(v, label, { optional = false } = {}) {
   return n;
 }
 
-async function currentPrice(symbol) {
+async function currentPrice(symbol, scope) {
+  assertDataMode(scope);
   try {
     await snapshotService.ensureSymbol(symbol);
   } catch (err) {
+    assertDataMode(scope);
     if (err.notFound) throw fail(`${symbol} was not found on NSE`, 404);
   }
-  return snapshotService.getLatest()?.symbols?.[symbol]?.price ?? null;
+  assertDataMode(scope);
+  return snapshotService.getLatest(scope.demo)?.symbols?.[symbol]?.price ?? null;
 }
 
 class PaperPortfolioService {
@@ -96,14 +100,18 @@ class PaperPortfolioService {
     };
   }
 
-  async open(profile, body, intelligence = null) { return mutations.run(profile,()=>this._open(profile,body,intelligence)); }
-  async _open(profile, body, intelligence) {
+  async open(profile, body, intelligence = null) {
+    const scope=captureDataMode();
+    return mutations.run(profile,()=>this._open(profile,body,intelligence,scope));
+  }
+  async _open(profile, body, intelligence, scope) {
+    assertDataMode(scope);
     const symbol = String(body.symbol || '').trim().toUpperCase().replace(/\.NS$/, '');
     if (!/^[A-Z0-9&-]{1,20}$/.test(symbol)) throw fail('Invalid symbol');
     const qty = num(body.qty, 'Quantity');
     if (!Number.isInteger(qty)) throw fail('Quantity must be a whole number');
     let price = num(body.price, 'Price', { optional: true });
-    const live = await currentPrice(symbol);   // also validates the symbol exists
+    const live = await currentPrice(symbol,scope);   // also validates the symbol exists
     if (price == null) {
       price = live;
       if (price == null) throw fail('No market price available right now — enter a price');
@@ -113,6 +121,7 @@ class PaperPortfolioService {
     if (stopLoss && stopLoss >= price) throw fail('Stop loss must be below the entry price');
     if (target && target <= price) throw fail('Target must be above the entry price');
 
+    assertDataMode(scope);
     const trades = read(profile);
     const { cash } = cashOf(profile, trades);
     const cost = qty * price;
@@ -134,17 +143,22 @@ class PaperPortfolioService {
     return trade;
   }
 
-  async close(profile,id,body){return mutations.run(profile,()=>this._close(profile,id,body));}
-  async _close(profile, id, body) {
+  async close(profile,id,body){
+    const scope=captureDataMode();
+    return mutations.run(profile,()=>this._close(profile,id,body,scope));
+  }
+  async _close(profile, id, body, scope) {
+    assertDataMode(scope);
     const trades = read(profile);
     const t = trades.find(x => x._id === id && isPaper(x));
     if (!t) throw fail('Paper trade not found', 404);
     if (t.status !== 'OPEN') throw fail('Trade is already closed');
     let exit = num(body.exitPrice, 'Exit price', { optional: true });
     if (exit == null) {
-      exit = await currentPrice(t.tradingSymbol);
+      exit = await currentPrice(t.tradingSymbol,scope);
       if (exit == null) throw fail('No market price available right now — enter an exit price');
     }
+    assertDataMode(scope);
     this._settle(t, exit);
     write(profile, trades);
     return t;
@@ -158,8 +172,12 @@ class PaperPortfolioService {
     t.closedAt = t.closedAt || new Date().toISOString();
   }
 
-  async edit(profile,id,body){return mutations.run(profile,()=>this._edit(profile,id,body));}
-  async _edit(profile, id, body) {
+  async edit(profile,id,body){
+    const scope=captureDataMode();
+    return mutations.run(profile,()=>this._edit(profile,id,body,scope));
+  }
+  async _edit(profile, id, body, scope) {
+    assertDataMode(scope);
     const trades = read(profile);
     const t = trades.find(x => x._id === id && isPaper(x));
     if (!t) throw fail('Paper trade not found', 404);
@@ -187,8 +205,12 @@ class PaperPortfolioService {
     return t;
   }
 
-  async remove(profile,id){return mutations.run(profile,()=>this._remove(profile,id));}
-  _remove(profile, id) {
+  async remove(profile,id){
+    const scope=captureDataMode();
+    return mutations.run(profile,()=>this._remove(profile,id,scope));
+  }
+  _remove(profile, id, scope) {
+    assertDataMode(scope);
     const trades = read(profile);
     const next = trades.filter(x => !(x._id === id && isPaper(x)));
     if (next.length === trades.length) throw fail('Paper trade not found', 404);
