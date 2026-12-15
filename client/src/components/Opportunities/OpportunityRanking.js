@@ -4,8 +4,7 @@ import {
   Chip, Collapse, LinearProgress, Divider, IconButton,
   Tooltip, CircularProgress, Alert, Button, Stack, Tab, Tabs,
   List, ListItem, ListItemIcon, ListItemText, Skeleton,
-  TextField, InputAdornment
-} from '@mui/material';
+  TextField} from '@mui/material';
 import {
   TrendingUp, Speed, BarChart, CompareArrows, Waves,
   ExpandMore, ExpandLess, Refresh, InfoOutlined,
@@ -261,7 +260,6 @@ function matchStrategies(evidence, price) {
 function PaperTradePanel({ opp, evidence, visible }) {
   const price = opp.price || 0;
   const kl = evidence?.keyLevels || {};
-  const t  = evidence?.technicals || {};
 
   const defaultSL     = kl.support  ? Math.round(kl.support  * 0.998 * 100) / 100 : Math.round(price * 0.97 * 100) / 100;
   const defaultTarget = kl.resistance ? Math.round(kl.resistance * 1.002 * 100) / 100 : Math.round(price * 1.05 * 100) / 100;

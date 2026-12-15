@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { PageHeader, MetricCard as SharedMetricCard } from '../../design-system/components';
 import { useChartPalette } from '../../design-system/charts';
 import {
-  Box, Paper, Typography, Grid, Card, CardContent, Chip, Button,
+  Box, Paper, Typography, Grid, Chip, Button,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   FormControl, InputLabel, Select, MenuItem, TextField,
-  ToggleButton, ToggleButtonGroup, Divider, Tooltip,
+  ToggleButton, ToggleButtonGroup, Tooltip,
   Tab, Tabs, IconButton
 } from '@mui/material';
 import {
@@ -13,8 +13,7 @@ import {
 } from '@mui/icons-material';
 import { PaperPortfolioPanel, PaperTradeDialog } from './PaperPortfolio';
 import { getActiveProfile } from '../../services/activeProfile';
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip,
+import { XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip,
   ResponsiveContainer, ReferenceLine, Area, AreaChart
 } from 'recharts';
 import apiService from '../../services/api.service';

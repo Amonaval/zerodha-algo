@@ -6,8 +6,6 @@ import {
   Paper,
   Typography,
   Box,
-  Card,
-  CardContent,
   Table,
   TableBody,
   TableCell,
@@ -19,7 +17,6 @@ import {
 import {
   TrendingUp,
   TrendingDown,
-  AccountBalance,
   ShowChart
 } from '@mui/icons-material';
 import {

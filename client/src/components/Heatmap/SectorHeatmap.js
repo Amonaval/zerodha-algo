@@ -9,11 +9,6 @@ import {
   Tooltip,
   Button,
   Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-  Collapse,
   Alert
 } from '@mui/material';
 import { GridView, Refresh } from '@mui/icons-material';

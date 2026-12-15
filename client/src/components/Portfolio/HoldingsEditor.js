@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Box, Paper, Typography, TextField, Button, Alert, Chip, IconButton } from '@mui/material';
+import { Box, Paper, Typography, TextField, Button, Alert, Chip} from '@mui/material';
 import { Delete, Edit } from '@mui/icons-material';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';

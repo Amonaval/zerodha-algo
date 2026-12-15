@@ -15,10 +15,6 @@ import {
   TableRow,
   Chip,
   CircularProgress,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Autocomplete
 } from '@mui/material';
 import { Search, Refresh } from '@mui/icons-material';
@@ -39,9 +35,7 @@ function StockFilter() {
 
   const [stocks, setStocks] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
-  const [selectedStock, setSelectedStock] = useState(null);
   const [liveStocks, setLiveStocks] = useState({});
 
   useEffect(() => {
@@ -146,10 +140,8 @@ function StockFilter() {
               options={searchResults}
               getOptionLabel={(option) => `${option.tradingsymbol} - ${option.name || ''}`}
               onInputChange={(e, value) => {
-                setSearchQuery(value);
                 handleInstrumentSearch(value);
               }}
-              onChange={(e, value) => setSelectedStock(value)}
               renderInput={(params) => (
                 <TextField {...params} label="Search Instrument" fullWidth />
               )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Box,
   Select,
@@ -14,7 +14,6 @@ import {
 } from '@mui/material';
 import {
   Person,
-  Add,
   Refresh,
   CheckCircle
 } from '@mui/icons-material';
@@ -29,34 +28,9 @@ const ProfileSelector = ({ onProfileChange }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    loadProfiles();
-  }, []);
+  const selectionRef = useRef('');
 
-  const loadProfiles = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/profiles`);
-      if (response.data.success) {
-        setProfiles(response.data.profiles);
-        
-        // Auto-select first profile if available
-        if (response.data.profiles.length > 0 && !selectedProfile) {
-          const firstProfileName = response.data.profiles[0].name;
-          setSelectedProfile(firstProfileName);
-          loadProfileConfig(firstProfileName);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load profiles:', err);
-      setError('Failed to load profiles. Make sure backend is running.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadProfileConfig = async (profileName) => {
+  const loadProfileConfig = useCallback(async (profileName) => {
     try {
       const response = await axios.get(`${API_BASE_URL}/api/profiles/${profileName}`);
       if (response.data.success) {
@@ -69,10 +43,37 @@ const ProfileSelector = ({ onProfileChange }) => {
       console.error('Failed to load profile config:', err);
       setError(`Failed to load profile: ${profileName}`);
     }
-  };
+  }, [onProfileChange]);
+
+  const loadProfiles = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/profiles`);
+      if (response.data.success) {
+        setProfiles(response.data.profiles);
+        
+        // Auto-select first profile if available
+        if (response.data.profiles.length > 0 && !selectionRef.current) {
+          const firstProfileName = response.data.profiles[0].name;
+          selectionRef.current = firstProfileName;
+          setSelectedProfile(firstProfileName);
+          loadProfileConfig(firstProfileName);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load profiles:', err);
+      setError('Failed to load profiles. Make sure backend is running.');
+    } finally {
+      setLoading(false);
+    }
+  }, [loadProfileConfig]);
+
+  useEffect(() => { loadProfiles(); }, [loadProfiles]);
 
   const handleProfileChange = (event) => {
     const newProfile = event.target.value;
+    selectionRef.current = newProfile;
     setSelectedProfile(newProfile);
     loadProfileConfig(newProfile);
   };

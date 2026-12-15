@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import BrokerConnection from './BrokerConnection';
 import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
   Box,
-  Typography,
   Tabs,
   Tab,
   Paper
 } from '@mui/material';
 import {
-  Person,
   LibraryBooks,
   Telegram,
   AccountBalance
@@ -33,10 +31,10 @@ const Settings = () => {
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileConfig, setProfileConfig] = useState(null);
 
-  const handleProfileChange = (profileName, config) => {
+  const handleProfileChange = useCallback((profileName, config) => {
     setSelectedProfile(profileName);
     setProfileConfig(config);
-  };
+  }, []);
 
   return (
     <Box>

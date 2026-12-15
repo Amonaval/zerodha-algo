@@ -13,7 +13,6 @@ import {
   Divider,
   Link,
   IconButton,
-  Tooltip,
   Collapse,
   List,
   ListItem,

@@ -2,12 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Collapse, IconButton, LinearProgress, Alert, Divider, Tooltip,
+  Collapse, IconButton, LinearProgress, Alert,
   CircularProgress, Button
 } from '@mui/material';
 import {
-  KeyboardArrowDown, KeyboardArrowUp, Refresh,
-  TrendingUp, TrendingDown, Warning, CheckCircle,
+  KeyboardArrowDown, KeyboardArrowUp, Refresh, Warning, CheckCircle,
   Visibility, AccountBalance, Hub
 } from '@mui/icons-material';
 import apiService from '../../services/api.service';

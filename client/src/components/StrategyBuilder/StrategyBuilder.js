@@ -41,7 +41,6 @@ function StrategyBuilder() {
   const [openDialog, setOpenDialog] = useState(false);
   const [editingStrategy, setEditingStrategy] = useState(null);
   const [instruments, setInstruments] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -465,7 +464,6 @@ function StrategyBuilder() {
                 getOptionLabel={(option) => `${option.tradingsymbol} - ${option.name || ''}`}
                 value={formData.instruments}
                 onInputChange={(e, value) => {
-                  setSearchQuery(value);
                   handleSearchInstruments(value);
                 }}
                 onChange={(e, value) => setFormData({ ...formData, instruments: value })}

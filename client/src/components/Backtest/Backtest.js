@@ -2,9 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { PageHeader, MetricCard as SharedMetricCard } from '../../design-system/components';
 import { useChartPalette } from '../../design-system/charts';
 import {
-  Box, Paper, Typography, Grid, Card, CardContent,
+  Box, Paper, Typography, Grid,
   Button, TextField, MenuItem, Select, FormControl,
-  InputLabel, CircularProgress, Chip, Divider,
+  InputLabel, CircularProgress, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Accordion, AccordionSummary, AccordionDetails, Alert, Tabs, Tab
 } from '@mui/material';
@@ -194,7 +194,6 @@ export default function Backtest() {
 
   const srcConfig = DATA_SOURCE_CONFIG[dataSource] || DATA_SOURCE_CONFIG.SYNTHETIC_DEMO;
   const isHistorical = dataSource === 'HISTORICAL_KITE';
-  const isPositive = (inSample?.metrics?.netPnL || 0) >= 0;
 
   // Overfitting warning: OOS win rate significantly worse than IS
   const overfitWarn = outOfSample && inSample &&

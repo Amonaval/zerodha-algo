@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
   Box,
@@ -27,12 +27,7 @@ function TradeHistory() {
   const [stats, setStats] = useState({});
   const [filterStatus, setFilterStatus] = useState('');
 
-  useEffect(() => {
-    loadTrades();
-    loadStats();
-  }, [filterStatus]);
-
-  const loadTrades = async () => {
+  const loadTrades = useCallback(async () => {
     try {
       const response = await apiService.getTrades();
       let filteredTrades = response.data.data;
@@ -45,16 +40,18 @@ function TradeHistory() {
     } catch (error) {
       console.error('Error loading trades:', error);
     }
-  };
+  }, [filterStatus]);
 
-  const loadStats = async () => {
+  const loadStats = useCallback(async () => {
     try {
       const response = await apiService.getTradeStats();
       setStats(response.data.data);
     } catch (error) {
       console.error('Error loading stats:', error);
     }
-  };
+  }, []);
+
+  useEffect(() => { loadTrades(); loadStats(); }, [loadTrades, loadStats]);
 
   const getStatusColor = (status) => {
     const colors = {

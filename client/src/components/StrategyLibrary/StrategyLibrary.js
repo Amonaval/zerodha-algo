@@ -13,8 +13,6 @@ import {
   DialogActions,
   Alert,
   LinearProgress,
-  IconButton,
-  Tooltip,
   Accordion,
   AccordionSummary,
   AccordionDetails,
@@ -24,13 +22,9 @@ import {
 } from '@mui/material';
 import {
   LibraryBooks,
-  TrendingUp,
   ExpandMore,
   CheckCircle,
-  Info,
-  Star,
-  Timeline
-} from '@mui/icons-material';
+  Info} from '@mui/icons-material';
 import axios from 'axios';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000');

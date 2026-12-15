@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Card,
@@ -35,13 +35,7 @@ const PaperTradingDashboard = ({ profileName }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    if (profileName) {
-      loadPaperTradingData();
-    }
-  }, [profileName]);
-
-  const loadPaperTradingData = async () => {
+  const loadPaperTradingData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -97,7 +91,9 @@ const PaperTradingDashboard = ({ profileName }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profileName]);
+
+  useEffect(() => { if (profileName) loadPaperTradingData(); }, [profileName, loadPaperTradingData]);
 
   if (!profileName) {
     return (
