@@ -30,6 +30,7 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await page.getByRole('button',{name:'Confirm import'}).click();
   await expect(table.getByText('INFY',{exact:true})).toBeVisible();
   const today=page.getByRole('region',{name:'Today',exact:true});
+  await today.getByRole('button',{name:'Show stock review list'}).click();
   const list=today.getByRole('list',{name:'Personal stock review list'});
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('listitem').first()).toContainText('INFY');
@@ -41,10 +42,14 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await expect(events.getByText('Sample business disclosure for review')).toBeVisible();
   await expect(events.getByText('Sample upcoming results meeting')).toBeVisible();
   await expect(events.getByRole('link',{name:'Original exchange source'})).toHaveCount(0);
+  await today.getByRole('button',{name:'Mark briefing reviewed'}).click();
+  await today.getByRole('button',{name:'Useful',exact:true}).click();
+  await expect(today.getByRole('status')).toContainText('not sent or stored');
   await today.getByRole('button',{name:'Not followed',exact:true}).click();
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await today.getByRole('button',{name:'Track INFY from Today'}).click();
   await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(today.getByRole('button',{name:'Mark briefing reviewed'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Remove tracked INFY'})).toBeVisible();
   await page.getByLabel(/Watchlist symbol/).fill('ABB');
   await page.getByRole('button',{name:'Add stock',exact:true}).click();

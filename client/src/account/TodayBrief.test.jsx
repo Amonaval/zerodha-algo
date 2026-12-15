@@ -10,6 +10,8 @@ describe('Today briefing',()=>{
     const view=within(section);
     expect(view.getByText('0 / 3',{exact:true})).toBeTruthy();
     expect(view.getByText(/Not a market-data timestamp/)).toBeTruthy();
+    expect(view.queryByRole('list',{name:'Personal stock review list'})).toBeNull();
+    fireEvent.click(view.getByRole('button',{name:'Show stock review list'}));
     expect(view.getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(view.getByRole('button',{name:'Not followed'}));
     expect(view.getAllByRole('listitem')).toHaveLength(1);
@@ -18,6 +20,13 @@ describe('Today briefing',()=>{
     fireEvent.click(view.getByRole('button',{name:'Watchlist only'}));
     expect(view.getAllByRole('listitem')).toHaveLength(1);
     expect(view.getByText('ABB',{exact:true})).toBeTruthy();
+  });
+  it('review is explicit and feedback is local',()=>{
+    render(<TodayBrief holdings={[holding('INFY')]} watchlist={[]} onTrack={()=>{}}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Mark briefing reviewed'}));
+    expect(screen.getByText(/Briefing reviewed. 0\/1 stock close comparisons/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Useful',exact:true}));
+    expect(screen.getByRole('status').textContent).toContain('not sent or stored');
   });
   it('shows onboarding and blocks malformed records',()=>{
     const {rerender}=render(<TodayBrief holdings={[]} watchlist={[]} onTrack={()=>{}}/>);

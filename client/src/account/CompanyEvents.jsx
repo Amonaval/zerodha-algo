@@ -3,7 +3,7 @@ import { Alert,Box,Button,Chip,Stack,Typography } from '@mui/material';
 const labels={filing:'Exchange disclosure',results:'Results',board_meeting:'Board meeting',corporate_action:'Corporate action'};
 export default function CompanyEvents({market,brief}){
   const [expanded,setExpanded]=useState(false);
-  const events=market?.events;
+  const events=brief.available?market?.events:null;
   const total=brief.available?brief.uniqueCount:0;
   const covered=events&&!events.stale?events.coveredSymbols.length:0;
   const rows=events?[...events.items].sort((a,b)=>b.publishedDate.localeCompare(a.publishedDate)||a.eventDate.localeCompare(b.eventDate)||a.symbol.localeCompare(b.symbol)):[];

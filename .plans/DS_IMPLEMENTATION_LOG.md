@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## VALUE04 — concise daily workflow
+VALUE00 ad8a724 CI green (application 49639686890, audit 49639686820, container 49639686745); VALUE01 8fa9151 CI green (application 49640133950, audit 49640133905, container 49640133956). VALUE02 22470d1 CI green (application 49640395288, audit 49640395302, container 49640395298). Today-first flow, optional stock list, quick first symbol, explicit review and view-local feedback, reset on changed briefing; no persistent telemetry or measured completion-time claim. New tests added; latest full CI pending. Remaining work: approved automated data acquisition, pilot/release/security/recovery and real user acceptance. No cloud mutation.
+
 ## VALUE03 — company developments
 Optional approved bundle events with explicit supplied coverage, bounded recent/upcoming windows, original allowlisted HTTPS NSE/BSE source links, and account-universe projection. Invalid/missing event block fails independently of prices. Synthetic event links suppressed. Added source validation and browser assertions; no automatic exchange fetching, no claim of exhaustive coverage. CI pending.
 
