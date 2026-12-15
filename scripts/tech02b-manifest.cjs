@@ -8,9 +8,10 @@ const existing=new Set(git('ls-tree','-r',base,'--','client').split('\n').map(l=
 for(const path of paths){
   if(!fs.existsSync(path)){console.log('MIGRATION_DELETE '+JSON.stringify({path}));continue;}
   const sha=git('hash-object',path).trim();
-  if(existing.has(sha)){console.log('MIGRATION_COPY '+JSON.stringify({path,sha}));continue;}
+  const mode=git('ls-files','-s','--',path).split(' ')[0];
+  if(existing.has(sha)){console.log('MIGRATION_COPY '+JSON.stringify({path,sha,mode}));continue;}
   const content=fs.readFileSync(path,'utf8');
   const size=8000;
-  for(let i=0;i<content.length||i===0;i+=size)console.log('MIGRATION_FILE '+JSON.stringify({path,sha,offset:i,length:content.length,content:content.slice(i,i+size)}));
+  for(let i=0;i<content.length||i===0;i+=size)console.log('MIGRATION_FILE '+JSON.stringify({path,sha,mode,offset:i,length:content.length,content:content.slice(i,i+size)}));
 }
 console.log('MIGRATION_COUNT '+paths.length);
