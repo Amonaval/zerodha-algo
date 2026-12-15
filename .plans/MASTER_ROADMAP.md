@@ -1,6 +1,6 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 through TECH04A verified in CI. TECH04B verified locally. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 through TECH04B verified in CI. TECH04C is next. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
@@ -44,7 +44,7 @@ SOURCE = committed source changes only; PARTIAL = unfinished implementation/cove
 | 5 | TECH02A/B | High | Inventory and migrate CRA to Vite, preserve SPA routes/assets/env/socket/production serving |
 | 6 | TECH03 | High | Express5 plus backend security, transport and route parity |
 | 7 | TECH04A | High | React19 and supported MUI upgrade increments |
-| 8 | TECH04B | High | Router decision and migration; default staged supported React Router, TanStack Router only after spike |
+| 8 | TECH04B | High | Declarative React Router 8, history and callback parity |
 | 9 | TECH04C | High | TanStack Query scoped server state and first core feature migrations |
 | 10 | TECH05A/B | High | Modern test tooling and security maintenance; release gates |
 | 11 | MU01B | High | Actual Supabase Auth Google/email verified sign-in, sign-out, recovery, session restore; explicit config approval |
