@@ -1,7 +1,7 @@
 'use strict';
 const { exactObject, holding, symbol, revision, fail } = require('./contract');
 const { previewCsv } = require('./csv');
-function mountWorkspaceRoutes(app, authorized, brokerPreview = null) {
+function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
   const post = (suffix, action) => app.post(prefix + suffix, (req,res) => authorized(req,res,action));
@@ -12,7 +12,10 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null) {
     try { return brokerPreview.status(session); }
     catch { return {available:false,synthetic:false,state:'unavailable',reason:'status_unavailable'}; }
   };
-  get('', async (repo,body,session) => ({...await repo.read(),brokerStatus:brokerStatus(session)}));
+  const adminAccess = session => {
+    try { return adminPreview?.canRead(session.subject) === true; } catch { return false; }
+  };
+  get('', async (repo,body,session) => ({...await repo.read(),brokerStatus:brokerStatus(session),...(adminAccess(session)?{adminAccess:true}:{})}));
   get('/broker/status', (repo,body,session) => brokerStatus(session));
   if (brokerPreview) {
     post('/broker/start', (repo,body,session) => { exactObject(body,[]); return brokerPreview.start(session); });

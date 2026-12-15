@@ -108,3 +108,23 @@ test('synthetic broker connection callback, read-only holdings, and sign-out iso
   await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
   await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
 });
+
+test('synthetic administration is visible only to the authorised fixture administrator',async({page,context})=>{
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.goto(origin+'/account');
+  const login=async email=>{
+    await page.getByLabel(/Email address/).fill(email);
+    await page.getByLabel(/Password/).fill('fixture-password');
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Holdings',exact:true})).toBeVisible();
+  };
+  await login('alice@example.invalid');
+  await page.getByRole('button',{name:'Open administration'}).click();
+  const roster=page.getByRole('table',{name:'Admin user roster'});
+  await expect(roster.getByText('Bob demo',{exact:true})).toBeVisible();
+  await expect(page.getByText('Registration: Closed',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await login('bob@example.invalid');
+  await expect(page.getByRole('heading',{name:'Administration preview'})).toHaveCount(0);
+  await expect(roster).toHaveCount(0);
+});

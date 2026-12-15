@@ -10,7 +10,7 @@ async function call(path, body, workspaceSession) {
   if (!response.ok) {
     if (workspaceSession) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.code === 'broker_approval_required' ? error.code : response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
+      throw new Error(['broker_approval_required','admin_forbidden'].includes(error.code) ? error.code : response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
     }
     throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
   }
@@ -23,6 +23,7 @@ export const accountApi = {
   email: email => call('/email', { email }),
   verify: code => call('/email/verify', { code }),
   google: () => call('/google', {}),
+  admin: session => call('/admin', undefined, session),
   workspace: session => call('/workspace', undefined, session),
   workspaceAction: (session, action, body) => call('/workspace/' + action, body, session),
   signOut: () => call('/sign-out', {}),

@@ -14,7 +14,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -157,7 +157,20 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
         return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
           codes.has(error?.code) ? error.code : 'storage_unavailable');
       }
-    })), brokerPreview);
+    })), brokerPreview, adminPreview);
+  // Admin preview is separately authorised and never receives a portfolio repository.
+  // The real account entry does not inject this synthetic service.
+  if (workspaceRepository && adminPreview) app.get('/api/account/admin', available, (req,res) =>
+    withSession(req,res,async (session,id) => {
+      if (req.headers['x-workspace-session'] !== session.viewId) return deny(res,409,'workspace_session_changed');
+      if (Object.keys(req.query).length || req.headers['x-user-id'] !== undefined || req.headers['x-owner'] !== undefined || req.headers['x-role'] !== undefined) return deny(res,400,'invalid_input');
+      try {
+        if (!adminPreview.canRead(session.subject)) return deny(res,403,'admin_forbidden');
+        const result=adminPreview.read(session.subject);
+        if (!get(sessions,id)) return deny(res,401,'authentication_required');
+        return res.json(result);
+      } catch { return deny(res,503,'admin_unavailable'); }
+    }));
   if (workspaceRepository && brokerPreview) app.get('/account/broker-preview/callback', available, (req,res) =>
     withSession(req,res,async (session,id) => {
       try { await brokerPreview.complete(session,req.query); if(!get(sessions,id)){brokerPreview.endSession(session);return res.redirect(303,'/account?broker=failed');} return res.redirect(303,'/account'); }

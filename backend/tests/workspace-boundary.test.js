@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { createHostedAuthApp } = require('../hosted-auth/app');
 const { createWorkspaceFixture } = require('./fixtures/workspace-fixture');
-async function setup(t, brokerPreview = null) {
+async function setup(t, brokerPreview = null, adminPreview = null) {
   const fixture = createWorkspaceFixture();
   const server = createServer();
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview }));
+  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview, adminPreview }));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const call = (path, identity, body, extra={}, redirect='follow') => fetch(origin + path,{
     redirect,
@@ -130,4 +130,31 @@ test('personal Kite HTTP callback accepts actual login shape and gives sanitized
   const replay=await f.call(callback,a,undefined,{},'manual');
   assert.equal(replay.headers.get('location'),'/account?broker=intent_expired');
   assert.equal(exchanges,1);
+});
+
+test('admin preview is explicitly injected, subject-bound, read-only and excludes private data',async t=>{
+  const {createAdminFixture}=require('./fixtures/admin-fixture');
+  const f=await setup(t,null,createAdminFixture());
+  const a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const endpoint='/api/account/admin';
+  assert.equal((await f.call(endpoint,null)).status,401);
+  assert.equal((await f.call(base+'/holdings/add',b,holding)).status,200);
+  assert.equal((await (await f.call(base,a)).json()).adminAccess,true);
+  assert.equal((await (await f.call(base,b)).json()).adminAccess,undefined);
+  const response=await f.call(endpoint,a);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const result=await response.json();
+  assert.deepEqual(result,{synthetic:true,users:[{label:'Alice demo',role:'admin'},{label:'Bob demo',role:'member'}],counts:{members:2,admins:1},policy:{registration:'closed',broker:'approval_required',invitations:'unavailable'},usage:'unavailable'});
+  assert.equal((await f.call(endpoint,b)).status,403);
+  assert.equal((await f.call(endpoint,{...b,view:a.view})).status,409);
+  assert.equal((await f.call(endpoint+'?role=admin',b)).status,400);
+  assert.equal((await f.call(endpoint,b,undefined,{'x-role':'admin'})).status,400);
+  assert.equal((await f.call(endpoint,a,{})).status,404);
+  assert.equal((await f.call('/api/account/sign-out',a,{})).status,200);
+  assert.equal((await f.call(endpoint,a)).status,401);
+});
+test('admin endpoint is absent unless explicitly injected',async t=>{
+  const f=await setup(t),a=await f.login(f.users[0].email);
+  assert.equal((await f.call('/api/account/admin',a)).status,404);
 });
