@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
-export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange}) {
+export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[]}) {
   const [holdings,setHoldings]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(()=>{
@@ -58,7 +59,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
         <Button disabled={disabled||busy} onClick={()=>void run('disconnect',result=>{onStatusChange(result);setHoldings(null);})}>{status.synthetic?'Disconnect demo broker':'Disconnect Zerodha'}</Button>
       </Stack>}
       {status.state==='connected'&&holdings&&<><Typography variant="body2">{status.synthetic?'Sample broker holdings only — nothing added to your portfolio.':'Broker-reported holdings — nothing added to your portfolio. Quantity and T1 shown separately.'}</Typography>
-        <TableContainer><Table size="small" aria-label={status.synthetic?"Demo broker holdings":"Zerodha holdings"}><TableHead><TableRow><TableCell>Symbol</TableCell>{!status.synthetic&&<TableCell>Exchange</TableCell>}<TableCell>Quantity</TableCell>{!status.synthetic&&<TableCell>T1 quantity</TableCell>}<TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{holdings.map(row=><TableRow key={(row.exchange||'')+':'+row.symbol}><TableCell>{row.symbol}</TableCell>{!status.synthetic&&<TableCell>{row.exchange??'—'}</TableCell>}<TableCell>{row.quantity??'—'}</TableCell>{!status.synthetic&&<TableCell>{row.t1Quantity??'—'}</TableCell>}<TableCell>{(status.synthetic?row.avgPrice:row.averagePrice)??'—'}</TableCell></TableRow>)}</TableBody></Table></TableContainer></>}
+        <TableContainer><Table size="small" aria-label={status.synthetic?"Demo broker holdings":"Zerodha holdings"}><TableHead><TableRow><TableCell>Symbol</TableCell>{!status.synthetic&&<TableCell>Exchange</TableCell>}<TableCell>Quantity</TableCell>{!status.synthetic&&<TableCell>T1 quantity</TableCell>}<TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{holdings.map(row=><TableRow key={(row.exchange||'')+':'+row.symbol}><TableCell>{row.symbol}</TableCell>{!status.synthetic&&<TableCell>{row.exchange??'—'}</TableCell>}<TableCell>{row.quantity??'—'}</TableCell>{!status.synthetic&&<TableCell>{row.t1Quantity??'—'}</TableCell>}<TableCell>{(status.synthetic?row.avgPrice:row.averagePrice)??'—'}</TableCell></TableRow>)}</TableBody></Table></TableContainer><ReconciliationPreview holdings={holdings} workspaceHoldings={workspaceHoldings} synthetic={status.synthetic}/></>}
     </>}
   </Stack></Paper>;
 }

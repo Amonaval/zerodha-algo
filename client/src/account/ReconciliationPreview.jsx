@@ -1,0 +1,17 @@
+import { Alert, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { reconcileHoldings } from './reconciliation';
+
+const labels = { matching:'Reported values match', different:'Values differ', pending:'T1 — review', incomplete:'Incomplete or unsupported values', duplicate:'Duplicate broker key', unsupported:'Unsupported exchange or symbol', broker_only:'Broker only', workspace_only:'Workspace only' };
+export default function ReconciliationPreview({ holdings, workspaceHoldings, synthetic }) {
+  const rows = reconcileHoldings(holdings, workspaceHoldings, synthetic);
+  return <Stack spacing={1.5}>
+    <Typography variant="h3">Portfolio reconciliation</Typography>
+    <Alert severity="info">Read-only comparison of the last fetched broker snapshot with your current workspace. Workspace records are NSE-only. Symbol and exchange matches are not ISIN verification. T1 is shown separately; pledged and used quantities are not reconciled. No import, merge or deletion is performed.</Alert>
+    {synthetic && <Typography variant="caption">Synthetic fixture assumes NSE and zero T1; not a real broker statement.</Typography>}
+    <Typography variant="body2">{rows.filter(row=>row.status==='matching').length} matching reported values · {rows.filter(row=>row.status!=='matching').length} to review</Typography>
+    {!rows.length ? <Typography color="text.secondary">No holdings in either snapshot.</Typography> :
+      <TableContainer><Table size="small" aria-label="Portfolio reconciliation"><TableHead><TableRow><TableCell>Instrument</TableCell><TableCell>Broker qty / T1</TableCell><TableCell>Broker avg. cost (₹)</TableCell><TableCell>Workspace qty</TableCell><TableCell>Workspace avg. cost (₹)</TableCell><TableCell>Workspace source</TableCell><TableCell>Comparison</TableCell></TableRow></TableHead><TableBody>
+      {rows.map((row,index)=><TableRow key={index}><TableCell>{row.exchange??'—'}:{row.symbol??'—'}</TableCell><TableCell>{row.quantity??'—'} / {row.t1Quantity??'—'}</TableCell><TableCell>{row.averagePrice??'—'}</TableCell><TableCell>{row.existing?.quantity??'—'}</TableCell><TableCell>{row.existing?.avgPrice??'—'}</TableCell><TableCell>{row.existing?.source??'—'}</TableCell><TableCell><Chip size="small" label={labels[row.status]} color={row.status==='matching'?'success':'default'} variant="outlined"/></TableCell></TableRow>)}
+      </TableBody></Table></TableContainer>}
+  </Stack>;
+}
