@@ -668,6 +668,7 @@ export default function IntelligenceHome() {
   const [error, setError] = useState(null);
   const [showMore, setShowMore] = useState(false);
   const [showTools, setShowTools] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
   const [brief, setBrief] = useState(null);
   const [briefLoading, setBriefLoading] = useState(false);
 
@@ -683,6 +684,7 @@ export default function IntelligenceHome() {
 
   const load = useCallback(() => {
     setLoading(true);
+    setReviewed(false);
     setError(null);
     apiService.get('/today', { profile: getActiveProfile() }, { timeout: 20000 })
       .then(r => { setData(r.data?.data || null); track('today_opened', { needAttention: r.data?.data?.needAttention?.length }); })
@@ -719,6 +721,7 @@ export default function IntelligenceHome() {
           {data.marketAvailable === false && <Alert severity="info" sx={{ mb: 2 }}>Market overview is temporarily unavailable. Your watchlist results remain available.</Alert>}
           <MarketStrip market={data.market} />
           <ResearchSection research={data.research} />
+          {data.watchlistCount > 0 && <Button variant="outlined" disabled={reviewed || loading} onClick={() => { track('today_reviewed', { tracked: data.watchlistCount, evaluated: data.watchlistCount - (data.pending?.length || 0), complete: data.complete === true }); setReviewed(true); }} sx={{ mb: 2 }}>{reviewed ? 'Reviewed' : 'Mark briefing reviewed'}</Button>}
         </>
       )}
 

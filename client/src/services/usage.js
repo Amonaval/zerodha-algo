@@ -7,7 +7,7 @@ const BASE = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'product
 export function track(event, meta) {
   const profile = getActiveProfile();
   if (!profile) return;
-  axios.post(`${BASE}/events`, { profile, event, meta }).catch(() => {});
+  axios.post(`${BASE}/events`, { profile, event, meta }, { timeout: 5000 }).catch(() => {});
 }
 
 // Optional in-app feedback form (e.g. a Google Form). Set REACT_APP_FEEDBACK_URL at build time.

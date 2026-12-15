@@ -90,7 +90,7 @@ export default function MyStocks() {
     e.preventDefault();
     if (!input.trim()) return;
     setBusy(true); setError(null);
-    try { setData((await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data); setInput(''); track('stocks_added', { symbol: input.toUpperCase() }); }
+    try { const next=(await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data; setData(next); setInput(''); track('stocks_added', { symbol: input.toUpperCase() }); if(next.symbols?.length>=5)track('watchlist_ready',{count:next.symbols.length}); }
     catch (err) { setError(err.response?.data?.error || 'Could not add that stock'); }
     setBusy(false);
   };

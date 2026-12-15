@@ -22,7 +22,7 @@ const PROFILES_DIR = path.join(__dirname, '../../profiles');
 const NAME_RE = /^[a-z0-9_-]{2,30}$/;
 const SAMPLE_WATCHLIST = ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'SBIN'];
 const EVENTS = new Set(['today_opened', 'why_clicked', 'stocks_added', 'stocks_removed', 'brief_opened', 'telegram_linked', 'feedback_clicked', 'signed_up', 'signed_in',
-  'my_stocks_opened', 'attention_item_opened', 'return_session', 'attention_useful_yes', 'attention_useful_no', 'would_have_noticed_yes', 'would_have_noticed_no']);
+  'today_reviewed', 'watchlist_ready', 'my_stocks_opened', 'attention_item_opened', 'return_session', 'attention_useful_yes', 'attention_useful_no', 'would_have_noticed_yes', 'would_have_noticed_no']);
 
 // Simple in-memory rate limit: 10 attempts / IP / hour
 const attempts = new Map();
@@ -107,7 +107,7 @@ router.post('/access/signup', async (req, res) => {
         require('../services/snapshot.service').refresh().catch(() => {}); // pull data for the new symbols now
       }
     }
-    await track(name, exists ? 'signed_in' : 'signed_up');
+    await track(name, exists ? 'signed_in' : 'signed_up', { sampleWatchlist: !exists && !!req.body?.sampleWatchlist });
     res.json({ success: true, data: { name, token, created: !exists } });
     });
   } catch (err) {
