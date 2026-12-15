@@ -53,3 +53,6 @@ node scripts/mu02-inventory.cjs --offline-copy /absolute/path/to/copied-profiles
 ```
 
 No database writes, profile mutations or provider calls. Report includes opaque ordinal source IDs, categories, mode, counts, exact-byte hashes and review flags. Absent files are not assumed empty. Restricted config/auth/usage files are counted but never read. Unknown/unsafe entries, malformed JSON, invalid rows and duplicates require review. A zero exit code does NOT establish import readiness; source ownership proof, precise financial reconciliation, complete inventory, migration schema/RLS and restore remain open. Keep reports private (hashes are sensitive reconciliation evidence); do not commit them. Never run against live data. Targeted tests: node --test backend/tests/mu02-inventory.test.js.
+
+### MU02B storage candidate
+Run node --test backend/tests/workspace-repository.test.js. The application CI has a disposable PostgreSQL service running database/tests/workspace-rls.sql with simulated Supabase auth roles; never run this fixture against a real database. Candidate database/schema/mu02_workspace.sql is not a generated Supabase migration or applied schema. Review the exact CI evidence before generating a versioned migration locally. No real storage flag is wired yet.

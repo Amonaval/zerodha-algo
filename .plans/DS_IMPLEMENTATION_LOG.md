@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU02B — workspace storage candidate
+
+Baseline f3a9de3 application 49605661487, audit 49605661573, container 49605661510 green. Added two normalized PostgreSQL tables, owner and non-anonymous RLS, least-privilege grants, explicit live/manual source and exact decimal constraints, request-scoped REST adapter, revision checks and atomic insert-only batches. Added repository unit tests and isolated PostgreSQL role fixture (simulated auth functions; not full Supabase). No CLI/psql locally; SQL is a candidate, not a generated migration. No project calls or mutation. CI pending. Capacity checks in adapter are not hard concurrent/database quotas; release review needed. Complete migration/reconciliation, real Supabase RLS, session recovery and restore pending.
+
 ## MU02A — offline inventory source increment (15 Dec 2026)
 
 Added explicit offline-copy-only read-only profile inventory, exact-byte hashes/counts per category and mode, ordinal source IDs, no config/auth/usage contents read, unknown/unsafe/malformed/duplicate review flags, no import-ready status. Tests cover repeatability, unchanged bytes, mode separation, absent vs empty, invalid rows, symlink/hard-link refusal and unknown named lists. No actual profile data read, no database migration or cloud mutation. Targeted tests/CI evidence pending; complete semantic/financial validation, ownership mapping, normalized rows, schema/RLS, repository adapters and restore remain MU02/MU03 gates. See validation guide for command.

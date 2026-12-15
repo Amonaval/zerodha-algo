@@ -1,0 +1,96 @@
+'use strict';
+const { randomUUID } = require('node:crypto');
+const { UUID, MAX_HOLDINGS, MAX_WATCHLIST, fail, symbol, decimal, revision } = require('./contract');
+const HOLDINGS = 'es_holdings';
+const WATCHLIST = 'es_watchlist';
+const fields = table => table === HOLDINGS
+  ? 'user_id,mode,exchange,symbol,quantity,avg_price,source,revision'
+  : 'user_id,mode,exchange,symbol,revision';
+function numberString(value) {
+  // PostgreSQL numeric is bounded to 9+4 digits; do not use floating arithmetic.
+  return decimal(typeof value === 'number' ? String(value) : value);
+}
+function decode(table, row, subject) {
+  try {
+    if (row?.user_id !== subject || row.mode !== 'live' || row.exchange !== 'NSE') throw new Error('scope');
+    const common = { symbol: symbol(row.symbol), revision: revision(row.revision) };
+    if (table === WATCHLIST) return common;
+    if (!['manual', 'csv'].includes(row.source)) throw new Error('source');
+    return { ...common, quantity: numberString(row.quantity), avgPrice: numberString(row.avg_price), source: row.source };
+  } catch { throw fail('storage_unavailable', 503); }
+}
+// Only an application-wide publishable key and request-scoped user access token.
+// Not wired to a real project until schema and isolation gates are reviewed.
+function createWorkspaceRepository({ url, key, request = fetch } = {}) {
+  if (typeof url !== 'string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
+      typeof key !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) throw new Error('Invalid workspace configuration');
+  return Object.freeze({
+    forIdentity({ subject, token }) {
+      if (typeof subject !== 'string' || !UUID.test(subject) || subject !== subject.toLowerCase() ||
+          typeof token !== 'string' || token.length > 8000 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) throw fail('authentication_required', 401);
+      const scope = { user_id: 'eq.' + subject, mode: 'eq.live', exchange: 'eq.NSE' };
+      const owner = { user_id: subject, mode: 'live', exchange: 'NSE' };
+      async function call(table, method, filters, body) {
+        const query = new URLSearchParams({ select: fields(table), ...filters });
+        let response;
+        try {
+          response = await request(url + '/rest/v1/' + table + '?' + query, {
+            method, redirect: 'error', signal: AbortSignal.timeout(5000),
+            headers: { apikey: key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+              Prefer: 'return=representation' },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          });
+        } catch { throw fail('storage_unavailable', 503); }
+        if (response.status === 409) throw fail('conflict', 409);
+        if (response.status === 401 || response.status === 403) throw fail('authentication_required', 401);
+        if (!response.ok) throw fail('storage_unavailable', 503);
+        let rows;
+        try { rows = await response.json(); } catch { throw fail('storage_unavailable', 503); }
+        if (!Array.isArray(rows)) throw fail('storage_unavailable', 503);
+        return rows.map(row => decode(table, row, subject));
+      }
+      const list = async (table, cap) => {
+        const rows = await call(table, 'GET', { ...scope, order: 'symbol.asc', limit: String(cap + 1) });
+        if (rows.length > cap) throw fail('capacity_review_required', 409);
+        return rows;
+      };
+      const one = async (table, method, filters, body) => {
+        const rows = await call(table, method, filters, body);
+        if (rows.length !== 1) throw fail('conflict', 409);
+        return rows[0];
+      };
+      return Object.freeze({
+        async read() {
+          const [holdings, watchlist] = await Promise.all([list(HOLDINGS, MAX_HOLDINGS), list(WATCHLIST, MAX_WATCHLIST)]);
+          return { holdings, watchlist };
+        },
+        async addHoldings(rows, source) {
+          const current = await list(HOLDINGS, MAX_HOLDINGS);
+          if (current.length + rows.length > MAX_HOLDINGS) throw fail('capacity', 409);
+          if (rows.some(row => current.some(old => old.symbol === row.symbol))) throw fail('conflict', 409);
+          const result = await call(HOLDINGS, 'POST', {}, rows.map(row => ({
+            ...owner, symbol: row.symbol, quantity: row.quantity, avg_price: row.avgPrice, source,
+          })));
+          if (result.length !== rows.length) throw fail('storage_unavailable', 503);
+          return result;
+        },
+        updateHolding(row, oldRevision) {
+          return one(HOLDINGS, 'PATCH', { ...scope, symbol: 'eq.' + row.symbol, revision: 'eq.' + oldRevision },
+            { quantity: row.quantity, avg_price: row.avgPrice, revision: randomUUID(), source: 'manual' });
+        },
+        removeHolding(value, oldRevision) {
+          return one(HOLDINGS, 'DELETE', { ...scope, symbol: 'eq.' + value, revision: 'eq.' + oldRevision });
+        },
+        async addWatch(value) {
+          const current = await list(WATCHLIST, MAX_WATCHLIST);
+          if (current.length >= MAX_WATCHLIST) throw fail('capacity', 409);
+          return one(WATCHLIST, 'POST', {}, { ...owner, symbol: value });
+        },
+        removeWatch(value, oldRevision) {
+          return one(WATCHLIST, 'DELETE', { ...scope, symbol: 'eq.' + value, revision: 'eq.' + oldRevision });
+        },
+      });
+    },
+  });
+}
+module.exports = { createWorkspaceRepository };

@@ -9,3 +9,6 @@ Separate loopback account entry, narrow Auth HTTP adapter, Google PKCE/email OTP
 
 ## MU02A source increment
 Offline profile inventory added (see validation guide). Verify targeted tests and CI. This is not a schema, import plan, ownership mapping, or reconciliation approval. Next: isolated local PostgreSQL/Supabase migration generation and RLS fixture, request-scoped repositories, complete dry-run validation, then MU03. Actual password login user acceptance still pending; no public/private data routes or migration application until gates pass.
+
+## MU02B schema and repository source
+Candidate schema under database/schema (not an applied migration), explicit RLS and authenticated grants, request-scoped REST repository, decimal validation, revision-checked changes and insert-only batches. CI PostgreSQL fixture and repository tests added. Generate official migration with local CLI after review; full Supabase integration, real login and reconciliation remain pending. Next MU03 isolated API boundary then MU04 workspace UI using mock injection; do not wire real storage startup until approved gates.

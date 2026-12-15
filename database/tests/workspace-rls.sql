@@ -1,0 +1,86 @@
+-- Isolated PostgreSQL only: simulated Supabase auth schema/roles.
+-- Run on a fresh disposable database as its administrator.
+\set ON_ERROR_STOP on
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+$$;
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(auth.jwt()->>'sub', '')::uuid
+$$;
+grant usage on schema auth to authenticated, anon;
+grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
+insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');
+\ir ../schema/mu02_workspace.sql
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+insert into public.es_holdings (user_id,symbol,quantity,avg_price,source) values
+ ('11111111-1111-4111-8111-111111111111','INFY',7,1234.5000,'manual');
+insert into public.es_watchlist(user_id,symbol) values ('11111111-1111-4111-8111-111111111111','INFY');
+do $$ begin
+  if (select count(*) from public.es_holdings) <> 1 then raise exception 'A cannot read own holdings'; end if;
+  if (select count(*) from public.es_watchlist) <> 1 then raise exception 'A cannot read own watchlist'; end if;
+  begin
+    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
+      ('22222222-2222-4222-8222-222222222222','TCS',1,1,'manual');
+    raise exception 'cross-owner insert permitted';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.es_holdings set user_id='22222222-2222-4222-8222-222222222222';
+    raise exception 'owner reassignment permitted';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.es_watchlist(user_id,symbol) values ('22222222-2222-4222-8222-222222222222','TCS');
+    raise exception 'cross-owner watchlist insert permitted';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',1,0.12345,'manual');
+    raise exception 'excess decimal precision permitted';
+  exception when check_violation then null; end;
+  begin
+    insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values
+      ('11111111-1111-4111-8111-111111111111','TCS',1,1,'csv'),
+      ('11111111-1111-4111-8111-111111111111','INFY',1,1,'csv');
+    raise exception 'duplicate batch permitted';
+  exception when unique_violation then null; end;
+  if exists(select 1 from public.es_holdings where symbol='TCS') then raise exception 'partial batch write'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
+do $$ declare n integer; begin
+  if exists(select 1 from public.es_holdings) or exists(select 1 from public.es_watchlist) then raise exception 'B sees A'; end if;
+  update public.es_holdings set quantity=99; get diagnostics n=row_count;
+  if n<>0 then raise exception 'B modifies A'; end if;
+  delete from public.es_watchlist; get diagnostics n=row_count;
+  if n<>0 then raise exception 'B deletes A'; end if;
+end $$;
+insert into public.es_holdings(user_id,symbol,quantity,avg_price,source) values ('22222222-2222-4222-8222-222222222222','INFY',2,500,'manual');
+insert into public.es_watchlist(user_id,symbol) values ('22222222-2222-4222-8222-222222222222','INFY');
+update public.es_holdings set quantity=3;
+delete from public.es_watchlist;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+do $$ begin
+  if (select quantity from public.es_holdings) <> 7 then raise exception 'A changed'; end if;
+  if (select count(*) from public.es_watchlist) <> 1 then raise exception 'A watchlist changed'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":true}',true);
+do $$ begin
+  if exists(select 1 from public.es_holdings) or exists(select 1 from public.es_watchlist) then raise exception 'anonymous JWT access'; end if;
+  begin
+    insert into public.es_watchlist(user_id,symbol) values ('11111111-1111-4111-8111-111111111111','TCS');
+    raise exception 'anonymous JWT write';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.es_holdings; raise exception 'anon grant';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;
