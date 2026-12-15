@@ -1,572 +1,174 @@
-# System Architecture & Integration Guide
+# EquitySaar — system architecture
+Updated 15 December 2026. **Canonical overview.** Current implementation and target are intentionally separated. Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation. Resolve live HEAD before changes. Product: India-first direct-equity research, daily intelligence, manual review and virtual paper ledger; no real orders, no provider redistribution without approval. Historical architecture at [7576375](https://github.com/Amonaval/zerodha-algo/blob/757637547abbd5ecb5fd925c5509c692234df31b/ARCHITECTURE.md) is reference only.
 
-## Overview
+## 1. Status and technical choices
+Verified baseline 7576375: GitHub Actions [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652), Node 22.23.5/npm 10.9.9, both npm ci, syntax, backend 21/21, frontend 4/4 (2 suites), strict CRA build passed. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775): root full 21 (4 critical,10 high), prod 19 (3 critical,9 high); client full 97 (4 critical,36 high), prod 6 (0 critical,3 high). No browser/container/host/live broker or hosted isolation acceptance.
+| Layer | Current | Target (planned) |
+|---|---|---|
+| Runtime | Node 22 in CI/Docker; npm | latest verified Node 26 LTS patch, Node 24 fallback compatibility |
+| Client | React 18 / CRA 5 / MUI 5 / React Router 6 | Vite, supported React 19 and MUI major, compatible supported router |
+| Client data | Axios, component hooks, socket singleton | TanStack Query + typed API boundary; selective Table/Virtual |
+| Server | Express 4, Socket.IO, CommonJS | Express 5, bounded requests/jobs, incremental TypeScript |
+| Identity | legacy profile token, owner header; MU01A unmounted verified identity | Supabase Auth verified UUID, isolated hosted entry point, no legacy fallback |
+| Storage | JSON profiles, optional MongoDB, snapshots | PostgreSQL, user-scoped repositories/RLS, shared market records, private encrypted broker vault |
+| Tests | node:test, CRA Jest, strict build | retain backend tests; Vitest, Testing Library, Playwright, security/container/restore gates |
+| Charts | existing chart libraries | retain initially; evaluate ECharts after parity |
+No Next.js, TanStack Start or framework rewrite in this phase. TanStack Router vs staged React Router upgrade is a timeboxed TECH04 decision; never run both for the same application. Versions are targets, not installed assertions. See [.plans/TECH_MODERNIZATION.md](.plans/TECH_MODERNIZATION.md).
 
-This document explains how all the new personal-use features integrate with the existing algo trading platform to create a complete group-friendly trading system.
-
-## 🏗️ System Architecture
-
+## 2. Current runtime (source inventory)
 ```mermaid
-graph TB
-    subgraph "Frontend - React Client"
-        UI[React App]
-        Profile[Profile Selector]
-        Library[Strategy Library]
-        Paper[Paper Trading Dashboard]
-        Telegram[Telegram Settings]
-        Dashboard[Main Dashboard]
-    end
-
-    subgraph "Backend - Node.js/Express"
-        Server[Express Server]
-        ProfileAPI[Profile Routes]
-        AuthAPI[Auth Routes]
-        MarketAPI[Market Routes]
-        OrderAPI[Order Routes]
-        StrategyAPI[Strategy Routes]
-    end
-
-    subgraph "Core Services"
-        ProfileSvc[Profile Service]
-        PaperSvc[Paper Trading Service]
-        TelegramSvc[Telegram Service]
-        VIXSvc[VIX Service]
-        OrderSvc[Order Service]
-        StrategySvc[Strategy Service]
-        TickerSvc[Ticker Service]
-    end
-
-    subgraph "External APIs"
-        Kite[Kite Connect API]
-        NSE[NSE India - VIX Data]
-        TBot[Telegram Bot API]
-    end
-
-    subgraph "Data Storage"
-        Files[(Profile Files<br/>JSON Storage)]
-        Mongo[(MongoDB<br/>Trades/Strategies)]
-    end
-
-    UI --> Profile
-    UI --> Library
-    UI --> Paper
-    UI --> Telegram
-    UI --> Dashboard
-
-    Profile --> ProfileAPI
-    Library --> ProfileAPI
-    Paper --> ProfileAPI
-    Telegram --> ProfileAPI
-    Dashboard --> MarketAPI
-    Dashboard --> OrderAPI
-    Dashboard --> StrategyAPI
-
-    ProfileAPI --> ProfileSvc
-    OrderAPI --> OrderSvc
-    StrategyAPI --> StrategySvc
-
-    ProfileSvc --> Files
-    
-    OrderSvc --> ProfileSvc
-    OrderSvc --> PaperSvc
-    OrderSvc --> TelegramSvc
-    OrderSvc --> Kite
-
-    StrategySvc --> VIXSvc
-    StrategySvc --> OrderSvc
-    StrategySvc --> Mongo
-
-    VIXSvc --> NSE
-    TelegramSvc --> TBot
-    PaperSvc --> Files
-    TickerSvc --> Kite
-
-    OrderSvc --> Mongo
+flowchart TB
+  U[Browser] --> W[React CRA MUI SPA]
+  W -->|REST Axios| E[Express API]
+  W <-->|Socket.IO| E
+  E --> L[Legacy profile auth and owner checks]
+  E --> D[Today / watchlists / holdings / paper ledger]
+  E --> S[Scanner / radar / alerts / market services]
+  D --> F[(Profile JSON and usage JSONL)]
+  S --> Q[Quote coordinator and provider adapters]
+  Q --> P[Market providers]
+  D --> N[(Demo/live snapshots)]
+  E --> B[Opt-in profile broker]
+  B --> K[Zerodha API]
+  B --> V[(Encrypted per-profile session files)]
+  E --> M[(Optional legacy MongoDB / memory store)]
+  E --> J[Scheduled snapshot / backup / optional brief]
+  J --> F
+  J --> N
 ```
+Development: client localhost:3000 proxies API at :5000; production Express serves built SPA on same origin. Docker persistent mount links profiles and data; do not delete them. Current singleton state, legacy names, global jobs and socket broadcasts are not multi-user safe. APP_AUTH_MODE=legacy default; supabase/unknown mode fails before legacy startup. New verified-identity middleware is not mounted. Legacy execution code exists but is not the target product; never enable real orders.
 
-## 🔄 Trading Flow with Integrations
+## 3. Target deployment and trust boundaries
+```mermaid
+flowchart TB
+  subgraph Browser
+    UI[React + MUI + Vite]
+    R[Router and validated URL state]
+    T[TanStack Query / selected Table and Virtual]
+    UI --> R
+    UI --> T
+  end
+  subgraph Application["Application host — same origin"]
+    H[Express 5 API and static assets]
+    I[Verified UUID + authorization + validation]
+    A[User application services]
+    S[Shared intelligence services]
+    W[Job worker / lease / quota]
+    H --> I --> A
+    I --> S
+    W --> S
+  end
+  UI -->|PKCE sign-in and recovery| AUTH[Supabase Auth]
+  T -->|Bearer JWT over HTTPS| H
+  I -->|Verify user and session policy| AUTH
+  A -->|Request-scoped user JWT| DB[(PostgreSQL user rows + RLS)]
+  A --> BV[Private broker adapter]
+  BV --> VAULT[(Encrypted session vault)]
+  BV --> K[Approved Zerodha app]
+  S --> SH[(Shared licensed market observations)]
+  W --> SH
+  S --> P[Approved market-data providers]
+```
+Target logical boundaries, not mandatory separate deployables. Start single host, separate process roles only when measured load requires. No per-user environment config; app-level secrets stay server-side; frontend gets publishable key only. Admin authorization verified server-side against protected membership. No privileged service-role client for ordinary user CRUD. Default deny unknown/unclassified routes, job scopes and socket subscriptions.
 
+## 4. Frontend layers and cache ownership
+```mermaid
+flowchart LR
+  Page[Route / feature screen] --> UI[Design system and components]
+  Page --> Hooks[Feature query and mutation hooks]
+  Hooks --> Query[Session-scoped QueryClient]
+  Query --> API[Typed API client]
+  API --> Server[Express authorization and domain services]
+  Socket[Scoped socket events] --> Hooks
+  URL[Validated URL filters] --> Page
+```
+Keep server state in Query, navigation/filter state in URL where useful, transient interaction in React state. No broad global store by default. Query keys include subject, data mode, feature and normalized parameters. On sign-out/account/mode switch: cancel outstanding requests, clear/remove private query cache, reset socket and feature state, prevent late-response population. Never persist private queries to localStorage or cache private API responses in a service worker. Public cache keys include provider/source, interval, instrument, freshness, entitlement and mode as relevant. Only explicit approved common observations may be shared. Conservative freshness, bounded retries, no re-fetch storm. Server is authoritative; financial writes not optimistically committed without reconciliation.
+
+## 5. Sign-in and private request (target)
 ```mermaid
 sequenceDiagram
-    participant User
-    participant UI
-    participant Strategy
-    participant VIX
-    participant Order
-    participant Profile
-    participant Paper/Kite
-    participant Telegram
-    participant Trade DB
-
-    User->>UI: Select Profile & Strategy
-    UI->>Strategy: Activate Strategy
-    
-    loop Every Second
-        Strategy->>VIX: Get Current VIX
-        VIX-->>Strategy: Return VIX Value
-        Strategy->>Strategy: Evaluate Conditions
-        
-        alt Signal Triggered
-            Strategy->>Order: Place Order (with profileName)
-            Order->>Profile: Load Profile Config
-            Profile-->>Order: Return Config
-            
-            alt Paper Trading Mode
-                Order->>Paper: Execute Virtual Trade
-                Paper-->>Order: Virtual Order Result
-            else Live Trading Mode
-                Order->>Kite: Place Real Order
-                Kite-->>Order: Real Order Result
-            end
-            
-            Order->>Trade DB: Save Trade Record
-            Order->>Telegram: Send Trade Alert
-            Telegram->>User: 📱 Trade Executed Notification
-        end
-    end
-
-    alt Stop-Loss Hit
-        Kite->>Order: Order Update (SL Hit)
-        Order->>Telegram: Send Stop-Loss Alert
-        Telegram->>User: ⚠️ Stop-Loss Hit Notification
-    end
-
-    alt Target Hit
-        Kite->>Order: Order Update (Target Hit)
-        Order->>Telegram: Send Target Alert
-        Telegram->>User: 🎯 Target Reached Notification
-    end
+  actor User
+  participant UI as Browser
+  participant Auth as Supabase Auth
+  participant API as Express
+  participant DB as PostgreSQL RLS
+  User->>UI: Google or email sign-in
+  UI->>Auth: PKCE / verified email
+  Auth-->>UI: Session
+  UI->>API: Request with Bearer access token
+  API->>Auth: Verify token via trusted project
+  Auth-->>API: Verified account
+  API->>API: Derive UUID; enforce route and role
+  API->>DB: Request-scoped user JWT, owner policy
+  DB-->>API: Only permitted rows
+  API-->>UI: Private no-store response
 ```
+Reject invalid/expired/wrong-project/anonymous/unconfirmed users, conflicting legacy headers, request-supplied ownership, admin spoofing and cross-origin token leakage. Sensitive operations need session freshness/revocation policy. Registration gate independent of provider. Callback, recovery and sign-out must not auto-link legacy names.
 
-## 📂 File Structure
-
+## 6. Broker integration (target; external approval required)
+```mermaid
+sequenceDiagram
+  actor User
+  participant UI
+  participant API
+  participant Broker as Approved Zerodha
+  participant Vault as Private encrypted store
+  User->>UI: Connect portfolio
+  UI->>API: Verified subject, request connection
+  API->>API: Create bounded one-use intent
+  API-->>UI: Provider authorization URL
+  UI->>Broker: User consents
+  Broker->>API: Callback
+  API->>API: Validate state, intent, subject and expiry
+  API->>Broker: Exchange server-side
+  API->>Vault: Encrypt session for owner UUID
+  API-->>UI: Safe status only
+  UI->>API: Request own holdings
+  API->>Broker: Read-only application operation
+  API-->>UI: Authorized holdings
 ```
-AlgoTrading/
-├── backend/
-│   ├── config/
-│   │   ├── trading.config.js          # Centralized trading parameters
-│   │   └── default-strategies.js      # 10 pre-built strategies
-│   ├── services/
-│   │   ├── profile.service.js         # Profile management
-│   │   ├── paper-trading.service.js   # Simulated trading
-│   │   ├── telegram.service.js        # Notifications
-│   │   ├── vix.service.js            # Volatility monitoring
-│   │   ├── order.service.js          # Order execution (MODIFIED)
-│   │   └── strategy.service.js       # Strategy evaluation (MODIFIED)
-│   ├── controllers/
-│   │   └── profile.controller.js      # Profile API endpoints
-│   ├── routes/
-│   │   └── profile.routes.js          # Profile routes
-│   ├── models/
-│   │   └── Trade.model.js            # Trade schema (MODIFIED)
-│   └── profiles/                      # User profile storage
-│       ├── john/
-│       │   ├── config.json
-│       │   ├── strategies.json
-│       │   └── trades.json
-│       └── alice/
-│           └── ...
-├── client/
-│   └── src/
-│       └── components/
-│           ├── ProfileSelector/       # NEW: Profile switcher
-│           ├── StrategyLibrary/       # NEW: Browse strategies
-│           ├── PaperTradingDashboard/ # NEW: Virtual portfolio
-│           ├── TelegramSettings/      # NEW: Notification config
-│           └── Settings/              # NEW: Settings page
-└── create-profile.js                  # CLI tool for profile creation
+No provider secrets or raw tokens in logs/client. Provider permission and data licensing must be independently confirmed; a read-only app is not proof the upstream token itself is read-only. Manual/CSV import remains fully usable without broker. No real orders.
+
+## 7. Data model and migration (conceptual, not schema)
+```mermaid
+erDiagram
+  ACCOUNT ||--o{ WATCHLIST : owns
+  WATCHLIST ||--o{ WATCHLIST_ITEM : contains
+  ACCOUNT ||--o{ HOLDING : owns
+  ACCOUNT ||--o{ PAPER_TRADE : owns
+  ACCOUNT ||--o{ REVIEW_EVENT : records
+  ACCOUNT ||--o{ IMPORT_BATCH : owns
+  ACCOUNT ||--o{ BROKER_SESSION : private
+  INSTRUMENT ||--o{ OBSERVATION : shared
 ```
-
-## 🔌 Integration Points
-
-### 1. Profile Integration
-
-**How it works:**
-- Each user has a profile stored as JSON files in `profiles/{username}/`
-- Profile contains: trading preferences, risk settings, strategies, capital
-- Profile is selected via UI and passed to all trading operations
-
-**Integration in code:**
-```javascript
-// order.service.js
-async placeOrder(orderParams, strategyId, signalData, profileName) {
-  // Load profile config
-  const profileConfig = await profileService.getProfileConfig(profileName);
-  
-  // Check if paper trading
-  const isPaperTrading = profileConfig?.trading?.paperTrading;
-  
-  // Route to appropriate service
-  if (isPaperTrading) {
-    await paperTradingService.placeOrder(...);
-  } else {
-    await this.kite.placeOrder(...);
-  }
-}
+Owner UUID on private rows, explicit mode and source/as-of where meaningful, uniqueness and integrity constraints. Broker secrets, admin roles, migration claims and internal jobs in private schema with restricted privileges. No fabricated rows or dates. Financial precision and cash/position reconciliation; immutable source provenance.
+```mermaid
+flowchart LR
+  A[Offline read-only source copy] --> B[Manifest counts and SHA-256]
+  B --> C[Verified ownership mapping and consent]
+  C --> D[Dry run and quarantine conflicts]
+  D --> E{Explicit approval and digest}
+  E -->|Approved| F[Transactional import per owner]
+  F --> G[Counts hashes financial reconciliation]
+  G --> H{Acceptance passes}
+  H -->|Yes| I[Controlled cutover]
+  H -->|No| J[Stop and recover]
+  E -->|No| J
 ```
+No dual writes initially. Preserve source/backups, replay idempotency, no silent dedup, no auto-link by name/email. After target writes, rollback requires freeze and reconciliation; never discard new activity. Detailed [.plans/MU00_ARCHITECTURE.md](.plans/MU00_ARCHITECTURE.md).
 
-### 2. Paper Trading Integration
-
-**How it works:**
-- Virtual trading with simulated capital (default ₹1,00,000)
-- Realistic execution with slippage and brokerage
-- All trades stored in profile's `trades.json`
-- No connection to Kite API
-
-**Integration in code:**
-```javascript
-// order.service.js - Routes to paper trading when flag is set
-if (isPaperTrading) {
-  response = await paperTradingService.placeOrder({
-    tradingSymbol: orderParams.tradingsymbol,
-    transactionType: orderParams.transaction_type,
-    quantity: orderParams.quantity,
-    orderType: orderParams.order_type,
-    price: orderParams.price,
-    product: orderParams.product
-  });
-}
+## 8. Market intelligence loop and reliability
+```mermaid
+flowchart LR
+  A[Approved providers] --> B[Budgeted quote and ingest coordinator]
+  B --> C[Normalize source timestamp and mode]
+  C --> D[Shared snapshot and evidence]
+  D --> E[Per-user watchlist and holdings filter]
+  E --> F[Today / Why / Discover]
+  F --> G[Explicit review event]
+  G --> H[Privacy-safe aggregate usage]
 ```
+Never call missing coverage a quiet market. Distinguish demo, live, delayed, stale, unavailable. Use approved trading calendar/IST and provenance. Limit quote budget per provider, backoff, jitter, bounded concurrency, health metrics. Job lease/idempotency per task/subject/session; authenticated socket rooms, expiry/disconnect and subscription quotas. Do not share private broker-derived data.
 
-### 3. VIX Integration
-
-**How it works:**
-- Fetches India VIX from NSE every 5 minutes
-- Adjusts stop-loss, take-profit, and quantity based on volatility
-- High VIX = tighter stops, smaller positions (risk reduction)
-- Low VIX = wider stops, larger positions (profit maximization)
-
-**Integration in code:**
-```javascript
-// strategy.service.js - Applies VIX adjustments before placing orders
-const currentVIX = vixService.getCurrentVIX();
-const adjustedParams = applyVIXAdjustment({
-  stopLoss: tradeConfig.stopLoss,
-  takeProfit: tradeConfig.takeProfit,
-  quantity: tradeConfig.quantity
-}, currentVIX);
-
-// Use adjusted values for order
-await orderService.placeOrder({
-  ...orderParams,
-  quantity: adjustedParams.quantity,
-  stopLoss: adjustedParams.stopLoss,
-  takeProfit: adjustedParams.takeProfit
-}, ...);
-```
-
-**VIX Adjustment Logic:**
-```javascript
-// VIX < 15 (Low Volatility):    -20% stop, +30% target, +20% quantity
-// VIX 15-20 (Normal):            No adjustment
-// VIX 20-30 (High):             +20% stop, -20% target, -30% quantity
-// VIX > 30 (Extreme):           +50% stop, -30% target, -50% quantity
-```
-
-### 4. Telegram Integration
-
-**How it works:**
-- Users create Telegram bot via @BotFather
-- Configure bot token and chat ID in profile
-- System sends real-time alerts for:
-  - ✅ Trade executed
-  - ⚠️ Stop-loss hit
-  - 🎯 Target reached
-  - 📊 Daily summary
-
-**Integration in code:**
-```javascript
-// order.service.js - Sends notification after order execution
-if (profileConfig?.trading?.notifications?.telegram?.enabled) {
-  const telegram = profileConfig.trading.notifications.telegram;
-  if (telegram.onTradeExecuted) {
-    await telegramService.notifyTradeExecuted(telegram.chatId, {
-      symbol: orderParams.tradingsymbol,
-      type: orderParams.transaction_type,
-      quantity: orderParams.quantity,
-      price: response.average_price || orderParams.price
-    });
-  }
-}
-
-// order.service.js - Notifies on stop-loss/target hits
-async updateOrderStatus(orderUpdate) {
-  // ... existing code ...
-  
-  // Check if stop-loss hit
-  if (trade.stopLoss && currentPrice <= (trade.entryPrice * (1 - trade.stopLoss/100))) {
-    await telegramService.notifyStopLossHit(telegram.chatId, {...});
-  }
-  // Check if target hit
-  else if (trade.takeProfit && currentPrice >= (trade.entryPrice * (1 + trade.takeProfit/100))) {
-    await telegramService.notifyTargetReached(telegram.chatId, {...});
-  }
-}
-```
-
-### 5. Strategy Library Integration
-
-**How it works:**
-- 10 pre-built strategies with backtested results
-- Each strategy has configuration: indicators, stop-loss, target, risk level
-- Users browse library via UI and adopt strategies to their profile
-- Adopted strategies are saved in `profiles/{username}/strategies.json`
-
-**Default Strategies:**
-1. **RSI Oversold Recovery** - Buy when RSI < 30 (Low Risk, 65% win rate)
-2. **Golden Cross Momentum** - Buy on MA crossover (Medium Risk, 58% win rate)
-3. **VWAP Breakout** - Buy on VWAP breach (Medium Risk, 62% win rate)
-4. **Buyer-Seller Imbalance** - Buy on high buyer ratio (High Risk, 55% win rate)
-5. **Volume Surge Detector** - Buy on volume spike (Medium Risk, 60% win rate)
-6. **Mean Reversion** - Buy pullbacks (Low Risk, 63% win rate)
-7. **Breakout Trader** - Buy new highs (High Risk, 52% win rate)
-8. **Volatility Contraction** - Buy low volatility breakouts (Medium Risk, 61% win rate)
-9. **RSI Momentum** - Buy RSI 50-70 range (Low Risk, 64% win rate)
-10. **Multi-Timeframe Trend** - Buy aligned trends (Medium Risk, 67% win rate)
-
-## 💻 UI Components
-
-### ProfileSelector Component
-- **Location:** `client/src/components/ProfileSelector/ProfileSelector.js`
-- **Purpose:** Switch between user profiles
-- **Features:**
-  - Dropdown to select active profile
-  - Displays profile stats (risk level, max loss, paper trading status)
-  - Refresh profiles button
-  - Shows Telegram alert status
-
-### PaperTradingDashboard Component
-- **Location:** `client/src/components/PaperTradingDashboard/PaperTradingDashboard.js`
-- **Purpose:** View virtual portfolio and trades
-- **Features:**
-  - Total capital and available balance
-  - Current portfolio value and P&L
-  - Open positions and completed trades
-  - Trade history table with P&L breakdown
-
-### StrategyLibrary Component
-- **Location:** `client/src/components/StrategyLibrary/StrategyLibrary.js`
-- **Purpose:** Browse and adopt pre-built strategies
-- **Features:**
-  - Grid view of all 10 strategies
-  - Strategy cards with backtested metrics
-  - Risk level badges (Low/Medium/High)
-  - Expand to view tips and best practices
-  - One-click adoption to profile
-
-### TelegramSettings Component
-- **Location:** `client/src/components/TelegramSettings/TelegramSettings.js`
-- **Purpose:** Configure Telegram notifications
-- **Features:**
-  - Enable/disable Telegram alerts
-  - Configure bot token and chat ID
-  - Test message feature
-  - Notification preferences (trade executed, stop-loss, target, daily summary)
-  - Help section with setup instructions
-
-### Settings Page
-- **Location:** `client/src/components/Settings/Settings.js`
-- **Purpose:** Main settings hub
-- **Features:**
-  - Profile selector at top
-  - Tabbed interface:
-    - Paper Trading tab
-    - Strategy Library tab
-    - Telegram Settings tab
-
-## 🚀 How to Use (End-to-End)
-
-### Step 1: Create a Profile
-```bash
-npm run create-profile
-```
-Follow prompts to create profile (name, capital, risk level, etc.)
-
-### Step 2: Configure Telegram (Optional)
-1. Open Telegram and search for **@BotFather**
-2. Send `/newbot` and create your bot
-3. Copy the **Bot Token**
-4. Search for **@userinfobot** and send `/start`
-5. Copy your **Chat ID**
-6. In the app, go to **Settings → Telegram** tab
-7. Paste token and chat ID, click **Save**
-
-### Step 3: Select Profile & Enable Paper Trading
-1. In the app, go to **Settings**
-2. Select your profile from dropdown
-3. Go to **Paper Trading** tab to view dashboard
-4. Your profile is configured with paper trading enabled by default
-
-### Step 4: Adopt a Strategy
-1. Go to **Settings → Strategy Library** tab
-2. Browse the 10 pre-built strategies
-3. Click **Adopt Strategy** on any strategy card
-4. Strategy is added to your profile
-
-### Step 5: Activate Strategy
-1. Go to **Strategies** page
-2. View your adopted strategies
-3. Click **Activate** on any strategy
-4. Strategy will now execute trades automatically
-
-### Step 6: Monitor Trades
-1. **Paper Trading:** Go to **Settings → Paper Trading** tab to view virtual portfolio
-2. **Real Trading:** Go to **Trade History** page to view actual trades
-3. **Telegram:** Receive real-time alerts on your phone
-
-### Step 7: Track Performance
-- Dashboard shows real-time P&L
-- Paper Trading dashboard shows virtual performance
-- Telegram sends daily summary at market close
-
-## 📊 Data Flow Examples
-
-### Example 1: Profile-Based Order Execution
-```
-User selects profile "John" → Strategy triggers signal → 
-Order service loads John's config → Checks paper trading flag (true) →
-Routes to paper trading service → Executes virtual trade →
-Stores in John's trades.json → Sends Telegram alert to John
-```
-
-### Example 2: VIX-Adjusted Trade
-```
-Strategy evaluates conditions → Gets current VIX (25 - High) →
-Applies adjustments: Stop 2% → 2.4%, Qty 10 → 7 →
-Places order with adjusted params → Tighter risk, smaller position
-```
-
-### Example 3: Stop-Loss Telegram Alert
-```
-Kite sends order update (SL hit) → Order service receives →
-Checks if trade has profile → Loads profile's Telegram config →
-Calculates loss amount → Sends alert via Telegram bot →
-User receives: "⚠️ Stop-Loss Hit: RELIANCE, Loss: ₹850 (-2.4%)"
-```
-
-## 🔧 Configuration Reference
-
-### Profile Config (`profiles/{name}/config.json`)
-```json
-{
-  "name": "john",
-  "trading": {
-    "capital": 100000,
-    "paperTrading": true,
-    "riskLevel": "medium",
-    "maxDailyLoss": 2000,
-    "maxPositionSize": 10000,
-    "notifications": {
-      "telegram": {
-        "enabled": true,
-        "botToken": "123456:ABC...",
-        "chatId": "987654321",
-        "onTradeExecuted": true,
-        "onStopLoss": true,
-        "onTarget": true,
-        "dailySummary": true
-      }
-    }
-  },
-  "preferences": {
-    "theme": "dark",
-    "timezone": "Asia/Kolkata"
-  }
-}
-```
-
-### VIX Configuration (`backend/config/trading.config.js`)
-```javascript
-{
-  VIX_FETCH_INTERVAL: 5 * 60 * 1000,  // 5 minutes
-  LOW_VIX_THRESHOLD: 15,
-  NORMAL_VIX_THRESHOLD: 20,
-  HIGH_VIX_THRESHOLD: 30,
-  
-  // Adjustment multipliers
-  LOW_VOLATILITY: {
-    stopLossMultiplier: 0.8,     // -20% tighter stop
-    takeProfitMultiplier: 1.3,   // +30% wider target
-    quantityMultiplier: 1.2      // +20% more quantity
-  },
-  // ... more thresholds
-}
-```
-
-## 🎯 Benefits Summary
-
-### For Individual Users
-- ✅ **Paper Trading:** Practice without risk
-- ✅ **Pre-built Strategies:** Start trading immediately
-- ✅ **Mobile Alerts:** Never miss a trade
-- ✅ **VIX Adjustments:** Auto-adapt to market conditions
-
-### For Group/Friends
-- ✅ **Separate Profiles:** Each person has own settings
-- ✅ **Independent Capital:** Isolated accounts
-- ✅ **Custom Risk Levels:** Choose conservative/aggressive
-- ✅ **Personal Alerts:** Each gets own notifications
-
-### For Learning
-- ✅ **Paper Trading:** Safe experimentation
-- ✅ **Strategy Library:** Learn from proven strategies
-- ✅ **Backtested Data:** See historical performance
-- ✅ **Real-time Feedback:** Telegram alerts for learning
-
-## 🐛 Troubleshooting
-
-### Telegram Not Sending Alerts
-1. Verify bot token and chat ID are correct
-2. Make sure you sent `/start` to your bot
-3. Check profile config has `telegram.enabled: true`
-4. Test with "Send Test Message" button
-
-### Paper Trading Not Working
-1. Verify `paperTrading: true` in profile config
-2. Check profile has sufficient virtual capital
-3. View trades in `profiles/{name}/trades.json`
-
-### VIX Not Updating
-1. VIX service starts with server (check logs)
-2. Fetches every 5 minutes from NSE
-3. Check console for VIX fetch errors
-4. Market hours: 9:15 AM - 3:30 PM IST
-
-### Profile Not Loading
-1. Ensure profile exists in `profiles/` directory
-2. Check JSON syntax in config files
-3. Use `npm run create-profile` to create new profile
-
-## 📝 API Reference
-
-### Profile APIs
-```
-GET    /api/profiles              - List all profiles
-GET    /api/profiles/:name        - Get profile details
-POST   /api/profiles              - Create new profile
-PATCH  /api/profiles/:name/config - Update profile config
-DELETE /api/profiles/:name        - Delete profile
-
-GET    /api/profiles/library/strategies         - Get default strategies
-POST   /api/profiles/:name/strategies/adopt     - Adopt strategy
-GET    /api/profiles/:name/strategies           - Get user strategies
-POST   /api/profiles/:name/test-telegram        - Test Telegram
-```
-
-## 🏁 Conclusion
-
-This integrated system transforms a basic algo trading platform into a complete group-friendly trading solution with:
-- **Profile-based isolation** for multiple users
-- **Paper trading** for risk-free learning
-- **VIX-based risk management** for market adaptability
-- **Telegram notifications** for mobile-first trading
-- **Strategy library** for quick start
-
-All services are tightly integrated into the order and strategy execution flow, ensuring seamless operation.
-
----
-
-**Created:** January 2025  
-**Version:** 1.0  
-**Author:** AI Assistant with User Collaboration  
-**Platform:** Kite Algo Trading (Personal Use Edition)
+## 9. Module map, boundaries and verification
+Current route inventory, including unsupported legacy global endpoints, is in [MU00](.plans/MU00_ARCHITECTURE.md); [module index](.engineering/MODULE_INDEX.md) maps existing code. App.js currently lazy-loads Today, My Stocks, Dashboard, Filter, Strategies, Settings, Trades, Radar, Scanner, Heatmap, Alerts, Journal, Backtest, Opportunities, Portfolio, Attribution and dev-only design-system. Preserve deep links and navigation. See [developer guide](DEVELOPER_GUIDE.md), [API contract](API_REFERENCE.md), [security and reliability](docs/SECURITY_AND_RELIABILITY.md), [modernization](.plans/TECH_MODERNIZATION.md), [master roadmap](.plans/MASTER_ROADMAP.md). Mermaid diagrams are source-controlled design diagrams; not runtime proof.
