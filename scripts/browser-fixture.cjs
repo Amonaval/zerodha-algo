@@ -1,0 +1,10 @@
+// Test-only preload. Never use in application startup.
+const net = require('node:net');
+const listen = net.Server.prototype.listen;
+net.Server.prototype.listen = function (port, ...args) {
+  if (String(port) !== '5189') throw new Error('Unexpected fixture listener');
+  return listen.call(this, 5189, '127.0.0.1', ...args);
+};
+net.Socket.prototype.connect = function () {
+  throw new Error('Outbound sockets disabled in browser fixture');
+};

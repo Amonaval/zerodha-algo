@@ -2,7 +2,7 @@
 
 Current runtime: Node26 primary / Node24 compatibility, React19/Vite, MUI9, Router8, Express5. The API and socket default to the browser origin. Vite bundles only explicitly mapped public settings. [Verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
 
-Current source: responsive MUI, lazy screens, brokerless daily mode, opt-in encrypted profile broker, conservative Today, scoped file writes and paper ledger. Local broker connection user-reported; broader acceptance pending. MU00 design complete; MU01A mock identity guard verified but unmounted, hosted disabled. QA02S residuals open.
+Current source: responsive MUI, lazy screens, session-scoped TanStack Query for Today/My Stocks/Portfolio, brokerless daily mode, opt-in encrypted profile broker, conservative Today, scoped file writes and paper ledger. Local broker connection user-reported; broader acceptance pending. MU00 design complete; MU01A mock identity guard verified but unmounted, hosted disabled. QA02S residuals open.
 
 ---
 ## Historical reference (prior sections; current summary above and master roadmap take precedence)
