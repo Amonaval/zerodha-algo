@@ -6,9 +6,10 @@ import { PercentChange } from './components';
 import HoldingsEditor from '../components/Portfolio/HoldingsEditor';
 import { PaperTradeDialog } from '../components/TradeJournal/PaperPortfolio';
 import api from '../services/api.service';
+import { PrivateQueryProvider } from '../services/PrivateQueryProvider';
 
 vi.mock('../services/api.service', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-vi.mock('../services/activeProfile', () => ({ getActiveProfile: () => 'fixture' }));
+vi.mock('../services/activeProfile', () => ({ getActiveProfile: () => 'fixture', subscribeSessionInvalidation: () => () => {} }));
 
 let host, root;
 beforeEach(() => {
@@ -27,7 +28,7 @@ afterEach(async () => {
 test.each(['light', 'dark'])('holding fields retain labels and numeric constraints in %s mode', async mode => {
   api.get.mockResolvedValue({ data: { holdings: [] } });
   await act(async () => {
-    root.render(<ThemeProvider theme={createAlgoTheme(mode)}><HoldingsEditor /></ThemeProvider>);
+    root.render(<ThemeProvider theme={createAlgoTheme(mode)}><PrivateQueryProvider subject="fixture" mode="demo"><HoldingsEditor /></PrivateQueryProvider></ThemeProvider>);
   });
   const [symbol, quantity, price] = host.querySelectorAll('input');
   expect(symbol.labels[0].textContent).toContain('NSE symbol');

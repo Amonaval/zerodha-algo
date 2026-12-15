@@ -139,7 +139,8 @@ function App() {
     // Sync demo mode state from server on mount
     apiService.getDemoMode()
       .then(res => {
-        const serverEnabled = res.data.enabled;
+        const serverEnabled = res.data?.enabled;
+        if (typeof serverEnabled !== 'boolean') throw new Error('Server mode unavailable');
         setDemoMode(serverEnabled);
         setModeLocked(!!res.data.locked);
         setModeConfirmed(true);
@@ -179,12 +180,16 @@ function App() {
     setSwitchingMode(true);
     invalidateActiveRequests();
     try {
-      await apiService.setDemoMode(next);
+      const response = await apiService.setDemoMode(next);
+      if (response.data?.success !== true || response.data?.enabled !== next) throw new Error('Mode change not confirmed');
       setDemoMode(next);
       localStorage.setItem('demoMode', next);
       // Reload the page so all components re-fetch with the new mode
       window.location.reload();
     } catch (err) {
+      // A lost response does not establish whether the server changed mode.
+      setModeConfirmed(false);
+      setModeError(true);
       setSwitchingMode(false);
       console.error('Failed to toggle demo mode:', err);
       window.alert(err.response?.data?.error
