@@ -26,3 +26,5 @@ Short prompt: .product/HANDOVER.md.
 ## Latest checkpoint — supersedes earlier pending CI statements
 QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/runs/49550301270) at 575b4729aa8afca4f818ffef94ab464bc294e9f1, Node 20.20.2/npm 10.8.2, both frozen installs passed, fail-closed syntax passed, backend 12/12 (including two harness tests), frontend 4/4, strict optimized CRA build passed. No browser or host acceptance. Root 28/client 100 advisories still require QA02S.
 MU00 source design is in .plans/MU00_ARCHITECTURE.md; next QA02S then MU01. Keep sessions to about 3–5 coherent missions, or switch sooner at architecture/security boundaries if context is crowded; record current HEAD, exact evidence, blockers, next prompt. No runtime migration or project configured.
+
+QA02S collection commit cac65d6: .github/workflows/dependency-audit.yml, .plans/QA02S_DEPENDENCY_TRIAGE.md. Audit run 49552598062 and verification 49552597903 were in progress when checked; inspect actual conclusions. No advisory classifications yet. MU01 SDK dependency work is gated on evidence review. No cloud or runtime changes.

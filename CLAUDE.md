@@ -1,6 +1,6 @@
 # EquitySaar — AI instructions
 
-**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 baseline build verified; closure CI must be green before MU00. QA02S dependency triage remains open; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
+**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 closed; MU00 architecture contract recorded; QA02S dependency triage before MU01; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
 
 ## Project Summary
 
@@ -212,3 +212,6 @@ CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548
 Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
 
 MU00 (Medium) — architecture/migration spike; start only after confirming closure-commit CI is green. Inventory profile-scoped files, routes, cron, socket and caches; plan verified UUID ownership, migration manifest/counts/checksums, recovery and rollback; review current official Supabase guidance and security skill, no cloud mutations or live data transfer. QA02S audit triage is a companion task; MU01 follows only after MU00 design and explicit configuration approval where needed.
+
+## Current checkpoint (supersedes older QA02 notes)
+QA02 CI 49550301270 passed, backend 12/12, frontend 4/4, strict build. MU00 source design in .plans/MU00_ARCHITECTURE.md. QA02S evidence workflow and review instructions in .plans/QA02S_DEPENDENCY_TRIAGE.md; verify latest run. Supabase auth/storage not implemented. New sessions normally after 3–5 coherent missions; record exact evidence and next mission.

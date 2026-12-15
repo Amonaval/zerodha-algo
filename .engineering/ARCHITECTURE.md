@@ -200,3 +200,6 @@ India VIX drives dynamic risk management. Applied by StrategyService before plac
 | React | 18.x | Frontend UI |
 | MUI | v5 | Component library (dark theme) |
 | `socket.io-client` | ^4.x | Client-side real-time connection |
+
+## MU00 design checkpoint
+See .plans/MU00_ARCHITECTURE.md for exact high-risk route/store inventory and target auth/ownership, migration/rollback and acceptance matrix. Legacy runtime unchanged. Hosted auth configuration and DB not implemented; no cloud project selected.

@@ -121,3 +121,6 @@ Key architectural decisions, their rationale, and trade-offs.
 
 ## D17 — QA02 verification and dependency risk
 Strict CI=true build locally and in CI; propagate syntax errors from find. No application dependencies changed by closure. Advisory counts must be triaged by dependency path and actual exposure; no broad forced upgrade or unverified release. QA02S tracked in MASTER_ROADMAP; browser, host, isolation and restore gates remain independent.
+
+## D18 — MU00 hosted ownership boundary
+Explicit legacy vs hosted mode (legacy default), hosted default-deny until each route classified, verified account UUID from Auth, request-scoped user JWT with RLS, private broker and admin stores. No global order engine, custom executable strategy or shared private broadcasts in hosted mode. Reversible offline migration with explicit consent, deterministic manifest and reconciliation. See MU00_ARCHITECTURE.md; design only.

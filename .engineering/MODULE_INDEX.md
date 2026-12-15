@@ -1,6 +1,6 @@
 # Module index — current entry points
 
-Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md baseline green; closure CI to confirm; .product/03_NEXT_MISSION.md points to gated MU00. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
+Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md closed; MU00_ARCHITECTURE.md is the new design contract; .product/03_NEXT_MISSION.md points to QA02S then MU01. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
 
 ---
 ## Historical reference (prior sections; current summary above and master roadmap take precedence)
@@ -207,3 +207,6 @@ Each profile has these files:
 
 ## QA02 verification harness
 `scripts/verify-local.sh` now propagates node --check failures and explicitly forces strict CRA build. `backend/tests/verify-local.test.js` tests failure propagation and CI environment using isolated fixtures and stub npm. No new runtime dependencies. See QA02_BUILD_RECOVERY.md for evidence and outstanding QA02S.
+
+## MU00 / QA02S
+.plans/MU00_ARCHITECTURE.md — source-reviewed ownership, route/storage and migration contract; .github/workflows/dependency-audit.yml — branch-only full and production-only lockfile audit evidence; .plans/QA02S_DEPENDENCY_TRIAGE.md — triage instructions. No auth runtime modules added.
