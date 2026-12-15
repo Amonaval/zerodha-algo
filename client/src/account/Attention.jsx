@@ -1,0 +1,26 @@
+import { useState } from 'react';
+import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { buildAttention } from './attention';
+import { signedPct } from './marketPulse';
+
+export default function Attention({pulse}){
+  const [expanded,setExpanded]=useState(false);
+  const a=buildAttention(pulse);
+  return <Stack component="section" aria-label="What matters today" spacing={1.5}>
+    <Typography variant="h3">What matters today</Typography>
+    {!pulse.available?<Typography color="text.secondary">No comparable market observations available for review.</Typography>:<>
+      <Typography variant="body2" color="text.secondary">Price moves of at least 3% or volume at least twice the supplied prior 20-session average. These are research cues, not explanations of cause.</Typography>
+      {a.items.length===0?<Alert severity={a.complete?'info':'warning'}>{a.complete?'No stock crossed these two observation thresholds.':'No threshold crossings confirmed; evaluation is incomplete.'}</Alert>:<>
+        <Typography variant="body2">{a.items.length} stock{a.items.length===1?'':'s'} crossed at least one threshold.</Typography>
+        {(expanded?a.items:a.items.slice(0,5)).map(row=><Box key={row.symbol} sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}><Stack spacing={.5}>
+          <Stack direction="row" justifyContent="space-between" flexWrap="wrap" gap={1}><Typography fontWeight={700}>{row.symbol}</Typography><Chip size="small" label={row.owned?'Owned':'Watchlist'} variant="outlined"/></Stack>
+          {row.priceMove&&<Typography variant="body2">Close-to-close move: {signedPct(row.changePct)}.</Typography>}
+          {row.volumeMove&&<Typography variant="body2">Volume: {row.volumeRatio.toFixed(1)}× the previous 20-session average.</Typography>}
+          <Typography variant="caption" color="text.secondary">{row.owned?'Relevant to your saved holdings.':'Relevant to a stock you follow.'} Check the company’s disclosures for context; the cause is not established.</Typography>
+        </Stack></Box>)}
+        {a.items.length>5&&<Button size="small" onClick={()=>setExpanded(!expanded)}>{expanded?'Show first five':'Show all '+a.items.length+' observations'}</Button>}
+      </>}
+      <Typography variant="caption" color="text.secondary">Price comparison: {pulse.covered}/{pulse.total} · Volume baseline: {a.volumeCovered}/{pulse.total}. {a.complete?'Only these two rules were evaluated.':'Other stocks or rules remain unevaluated.'}</Typography>
+    </>}
+  </Stack>;
+}

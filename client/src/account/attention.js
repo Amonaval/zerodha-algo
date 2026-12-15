@@ -1,0 +1,17 @@
+// Rule-based descriptive observations, not predictive scores or trade signals.
+// Compare exact integer-scaled prices and integer volumes before display rounding.
+export function buildAttention(pulse){
+  const items=[];
+  let volumeCovered=0;
+  for(const row of pulse.rows){
+    const delta=row.close-row.previous;
+    const abs=delta<0n?-delta:delta;
+    const priceMove=abs*100n>=row.previous*3n;
+    const volumeKnown=Number.isSafeInteger(row.volume)&&row.volume>=0&&Number.isSafeInteger(row.averageVolume20)&&row.averageVolume20>0;
+    if(volumeKnown)volumeCovered++;
+    const volumeMove=volumeKnown&&BigInt(row.volume)>=BigInt(row.averageVolume20)*2n;
+    if(priceMove||volumeMove)items.push({...row,priceMove,volumeMove,volumeRatio:volumeKnown?row.volume/row.averageVolume20:null});
+  }
+  items.sort((a,b)=>Number(b.priceMove&&b.volumeMove)-Number(a.priceMove&&a.volumeMove)||Number(b.owned)-Number(a.owned)||Math.abs(b.changePct)-Math.abs(a.changePct)||a.symbol.localeCompare(b.symbol));
+  return {items,volumeCovered,complete:pulse.available&&pulse.total>0&&pulse.covered===pulse.total&&volumeCovered===pulse.total};
+}

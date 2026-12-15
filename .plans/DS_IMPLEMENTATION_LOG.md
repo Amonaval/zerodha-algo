@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## VALUE02 — What matters today
+Rule-based descriptive close move (>=3% absolute) and volume (>=2x verified supplied 20-session baseline) observations, exact threshold checks, dual-observation then owned-stock priority, top five with expansion, explicitly incomplete price/volume coverage, no prediction/causality claims. Fixture volume and threshold tests added; CI pending.
+
 ## VALUE01 — market and portfolio pulse source
 Local approved EOD JSON reader (bounded, no network, explicit rights acknowledgement, non-production only), account-scoped projection, synthetic fixture only in isolated runner. Comparable close pairs, source/session labels, stale/missing fail closed, exact fixed-point constant-quantity portfolio movement and coverage, three largest moves and index strip. Full portfolio aggregate withheld for incomplete coverage. No claim of actual returns, automatic data feed or verified exchange calendar. Added server, HTTP and client regression tests; CI pending. No real provider calls or cloud changes.
 

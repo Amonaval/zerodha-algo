@@ -3,6 +3,7 @@ import { Alert, Box, Button, Chip, Paper, Stack, Typography } from '@mui/materia
 import { buildToday } from './todayBrief';
 import {buildPulse} from './marketPulse';
 import MarketPulse from './MarketPulse';
+import Attention from './Attention';
 
 const filters=[['all','All stocks'],['owned','Holdings only'],['untracked','Not followed'],['watch','Watchlist only']];
 const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:'Saved holding (source unknown)',watchlist:'Saved watchlist'};
@@ -26,6 +27,7 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
       <Typography color="text.secondary">Your personal research briefing from the stocks you own and follow.</Typography>
       {loaded&&<Typography variant="caption" color="text.secondary">Workspace loaded on this device: {loaded} IST. Not a market-data timestamp.</Typography>}
       <MarketPulse pulse={pulse} market={market}/>
+      <Attention pulse={pulse}/>
       {!brief.available?<Alert severity="warning">Saved records need review before your briefing can be calculated.</Alert>:<>
         <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:2}}>
           <Box><Typography variant="body2" color="text.secondary">Unique stocks in your universe</Typography><Typography variant="h3">{brief.uniqueCount}</Typography><Typography variant="caption">{brief.holdingCount} owned · {brief.watchOnlyCount} watchlist only</Typography></Box>

@@ -1,0 +1,15 @@
+import {describe,it,expect} from 'vitest';
+import {buildAttention} from './attention';
+const row=(symbol,close,previous,volume,averageVolume20,owned=true)=>({symbol,close:BigInt(close),previous:BigInt(previous),changePct:(close-previous)/previous*100,volume,averageVolume20,owned});
+describe('descriptive material observations',()=>{
+ it('uses exact thresholds and prioritizes dual observations, then owned stocks',()=>{
+   const p={available:true,total:4,covered:4,rows:[row('A',103,100,10,10),row('B',102,100,20,10,false),row('C',97,100,20,10),row('D',102,100,19,10)]};
+   const a=buildAttention(p);
+   expect(a.items.map(x=>x.symbol)).toEqual(['C','A','B']);
+   expect(a.complete).toBe(true);
+ });
+ it('does not round into a threshold or claim full coverage with missing baselines',()=>{
+   const a=buildAttention({available:true,total:2,covered:1,rows:[row('A',10299,10000,null,null)]});
+   expect(a.items).toHaveLength(0);expect(a.complete).toBe(false);expect(a.volumeCovered).toBe(0);
+ });
+});

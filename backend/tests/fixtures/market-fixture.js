@@ -3,7 +3,7 @@ const {validateSnapshot,project}=require('../../market-preview/service');
 function createMarketFixture(){
   const raw={synthetic:true,source:'Synthetic EOD fixture',session:'2026-12-15',previousSession:'2026-12-14',expectedSession:'2026-12-15',
     indices:[{symbol:'NIFTY50',close:'26000',previousClose:'25900',comparable:true},{symbol:'NIFTYMIDCAP100',close:'60000',previousClose:'60500',comparable:true}],
-    stocks:[{symbol:'INFY',close:'1200',previousClose:'1250',comparable:true},{symbol:'TCS',close:'1050',previousClose:'1000',comparable:true},{symbol:'WIPRO',close:'101',previousClose:'100',comparable:true},{symbol:'ABB',close:'5000',previousClose:'5000',comparable:true}]};
+    stocks:[{symbol:'INFY',close:'1200',previousClose:'1250',comparable:true,volume:2500000,averageVolume20:1000000},{symbol:'TCS',close:'1050',previousClose:'1000',comparable:true,volume:900000,averageVolume20:1000000},{symbol:'WIPRO',close:'101',previousClose:'100',comparable:true},{symbol:'ABB',close:'5000',previousClose:'5000',comparable:true}]};
   return {read:async symbols=>project(validateSnapshot(raw,{synthetic:true,now:Date.parse('2026-12-15T12:00:00Z')}),symbols)};
 }
 module.exports={createMarketFixture};

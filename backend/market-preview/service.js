@@ -22,7 +22,9 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
       if(!row||!validKey(row.symbol)||seen.has(row.symbol)||!price(row.close)||
         (row.previousClose!==null&&!price(row.previousClose))||typeof row.comparable!=='boolean')throw new Error('invalid observation');
       seen.add(row.symbol);
-      return {symbol:row.symbol,close:row.close,previousClose:row.comparable?row.previousClose:null,comparable:row.comparable&&row.previousClose!==null};
+      const volume=Number.isSafeInteger(row.volume)&&row.volume>=0?row.volume:null;
+      const averageVolume20=Number.isSafeInteger(row.averageVolume20)&&row.averageVolume20>0?row.averageVolume20:null;
+      return {symbol:row.symbol,close:row.close,previousClose:row.comparable?row.previousClose:null,comparable:row.comparable&&row.previousClose!==null,volume,averageVolume20};
     });
   };
   const stocks=sanitize(raw.stocks,s=>typeof s==='string'&&SYMBOL.test(s)),indices=sanitize(raw.indices,s=>INDEXES.has(s));

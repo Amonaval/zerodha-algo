@@ -14,7 +14,7 @@ export function buildPulse(holdings,brief,market){
   };
   const rows=brief.rows.flatMap(row=>{
     const observation=observations.get(row.symbol),values=parse(observation);
-    return values?[{...row,...values}]:[];
+    return values?[{...row,...values,volume:observation.volume,averageVolume20:observation.averageVolume20}]:[];
   });
   let value=0n,prior=0n,ownedCovered=0;
   for(const holding of holdings){
