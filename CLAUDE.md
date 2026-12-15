@@ -200,3 +200,6 @@ Retain MUI; improve product-owned theme, typography, layout, shared financial co
 
 ## DS01–06 implementation status (15 Dec 2026)
 MUI theme and shared primitives are now under `client/src/design-system/`, with responsive shell and page updates. Branch `ds01-ds06-ui-transformation`; review `.plans/DS_IMPLEMENTATION_LOG.md` and `.plans/DS06_VALIDATION.md`. ECharts and packaged Inter deferred; runtime acceptance pending. Do not release or merge without verification. AX01–05 remain pre-pilot gates.
+
+## Current handover / runtime plan
+Working display name EquitySaar (not cleared). Active branch `ds01-ds06-ui-transformation`. See `.plans/DS_IMPLEMENTATION_LOG.md`, `.plans/DS09_BROKER_SETUP.md`, `.plans/QA01_RUNTIME_ACCEPTANCE.md`. Run independent High-effort verification; no actual broker connection, order execution, Telegram delivery or deployment without explicit approval. Keep one commit per coherent mission. No merge before gates.

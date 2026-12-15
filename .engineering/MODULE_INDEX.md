@@ -194,3 +194,6 @@ Each profile has these files:
 
 ## Implemented design-system modules (DS01–05)
 `client/src/design-system/theme.js` — MUI theme and palette tokens; `formatters.js` — nullable INR and percentage formatting; `components.js` — shared UI primitives; `charts.js` — Recharts theme palette; `Playground.js` — dev-only `/design-system` route with sample data. `App.js` owns persisted theme, responsive drawer and mode notice. `/health` adds operatingMode. Runtime verification pending.
+
+## Runtime, broker and coverage modules
+`backend/services/quote-coordinator.js` serial quote budget/cache; `market-policy.js` owner-managed cadence; `profile-broker.service.js` encrypted isolated read-only sessions; `backend/routes/broker.routes.js` state-bound callback; `backend/middleware/owner-auth.js` owner authorization; `backend/utils/today-coverage.js` per-stock conservative comparison; `serial-queue.js` scoped serialization. `client/src/components/Settings/MarketDataSettings.js` and `BrokerConnection.js` expose controls; `design-system/brand.js` configurable display brand. `nodemon.json` source-only watch; `scripts/verify-local.sh` and CI verification. Runtime acceptance pending.

@@ -277,3 +277,6 @@ DS01–05 source implementation and DS06 static review are committed on `ds01-ds
 
 ## Runtime priority override (15 Dec 2026)
 DS07A log cleanup implemented. Next DS07B (High) startup/runtime diagnosis and verification, DS08 (High) quote control, DS09 (High) hosted broker auth, DS10 (Medium) brand decision. See `.plans/DS07_RUNTIME_AND_BROKER.md`. DS06 visual signoff and AX01–05 still open.
+
+## Current next mission: QA01 runtime acceptance
+Source work pushed through DS10 and AX05 safety/analytics. Run `npm run verify:local`, check CI, and complete `.plans/QA01_RUNTIME_ACCEPTANCE.md` with High effort. No deployment, main merge or broker activation until gates pass. AX03–05 production/pilot verification remains open.

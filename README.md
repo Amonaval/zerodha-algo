@@ -98,9 +98,8 @@ kite-algo-trading/
 ## Installation
 
 ### Prerequisites
-- Node.js (v16 or higher)
-- MongoDB (v5 or higher)
-- Zerodha Kite Connect API credentials
+- Node.js 20 (Docker baseline) and npm
+- MongoDB and Zerodha credentials are optional for the daily-data and demo paths
 
 ### Steps
 
@@ -112,19 +111,16 @@ kite-algo-trading/
 
 2. **Install dependencies**
    ```bash
-   npm run install:all
+   npm ci && npm ci --prefix client
    ```
 
 3. **Configure environment variables**
    ```bash
    cp .env.example .env
-   # Edit .env with your Kite API credentials
+   # For sample data set DEMO_MODE=true; otherwise start in daily-data mode.
    ```
 
-4. **Start MongoDB**
-   ```bash
-   mongod
-   ```
+4. **Optional MongoDB** — only set MONGODB_URI for database-dependent legacy functions. No implicit localhost connection.
 
 5. **Run the application**
    ```bash
@@ -138,7 +134,8 @@ kite-algo-trading/
 
 6. **Access the application**
    - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
+   - Backend API: http://localhost:5000; health: http://localhost:5000/health
+   - Production: npm run build && npm start serves the built UI at port 5000. Restart after building.
 
 ## Getting Kite Connect Credentials
 
@@ -235,3 +232,6 @@ MIT License - See LICENSE file for details
 ## Support
 
 For issues and questions, please open an issue on GitHub.
+
+## Current feature branch verification
+Run `npm ci`, `npm ci --prefix client`, then `npm run verify:local` on a machine with package access. See `.plans/QA01_RUNTIME_ACCEPTANCE.md`. Connect Zerodha from Today or Settings only after configuring the read-only broker flow in `.plans/DS09_BROKER_SETUP.md`. No real orders or Telegram delivery by default.

@@ -275,3 +275,6 @@ Static frontend inventory complete; visual/runtime baseline pending. MUI retaine
 
 ## DS01–06 implementation (15 Dec 2026)
 Source-level UI changes pushed on feature branch: responsive nav, light/dark themes, shared components, Today/watchlist, Discover/portfolio and advanced screens. Runtime and visual signoff pending; existing chart engines retained. No deployment or financial calculation redesign. See `.plans/DS06_VALIDATION.md`.
+
+## Runtime and broker implementation status
+DS07B–DS10 and AX01–05 source changes are pushed on `ds01-ds06-ui-transformation`. EquitySaar is a provisional display brand. New broker connection disabled by default and isolated/read-only; legacy global broker disabled. Quote policy defaults off for radar/alerts; optional owner settings. Local/CI runtime validation and public pilot gates pending. Read `.plans/QA01_RUNTIME_ACCEPTANCE.md`.

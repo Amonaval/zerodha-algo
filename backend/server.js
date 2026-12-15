@@ -145,7 +145,7 @@ function applyMarketPolicy() {
   const policy = marketPolicy.get();
   radarService.stop(); alertService.stop();
   const { kiteConfig } = require('./config/kite.config');
-  if (!isDemoMode() && !kiteConfig.accessToken) return;
+  if (!isDemoMode() && (!kiteConfig.accessToken || !require('./config/kite.config').getKiteInstance())) return;
   radarService.config.scanIntervalMs = policy.intervalSeconds * 1000;
   if (policy.radar) radarService.start();
   if (policy.alerts) alertService.start();
@@ -331,11 +331,11 @@ server.listen(PORT, () => {
     }, { timezone: 'Asia/Kolkata' });
 
     // Morning market brief — 9:00 AM IST, Mon–Fri
-    cron.schedule('0 9 * * 1-5', async () => {
+    if (process.env.ENABLE_TELEGRAM_BRIEF === 'true') cron.schedule('0 9 * * 1-5', async () => {
       logger.info('🌅 Running morning brief...');
       try {
         const results = await require('./services/profile-brief.service').sendAll();
-        logger.info(`🌅 Morning brief done: ${JSON.stringify(results)}`);
+        logger.info(`Morning brief: ${results.filter(r => r.sent).length}/${results.length} sent`);
       } catch (err) {
         logger.error('Morning brief error:', err.message);
       }
@@ -350,7 +350,7 @@ server.listen(PORT, () => {
     logger.info('🔍 Market scanner ready (with Watch Mode)');
     logger.info('🗺️  Sector heatmap active');
     logger.info('Alert evaluation follows owner market policy');
-    logger.info('🌅 Morning brief cron scheduled (9:00 AM IST, Mon–Fri)');
+    logger.info('Telegram morning brief: ' + (process.env.ENABLE_TELEGRAM_BRIEF === 'true' ? 'enabled' : 'disabled'));
     logger.info('💡 Opportunity ranking engine active');
     logger.info('📡 Free market data (Yahoo Finance) — NIFTY, BANK NIFTY, VIX, 7 sector indices');
     

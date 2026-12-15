@@ -65,7 +65,7 @@ async function currentPrice(symbol) {
 class PaperPortfolioService {
   async portfolio(profile) {
     const trades = read(profile);
-    let snap = snapshotService.getLatest();
+    const snap = snapshotService.getLatest();
     const missing = [...new Set(trades.filter(isOpen).map(t => t.tradingSymbol))].filter(s => !snap?.symbols?.[s]);
     if (missing.length) {
       snapshotService.refresh(missing).catch(() => {}); // display cached positions immediately

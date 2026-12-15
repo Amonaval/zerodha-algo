@@ -11,7 +11,7 @@ const mockService = require('./mock.service');
 const logger = require('../utils/logger');
 
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
-const WATCH_INTERVAL_MS = 5 * 60 * 1000; // 2 minutes
+const WATCH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 class ScannerService {
   constructor(io) {

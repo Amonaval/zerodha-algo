@@ -10,12 +10,19 @@
     "debug:brk": "node --inspect-brk backend/server.js",
     "debug:watch": "nodemon --inspect backend/server.js",
     "client": "cd client && npm start",
-    "dev:all": "concurrently \"npm run debug:watch\" \"npm run client\"",
+    "dev:all": "concurrently -k -n api,web \"npm run dev\" \"npm run client\"",
     "install:all": "npm install && cd client && npm install",
     "build": "cd client && npm run build",
-    "create-profile": "node create-profile.js"
+    "create-profile": "node create-profile.js",
+    "test:backend": "node --test backend/tests/*.test.js",
+    "verify:local": "sh scripts/verify-local.sh"
   },
-  "keywords": ["zerodha", "kite", "algo-trading", "trading-bot"],
+  "keywords": [
+    "zerodha",
+    "kite",
+    "algo-trading",
+    "trading-bot"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {

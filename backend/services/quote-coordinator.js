@@ -15,7 +15,7 @@ class QuoteCoordinator {
     if (!keys.length) return {};
     if (keys.length > 500) throw new Error('Quote requests are limited to 500 instruments');
     if (scope !== this.scope) { this.scope = scope; this.cache.clear(); }
-    const cached = {}, missing = [];
+    const cached = Object.create(null), missing = [];
     for (const key of keys) {
       const hit = this.cache.get(key);
       if (hit && this.now() - hit.at < this.ttl) cached[key] = hit.value;
@@ -31,7 +31,7 @@ class QuoteCoordinator {
         const rest = Math.max(0, this.nextAt - this.now());
         if (rest) await this.wait(rest);
         if (this.scope !== scope) throw new Error('Quote session changed');
-        const result = {}, needed = [];
+        const result = Object.create(null), needed = [];
         for (const key of missing) {
           const hit = this.cache.get(key);
           if (hit && this.now() - hit.at < this.ttl) result[key] = hit.value;
@@ -54,7 +54,9 @@ class QuoteCoordinator {
       this.pending.set(id, p);
       p.then(() => this.pending.delete(id), () => this.pending.delete(id));
     }
-    return { ...cached, ...await this.pending.get(id) };
+    const result = await this.pending.get(id);
+    if (this.scope !== scope) throw new Error('Quote session changed');
+    return { ...cached, ...result };
   }
   status() { return { ...this.stats, pending: this.pending.size, cacheSeconds: this.ttl / 1000, coolingDown: this.now() < this.backoffUntil }; }
 }

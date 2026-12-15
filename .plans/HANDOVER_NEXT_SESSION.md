@@ -28,3 +28,6 @@ The prior V1 changes are present at baseline 9f691a04a74be79cff9b3c69cb87132e9f0
 
 ## Current handover — DS06 static review
 Feature branch `ds01-ds06-ui-transformation` includes DS00–06 commits. Review `.plans/DS_IMPLEMENTATION_LOG.md` and `.plans/DS06_VALIDATION.md` first. Main unchanged. Build, browser visual checks and ECharts parity remain open. Do not interpret UI-level conservative Today copy as AX01 backend closure. Next: independent High-effort verification.
+
+## Latest handover — DS07B–DS10 / AX01–05 / QA01
+Source implementation on feature branch; main unchanged. Run local and CI verification, then browser, isolation and host gates per `.plans/QA01_RUNTIME_ACCEPTANCE.md`. No real credentials tested. Broker configuration `.plans/DS09_BROKER_SETUP.md`; owner reserved code required. EquitySaar working brand. Do not treat source commits as runtime approval.

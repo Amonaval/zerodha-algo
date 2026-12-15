@@ -1,0 +1,15 @@
+{
+  "watch": [
+    "backend",
+    ".env"
+  ],
+  "ext": "js,json,cjs,mjs,env",
+  "ignore": [
+    "backend/tests/**",
+    "data/**",
+    "profiles/**",
+    "logs/**",
+    "client/**"
+  ],
+  "delay": 500
+}

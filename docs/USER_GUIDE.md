@@ -1063,3 +1063,6 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 
 ## Updated interface (DS01–05; feature branch, pending acceptance)
 Use the menu button to expand/collapse the desktop sidebar or open mobile navigation; the theme icon switches light/dark mode and persists locally. Today prioritises your watched stocks and distinguishes reported events from unverified coverage; My Stocks preserves add/remove and Why? details. Tables can scroll horizontally on small screens. Advanced tools remain reachable. Daily-data mode may not support scanner/radar/alerts. Development-only `/design-system` shows sample UI components, not live market data. See `.plans/DS06_VALIDATION.md` for pending checks.
+
+## Market data and broker (feature branch)
+Settings → Market data preferences: choose heatmap display refresh, manual default; only verified configured owner can change server background cadence and enable radar/alerts. Today → Zerodha Kite: optional separate read-only broker session, connect via official login, read holdings on demand and disconnect. App profile sign-in is independent; no real trading through this connection. Broker disabled until configured; expiry shown in IST. Incomplete watchlist coverage is explicitly labelled. Mark briefing reviewed to record a meaningful pilot review. No public release yet.
