@@ -127,3 +127,6 @@ Explicit legacy vs hosted mode (legacy default), hosted default-deny until each 
 
 ## D19 — Hosted auth foundation safety
 Do not mount incomplete hosted auth on legacy global APIs. APP_AUTH_MODE defaults to legacy and rejects supabase/unknown before startup; future separate hosted entry point needs default-deny and isolation review. No identity from request profile strings or metadata; trusted provider verified UUID only. SDK and transport integration deferred to MU01B.
+
+## D20 — Supported stack and SPA choice (TECH00)
+Node26 primary, Node24 fallback; Vite instead of CRA; Express5; supported React/MUI. Keep one same-origin SPA/API, no Next.js or TanStack Start now; public SEO portal may revisit. TanStack Query for server state, selective Table/Virtual; compare supported React Router upgrade vs TanStack Router with typed URL spike, one router only. Incremental TS, npm retained, no broad rewrite. TECH before MU01B; versions verified at execution, no auto merge/deploy. See .plans/TECH_MODERNIZATION.md and root ARCHITECTURE.md.

@@ -1,6 +1,6 @@
 # Module index — current entry points
 
-Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md closed; MU00_ARCHITECTURE.md is the new design contract; .product/03_NEXT_MISSION.md points to QA02S then MU01. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
+Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md closed; MU00_ARCHITECTURE.md is the new design contract; .product/03_NEXT_MISSION.md points to TECH01–05 then MU01B. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
 
 ---
 ## Historical reference (prior sections; current summary above and master roadmap take precedence)
@@ -215,3 +215,6 @@ Each profile has these files:
 
 ## MU01A
 backend/config/app-auth-mode.js — fail-closed legacy runtime guard; backend/middleware/verified-identity.js — dependency-injected verified account boundary (not mounted); backend/tests/verified-identity.test.js — mock provider and guard regression tests. .plans/MU01_AUTH_FOUNDATION.md — design/verification and next steps.
+
+## TECH00 documentation
+ARCHITECTURE.md — current/target architecture and Mermaid diagrams; DEVELOPER_GUIDE.md — setup, code conventions and verification; .plans/TECH_MODERNIZATION.md — upgrade sequence and decision criteria; docs/SECURITY_AND_RELIABILITY.md — threat matrix and release gates. No runtime modules added. See .product/03_NEXT_MISSION.md.

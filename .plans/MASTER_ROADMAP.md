@@ -2,6 +2,11 @@
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
 
+## Current authoritative priority (15 Dec 2026)
+Baseline 7576375: CI [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652) green on Node22.23.5/npm10.9.9; both npm ci, syntax, backend 21/21, frontend 4/4, strict CRA build. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775) root full 21/prod 19 (3 critical,9 high prod); client full 97/prod 6 (0 critical,3 high prod). No browser/host/container acceptance.
+TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite.
+MU00 design completed, MU01A verified, QA02S partially remediated; residuals continue with modernization. Read root ARCHITECTURE.md and DEVELOPER_GUIDE.md. Earlier chronological evidence below is preserved, not active instructions.
+
 ## Status language
 SOURCE = committed source changes only; PARTIAL = unfinished implementation/coverage; USER = explicitly confirmed by user in local use, not comprehensive regression proof; VERIFIED = reproducible command/test or observed acceptance with evidence; PLANNED = not built. No mission is release-complete until its validation gate is passed and recorded.
 ## Implemented history / remaining gates
@@ -21,29 +26,40 @@ SOURCE = committed source changes only; PARTIAL = unfinished implementation/cove
 | QA01 | PARTIAL | 9b5c408 verification workflow, nodemon, docs. Both runs 49534318232 and 49545076916 failed at frontend npm ci; no test/build result |
 | DS11A | SOURCE + USER | b77e9e3 setup diagnostics; user reported it worked; self-service UX remains MU work |
 | QA02 | VERIFIED | 49548506209 green at 83f373f; fail-closed syntax + explicit strict build hardened and fixture tested; closure CI 49550301270 passed. See QA02_BUILD_RECOVERY.md |
-| QA02S | OPEN | Dependency advisory triage during MU00; applicable high/critical findings must be resolved or explicitly reviewed before public pilot |
+| QA02S | PARTIAL | Compatible updates verified 7576375; root prod 19/client prod 6; critical residuals open |
+| MU00 | SOURCE | Architecture contract abb2caf, target not deployed |
+| MU01A | VERIFIED | 9 mock tests, combined CI 49554165652 green; unmounted middleware, no real provider |
+| TECH00 | SOURCE | Modernization plan and architecture handbook committed; no runtime upgrade yet |
 
 ## Execution order — no parallel migration before gate
 | Order | ID | Effort | Deliverable / acceptance |
 |---:|---|---|---|
-| 1 | QA02 | High | CLOSED; final CI green, see QA02_BUILD_RECOVERY.md |
-| 2 | MU00 | Medium | architecture/migration spike, inventory every profile-scoped path, authentication/storage design & rollback, obtain explicit project/config before cloud mutation; QA02S advisory triage |
-| 3 | MU01 | High | Supabase Auth Google/email verified sign-in, sign-out, session restoration, recovery; local/test fixtures; app account UUID; no invite code required for public mode; pilot optional invites managed in DB |
-| 4 | MU02 | High | PostgreSQL user-owned schema, migrations and repository adapters; dry-run import legacy JSON with counts/checksums/mode separation, no overwrite; reconcile backup/rollback |
-| 5 | MU03 | High | enforce verified subject on every API; RLS ownership tests and role separation; protect sockets and legacy global endpoints; disable unsupported advanced tools rather than leak or fake data |
-| 6 | MU04 / DS12 | High | onboarding choices: add watchlist, CSV/Excel holdings import, optional approved broker; preview, mapping, validation, confirmation, dedup/idempotency, no silent overwrites, holdings → selected stocks → first useful Today |
-| 7 | MU05 / DS11B | High | approved multi-user Zerodha application, same-origin hosted callback, per-user encrypted session & expiry/revoke/reconnect; no user secrets or env per profile; explicit permission gate; manual/import fallback if approval pending |
-| 8 | MU06 | High | minimal admin UI: user roster, registration toggle, optional pilot invites, integration policy, aggregate usage/errors; server-verified roles, audit, no credentials or holdings by default |
-| 9 | DS13 / AX08–10 | High (split) | source-aware shared market data; daily default, cache/read cadence separate, broker/user private data separate; calendar and freshness contract; snapshot-backed Discover, historical watchlist intelligence, reliable per-profile brief. Verify provider terms |
-| 10 | DS14 | High | measure cold/warm boot, shell, API latency, requests/minute, failure/retry, multi-user load; eliminate redundant calls; no guessed performance claims |
-| 11 | DS15 / DS06 | High | running desktop/mobile visual review; preserve MUI, professional typography, consistent components; evaluate ECharts and bundled font only with lockfile/parity evidence; preserve data and capabilities |
-| 12 | MU07 / QA03 | High (split) | independent API/RLS/socket/isolation, end-to-end tests, build, browser widths 390/768/1440 both themes, failure recovery, accessibility, migration reconciliation, host persistence/restore, no real orders |
-| 13 | REL01 | High | approved private hosted pilot (20–50, 30 days), actual onboarding and metrics; release only after gates, no automatic main merge/deploy |
+| 1 | QA02 / MU00 | High / Medium | Closed build gate / source design complete |
+| 2 | QA02S / MU01A | High | Compatible patches verified; residuals open; mock identity foundation verified |
+| 3 | TECH00 | Medium | Architecture, roadmap and developer documentation |
+| 4 | TECH01 | Medium/High | Node26 primary, Node24 compatibility; frozen builds and tests |
+| 5 | TECH02A/B | High | Inventory and migrate CRA to Vite, preserve SPA routes/assets/env/socket/production serving |
+| 6 | TECH03 | High | Express5 plus backend security, transport and route parity |
+| 7 | TECH04A | High | React19 and supported MUI upgrade increments |
+| 8 | TECH04B | High | Router decision and migration; default staged supported React Router, TanStack Router only after spike |
+| 9 | TECH04C | High | TanStack Query scoped server state and first core feature migrations |
+| 10 | TECH05A/B | High | Modern test tooling and security maintenance; release gates |
+| 11 | MU01B | High | Actual Supabase Auth Google/email verified sign-in, sign-out, recovery, session restore; explicit config approval |
+| 12 | MU02 | High | PostgreSQL user-owned schema, migrations and repository adapters; dry-run import legacy JSON with counts/checksums/mode separation, no overwrite; reconcile backup/rollback |
+| 13 | MU03 | High | enforce verified subject on every API; RLS ownership tests and role separation; protect sockets and legacy global endpoints; disable unsupported advanced tools rather than leak or fake data |
+| 14 | MU04 / DS12 | High | onboarding choices: add watchlist, CSV/Excel holdings import, optional approved broker; preview, mapping, validation, confirmation, dedup/idempotency, no silent overwrites, holdings → selected stocks → first useful Today |
+| 15 | MU05 / DS11B | High | approved multi-user Zerodha application, same-origin hosted callback, per-user encrypted session & expiry/revoke/reconnect; no user secrets or env per profile; explicit permission gate; manual/import fallback if approval pending |
+| 16 | MU06 | High | minimal admin UI: user roster, registration toggle, optional pilot invites, integration policy, aggregate usage/errors; server-verified roles, audit, no credentials or holdings by default |
+| 17 | DS13 / AX08–10 | High (split) | source-aware shared market data; daily default, cache/read cadence separate, broker/user private data separate; calendar and freshness contract; snapshot-backed Discover, historical watchlist intelligence, reliable per-profile brief. Verify provider terms |
+| 18 | DS14 | High | measure cold/warm boot, shell, API latency, requests/minute, failure/retry, multi-user load; eliminate redundant calls; no guessed performance claims |
+| 19 | DS15 / DS06 | High | running desktop/mobile visual review; preserve MUI, professional typography, consistent components; evaluate ECharts and bundled font only with lockfile/parity evidence; preserve data and capabilities |
+| 20 | MU07 / QA03 | High (split) | independent API/RLS/socket/isolation, end-to-end tests, build, browser widths 390/768/1440 both themes, failure recovery, accessibility, migration reconciliation, host persistence/restore, no real orders |
+| 21 | REL01 | High | approved private hosted pilot (20–50, 30 days), actual onboarding and metrics; release only after gates, no automatic main merge/deploy |
 
-MU00–MU07 design: .plans/MULTI_USER_TRANSFORMATION.md. DS11–15 previously discussed are tracked here; DS12 absorbed into MU04, DS11B into MU05. Existing AX03–05 validation and AX06 onboarding, AX07 mode visibility, AX08 historical intelligence, AX09 Telegram, AX10 Discover stay open until corresponding acceptance tests; no duplicate missions needed. DS14/15 and optional chart work follow functional onboarding, not block QA02.
+MU00–MU07 design: .plans/MULTI_USER_TRANSFORMATION.md. DS11–15 previously discussed are tracked here; DS12 absorbed into MU04, DS11B into MU05. Existing AX03–05 validation and AX06 onboarding, AX07 mode visibility, AX08 historical intelligence, AX09 Telegram, AX10 Discover stay open until corresponding acceptance tests; no duplicate missions needed. DS14/15 and optional chart work follow functional onboarding; TECH06 selective Table/Virtual and incremental TS may align with DS14.
 
 ## Non-negotiable gates
-- Keep React/MUI/Node/Express; PostgreSQL/Supabase is target design, not deployed. No unnecessary framework migration. One coherent commit per mission; batch small related fixes. Do not create new branches from stale main while this stack is unmerged. New work after approved merge uses short-lived feature branches from main.
+- Keep React/MUI/Node/Express; PostgreSQL/Supabase is target design, not deployed. CRA-to-Vite and Express5 modernization approved; no Next.js/TanStack Start rewrite. Keep app identity and data boundaries. One coherent commit per mission; batch small related fixes. Do not create new branches from stale main while this stack is unmerged. New work after approved merge uses short-lived feature branches from main.
 - Secrets application-level only; no per-user .env, no keys in browser/logs/git. Do not touch live DB, connect real accounts, send Telegram, deploy, place orders, merge main or change provider accounts without explicit authorisation. Read-only connector is application-level restriction, not proof upstream token is read-only.
 - Broker approval required before public multi-user flow; never reuse personal key for hundreds of users without provider approval. Provider data licensing/redistribution and applicable legal/privacy review before public pilot; verify current terms. No assumed free pricing.
 - Pilot targets (hypotheses): >=70% activation (genuine tracked holdings + meaningful review); median <=3 min first value; >=60% useful insight over five sessions; week2 >=50%, week4 >=30% meaningful retention among mature cohorts; >=99% symbol-session evaluated; zero false quiet, privacy breaches, data loss. IST and verified sessions; do not treat a page view as review.

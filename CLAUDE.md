@@ -1,6 +1,6 @@
 # EquitySaar — AI instructions
 
-**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 closed; MU00 architecture contract recorded; QA02S dependency triage before MU01; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
+**Current authority:** AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md, .plans/MASTER_ROADMAP.md, ARCHITECTURE.md, DEVELOPER_GUIDE.md and .plans/TECH_MODERNIZATION.md. TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite. Historical instructions below are reference only. No real orders, cloud mutation, deployment or main merge.
 
 ## Project Summary
 
@@ -20,7 +20,7 @@ Before making any change, read:
 - `.product/01_STATE.md` — what's built and working
 - `.product/03_NEXT_MISSION.md` — what we're building next
 - `.engineering/MODULE_INDEX.md` — where every file lives
-- `.plans/V1_EXECUTION_PLAN.md` — the active V1 plan (Steps 1–7) and `.plans/HANDOVER_NEXT_SESSION.md` if present
+- `.plans/MASTER_ROADMAP.md` — the active canonical plan and `.plans/HANDOVER_NEXT_SESSION.md` if present
 
 ## Documentation Sync Rule (MANDATORY — added Dec 2026)
 
