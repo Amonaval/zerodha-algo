@@ -1,5 +1,8 @@
 # Quick Start Guide - Personal Use 👥
 
+> **Current authority (15 Dec 2026):** [Architecture](ARCHITECTURE.md), [Developer guide](DEVELOPER_GUIDE.md), [next mission](.product/03_NEXT_MISSION.md), [modernization](.plans/TECH_MODERNIZATION.md). The sections below are historical reference; do not enable real orders, global legacy broker or use old auth/setup commands as current instructions. Current Node22/CRA/Express4 baseline; Node26/Vite/Express5 planned, not installed. No actual Supabase login yet.
+
+
 ## For You and Your Friends!
 
 This algo trading platform is now optimized for **personal use** by a small group of friends. Each person can have their own profile, strategies, and risk preferences!

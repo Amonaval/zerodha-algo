@@ -17,3 +17,7 @@ MU00 (Medium) — architecture/migration spike; start only after confirming clos
 
 ## Final closure
 QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/runs/49550301270) at 575b4729aa8afca4f818ffef94ab464bc294e9f1, Node 20.20.2/npm 10.8.2, both frozen installs passed, fail-closed syntax passed, backend 12/12 (including two harness tests), frontend 4/4, strict optimized CRA build passed. No browser or host acceptance. Root 28/client 100 advisories still require QA02S.
+
+## Final combined baseline
+Verified baseline 7576375: CI 49554165652 green Node22.23.5/npm10.9.9; backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root prod 19 (3 critical,9 high), client prod 6 (0 critical,3 high). Browser/host/container acceptance still open.
+QA02 closed; TECH01/02 replace older runtime/build stack after parity. QA02S residuals remain open.

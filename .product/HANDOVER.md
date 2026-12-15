@@ -1,8 +1,8 @@
 # New-session prompt — EquitySaar
-Use this short prompt in ChatGPT, Claude Code or Codex:
 ```
 Continue EquitySaar in Amonaval/zerodha-algo, branch ds01-ds06-ui-transformation.
-Read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md and .plans/MASTER_ROADMAP.md; resolve actual remote HEAD.
-Execute .product/03_NEXT_MISSION.md with High effort, verify the gates, update living docs and push coherent mission commits. Do not merge main or deploy.
+Read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .plans/MASTER_ROADMAP.md, ARCHITECTURE.md, DEVELOPER_GUIDE.md and .plans/TECH_MODERNIZATION.md. Verify actual remote HEAD and CI.
+Execute .product/03_NEXT_MISSION.md with High effort. Follow the modernization sequence before MU01B. Implement, verify and synchronize living docs; push coherent mission commits. Preserve data and functionality. No main merge, deployment or cloud mutation without approval.
+Recommend a fresh session after 3–5 coherent missions or earlier if context warrants.
 ```
-No need to paste chat history. Current roadmap, actual verification evidence, architecture decisions, user guide and known blockers are linked from handover. Historical Nov 2026 handoff remains in Git history, not current instructions.
+Canonical next mission controls execution; no chat transcript required.

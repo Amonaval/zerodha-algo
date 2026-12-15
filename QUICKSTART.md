@@ -1,5 +1,8 @@
 # Quick Start Guide - Test WITHOUT API Keys!
 
+> **Current authority (15 Dec 2026):** [Architecture](ARCHITECTURE.md), [Developer guide](DEVELOPER_GUIDE.md), [next mission](.product/03_NEXT_MISSION.md), [modernization](.plans/TECH_MODERNIZATION.md). The sections below are historical reference; do not enable real orders, global legacy broker or use old auth/setup commands as current instructions. Current Node22/CRA/Express4 baseline; Node26/Vite/Express5 planned, not installed. No actual Supabase login yet.
+
+
 ## 🚀 Fastest Way to Test the Platform
 
 You can test the entire platform **without Kite API credentials** using Demo Mode!

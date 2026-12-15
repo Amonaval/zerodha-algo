@@ -1,5 +1,20 @@
 # API Reference
 
+> **Current authority (15 Dec 2026):** [Architecture](ARCHITECTURE.md), [Developer guide](DEVELOPER_GUIDE.md), [next mission](.product/03_NEXT_MISSION.md), [modernization](.plans/TECH_MODERNIZATION.md). The sections below are historical reference; do not enable real orders, global legacy broker or use old auth/setup commands as current instructions. Current Node22/CRA/Express4 baseline; Node26/Vite/Express5 planned, not installed. No actual Supabase login yet.
+
+## Current route families (source reviewed; not an exhaustive OpenAPI contract)
+| Scope | Prefix / source | Policy |
+|---|---|---|
+| Daily research | /api/today, /api/portfolio, /api/profiles/:name/watchlist, /api/attribution | Legacy profile-scoped, target verified UUID; no implicit profile in hosted |
+| Paper ledger | /api/paper, /api/paper-trade | Virtual only; preserve quantity/cash |
+| Broker | /api/broker/status, /connect, /callback, /holdings, /disconnect | Opt-in profile token and owner gate; target MU05, no raw secrets |
+| Access / events | /api/access, /api/events | Legacy token/signup; target Auth verified account |
+| Shared candidates | /api/market, /radar, /scanner, /heatmap, /morning-brief, /opportunities, /changes | Review data/license/payload before public |
+| Legacy global | /api/orders, /api/auth, /api/strategies, /api/alerts and mutations | Deny in hosted until safe scoped replacement; no live orders |
+| Health | /health | Minimal status; no secrets |
+See [.plans/MU00_ARCHITECTURE.md](.plans/MU00_ARCHITECTURE.md) for all mounts and ownership. Planned hosted API must reject unknown/unclassified routes, verify Bearer via trusted provider, derive UUID, validate input, enforce role and RLS, no-store private data and sanitized errors. Socket auth/room isolation required. Express5 migration verifies methods, route precedence, direct links and API 404 JSON. Older endpoint examples below may be stale and must not be invoked for real trading.
+
+
 ## Base URL
 ```
 http://localhost:5000/api

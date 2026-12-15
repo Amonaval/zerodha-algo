@@ -1,5 +1,8 @@
 # 🔐 Kite Connect Authentication Guide
 
+> **Current authority (15 Dec 2026):** [Architecture](ARCHITECTURE.md), [Developer guide](DEVELOPER_GUIDE.md), [next mission](.product/03_NEXT_MISSION.md), [modernization](.plans/TECH_MODERNIZATION.md). The sections below are historical reference; do not enable real orders, global legacy broker or use old auth/setup commands as current instructions. Current Node22/CRA/Express4 baseline; Node26/Vite/Express5 planned, not installed. No actual Supabase login yet.
+
+
 ## Why Authentication is Required
 
 Zerodha Kite Connect uses OAuth 2.0 authentication. You cannot directly use API Key and Secret to make API calls. You **must** generate an access token through the OAuth flow.

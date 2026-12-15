@@ -19,3 +19,7 @@ CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548
 
 Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
 All manual checks above remain open; no release approval.
+
+## TECH00 checkpoint
+Verified baseline 7576375: CI 49554165652 green Node22.23.5/npm10.9.9; backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root prod 19 (3 critical,9 high), client prod 6 (0 critical,3 high). Browser/host/container acceptance still open.
+Architecture/developer guide and .plans/TECH_MODERNIZATION.md define additional route/browser/host/container gates. QA01 remains partial; no runtime acceptance from green build alone.
