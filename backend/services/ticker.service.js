@@ -2,6 +2,7 @@ const KiteTicker = require('kiteconnect').KiteTicker;
 const { kiteConfig, isDemoMode } = require('../config/kite.config');
 const mockService = require('./mock.service');
 const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
 const Stock = require('../models/Stock.model');
 const indicatorsService = require('./indicators.service');
 
@@ -63,7 +64,7 @@ class TickerService {
       logger.info('Ticker connecting...');
       
     } catch (error) {
-      logger.error('Error initializing ticker:', error);
+      logger.error('Error initializing ticker:', safeError(error));
     }
   }
 
@@ -90,7 +91,7 @@ class TickerService {
 
     this.ticker.on('disconnect', (error) => {
       this.isConnectedFlag = false;
-      logger.warn('Ticker disconnected:', error);
+      logger.warn('Ticker disconnected:', safeError(error));
       
       this.io.emit('ticker:disconnected', { status: 'disconnected' });
       
@@ -99,7 +100,7 @@ class TickerService {
     });
 
     this.ticker.on('error', (error) => {
-      logger.error('Ticker error:', error);
+      logger.error('Ticker error:', safeError(error));
       this.io.emit('ticker:error', { error: error.message });
     });
 
@@ -113,7 +114,7 @@ class TickerService {
     });
 
     this.ticker.on('order_update', (order) => {
-      logger.info('Order update received:', order);
+      logger.info('Order update received');
       this.io.emit('order:update', order);
     });
   }
@@ -136,7 +137,7 @@ class TickerService {
       }
       
     } catch (error) {
-      logger.error('Error handling ticks:', error);
+      logger.error('Error handling ticks:', safeError(error));
     }
   }
 
@@ -173,7 +174,7 @@ class TickerService {
       }
       
     } catch (error) {
-      logger.error('Error updating stock data:', error);
+      logger.error('Error updating stock data:', safeError(error));
     }
   }
 
@@ -197,7 +198,7 @@ class TickerService {
     if (this.isConnectedFlag && this.ticker) {
       this.ticker.subscribe(tokens);
       this.ticker.setMode(this.ticker.modeFull, tokens);
-      logger.info(`Subscribed to tokens: ${tokens.join(', ')}`);
+      logger.debug(`Subscribed to ${tokens.length} instruments`);
     }
   }
 

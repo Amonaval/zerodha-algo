@@ -77,7 +77,8 @@ app.use(express.static('public'));
 
 // Request logging
 app.use((req, res, next) => {
-  logger.info(`${req.method} ${req.url}`);
+  // Never log query strings: broker callbacks can contain request tokens.
+  logger.debug(`${req.method} ${req.path}`);
   next();
 });
 
@@ -201,12 +202,12 @@ io.on('connection', (socket) => {
   logger.info(`Client connected: ${socket.id}`);
   
   socket.on('subscribe', (instruments) => {
-    logger.info(`Client ${socket.id} subscribing to instruments:`, instruments);
+    logger.debug(`Client subscribed to ${Array.isArray(instruments) ? instruments.length : 0} instruments`);
     tickerService.addSubscription(socket.id, instruments);
   });
   
   socket.on('unsubscribe', (instruments) => {
-    logger.info(`Client ${socket.id} unsubscribing from instruments:`, instruments);
+    logger.debug(`Client unsubscribed from ${Array.isArray(instruments) ? instruments.length : 0} instruments`);
     tickerService.removeSubscription(socket.id, instruments);
   });
   

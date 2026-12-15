@@ -52,7 +52,8 @@ const getKiteInstance = () => {
   validateConfig();
   kiteInstance = new KiteConnect({
     api_key: kiteConfig.apiKey,
-    debug: process.env.NODE_ENV === 'development'
+    // Do not dump broker requests or quote payloads, even in development.
+    debug: false
   });
   
   if (kiteConfig.accessToken) {

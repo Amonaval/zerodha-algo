@@ -274,3 +274,6 @@ DS00 static audit complete; **next DS01 (High effort)** — capture visual basel
 
 ## Current next gate (15 Dec 2026)
 DS01–05 source implementation and DS06 static review are committed on `ds01-ds06-ui-transformation`. Run the independent verification in `.plans/DS06_VALIDATION.md` (High effort), fix defects and verify before merge. ECharts migration and runtime visual validation still open. Then AX01–05 before pilot. This supersedes the DS01-next note.
+
+## Runtime priority override (15 Dec 2026)
+DS07A log cleanup implemented. Next DS07B (High) startup/runtime diagnosis and verification, DS08 (High) quote control, DS09 (High) hosted broker auth, DS10 (Medium) brand decision. See `.plans/DS07_RUNTIME_AND_BROKER.md`. DS06 visual signoff and AX01–05 still open.

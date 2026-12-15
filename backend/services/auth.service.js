@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { getKiteInstance, kiteConfig, setAccessToken } = require('../config/kite.config');
 const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
 const fs = require('fs').promises;
 const path = require('path');
 
@@ -61,8 +62,8 @@ class AuthService {
 
       logger.info('✅ Access token generated successfully');
       logger.info(`User ID: ${response.user_id}`);
-      logger.info(`Access Token: ${response.access_token.substring(0, 10)}...`);
 
+      // Never log access-token material, including prefixes.
       // Save access token to file for persistence
       await this.saveAccessToken({
         access_token: response.access_token,
@@ -88,7 +89,7 @@ class AuthService {
       };
 
     } catch (error) {
-      logger.error('Error generating access token:', error);
+      logger.error('Error generating access token:', safeError(error));
       throw error;
     }
   }
@@ -105,7 +106,7 @@ class AuthService {
       );
       logger.info('Access token saved to file');
     } catch (error) {
-      logger.error('Error saving access token:', error);
+      logger.error('Error saving access token:', safeError(error));
     }
   }
 
@@ -162,7 +163,7 @@ class AuthService {
       logger.info('Session invalidated successfully');
       return true;
     } catch (error) {
-      logger.error('Error invalidating session:', error);
+      logger.error('Error invalidating session:', safeError(error));
       throw error;
     }
   }
@@ -185,7 +186,7 @@ class AuthService {
         exchanges: profile.exchanges
       };
     } catch (error) {
-      logger.error('Error getting session info:', error);
+      logger.error('Error getting session info:', safeError(error));
       throw error;
     }
   }

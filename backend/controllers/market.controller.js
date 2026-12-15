@@ -2,6 +2,7 @@ const kiteService = require('../services/kite.service');
 const Stock = require('../models/Stock.model');
 const Watchlist = require('../models/Watchlist.model');
 const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
 
 /**
  * Get all instruments
@@ -17,7 +18,7 @@ exports.getInstruments = async (req, res) => {
       data: instruments
     });
   } catch (error) {
-    logger.error('Error in getInstruments:', error);
+    logger.error('Error in getInstruments:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -47,7 +48,7 @@ exports.searchInstruments = async (req, res) => {
       data: instruments
     });
   } catch (error) {
-    logger.error('Error in searchInstruments:', error);
+    logger.error('Error in searchInstruments:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -77,7 +78,7 @@ exports.getQuote = async (req, res) => {
       data: quote
     });
   } catch (error) {
-    logger.error('Error in getQuote:', error);
+    logger.error('Error in getQuote:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -100,7 +101,7 @@ exports.getWatchlist = async (req, res) => {
       data: watchlists
     });
   } catch (error) {
-    logger.error('Error in getWatchlist:', error);
+    logger.error('Error in getWatchlist:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -122,7 +123,7 @@ exports.createWatchlist = async (req, res) => {
       data: watchlist
     });
   } catch (error) {
-    logger.error('Error in createWatchlist:', error);
+    logger.error('Error in createWatchlist:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -154,7 +155,7 @@ exports.addToWatchlist = async (req, res) => {
       data: watchlist
     });
   } catch (error) {
-    logger.error('Error in addToWatchlist:', error);
+    logger.error('Error in addToWatchlist:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -185,7 +186,7 @@ exports.removeFromWatchlist = async (req, res) => {
       data: watchlist
     });
   } catch (error) {
-    logger.error('Error in removeFromWatchlist:', error);
+    logger.error('Error in removeFromWatchlist:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -233,7 +234,7 @@ exports.getFilteredStocks = async (req, res) => {
       data: stocks
     });
   } catch (error) {
-    logger.error('Error in getFilteredStocks:', error);
+    logger.error('Error in getFilteredStocks:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -262,7 +263,7 @@ exports.getStockDetails = async (req, res) => {
       data: stock
     });
   } catch (error) {
-    logger.error('Error in getStockDetails:', error);
+    logger.error('Error in getStockDetails:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message

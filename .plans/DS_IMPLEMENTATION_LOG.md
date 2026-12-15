@@ -11,3 +11,5 @@ DS04 — shared headers for seven market/portfolio screens, more legible tables 
 DS05 — shared page headers and metric primitives across advanced routes, common theme-aware chart palette for existing Recharts plots, scrollable tables and tabs; no chart data or calculation changes. Corrected scanner icon import. Dependencies unchanged pending verified ECharts migration and unused-package analysis. Build and screenshots remain open. DS06 next.
 
 DS06 — static review, route and navigation preservation verified, palette contrast verified, targeted fixes and theme test added. Runtime acceptance remains open; see DS06_VALIDATION.md. No claim of independent browser signoff. Next: run verification and fix defects, then AX01–05.
+
+DS07A — targeted high-volume and sensitive log cleanup pushed; runtime diagnosis, quote scheduler, hosted broker integration and branding remain planned in DS07_RUNTIME_AND_BROKER.md. No local verification executed.

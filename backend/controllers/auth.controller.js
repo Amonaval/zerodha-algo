@@ -1,5 +1,6 @@
 const authService = require('../services/auth.service');
 const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
 const { isDemoMode } = require('../config/kite.config');
 
 /**
@@ -24,7 +25,7 @@ exports.getLoginURL = async (req, res) => {
       instructions: 'Redirect user to this URL to authorize the app'
     });
   } catch (error) {
-    logger.error('Error in getLoginURL:', error);
+    logger.error('Error in getLoginURL:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -65,7 +66,7 @@ exports.generateAccessToken = async (req, res) => {
     
     res.json(result);
   } catch (error) {
-    logger.error('Error in generateAccessToken:', error);
+    logger.error('Error in generateAccessToken:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -93,7 +94,7 @@ exports.validateToken = async (req, res) => {
       valid: isValid
     });
   } catch (error) {
-    logger.error('Error in validateToken:', error);
+    logger.error('Error in validateToken:', safeError(error));
     res.status(500).json({
       success: false,
       valid: false,
@@ -129,7 +130,7 @@ exports.getSessionInfo = async (req, res) => {
       data: sessionInfo
     });
   } catch (error) {
-    logger.error('Error in getSessionInfo:', error);
+    logger.error('Error in getSessionInfo:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -156,7 +157,7 @@ exports.logout = async (req, res) => {
       message: 'Logged out successfully'
     });
   } catch (error) {
-    logger.error('Error in logout:', error);
+    logger.error('Error in logout:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message
@@ -195,7 +196,7 @@ exports.loadSavedToken = async (req, res) => {
       });
     }
   } catch (error) {
-    logger.error('Error in loadSavedToken:', error);
+    logger.error('Error in loadSavedToken:', safeError(error));
     res.status(500).json({
       success: false,
       error: error.message

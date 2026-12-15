@@ -1,6 +1,7 @@
 const { getKiteInstance, isDemoMode, isDemoModeDb } = require('../config/kite.config');
 const mockService = require('./mock.service');
 const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
 const { RateLimiter } = require('../utils/helpers');
 
 class KiteService {
@@ -45,7 +46,7 @@ class KiteService {
       
       return this.instruments;
     } catch (error) {
-      logger.error('Error fetching instruments:', error);
+      logger.error('Error fetching instruments:', safeError(error));
       throw error;
     }
   }
@@ -70,7 +71,7 @@ class KiteService {
       ).slice(0, 20); // Limit results
       
     } catch (error) {
-      logger.error('Error searching instruments:', error);
+      logger.error('Error searching instruments:', safeError(error));
       throw error;
     }
   }
@@ -87,7 +88,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getQuote(instruments);
     } catch (error) {
-      logger.error('Error fetching quote:', error);
+      logger.error('Error fetching quote:', safeError(error));
       throw error;
     }
   }
@@ -100,7 +101,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getOHLC(instruments);
     } catch (error) {
-      logger.error('Error fetching OHLC:', error);
+      logger.error('Error fetching OHLC:', safeError(error));
       throw error;
     }
   }
@@ -113,7 +114,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getLTP(instruments);
     } catch (error) {
-      logger.error('Error fetching LTP:', error);
+      logger.error('Error fetching LTP:', safeError(error));
       throw error;
     }
   }
@@ -131,7 +132,7 @@ class KiteService {
         toDate
       );
     } catch (error) {
-      logger.error('Error fetching historical data:', error);
+      logger.error('Error fetching historical data:', safeError(error));
       throw error;
     }
   }
@@ -144,7 +145,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getProfile();
     } catch (error) {
-      logger.error('Error fetching profile:', error);
+      logger.error('Error fetching profile:', safeError(error));
       throw error;
     }
   }
@@ -157,7 +158,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getMargins(segment);
     } catch (error) {
-      logger.error('Error fetching margins:', error);
+      logger.error('Error fetching margins:', safeError(error));
       throw error;
     }
   }
@@ -174,7 +175,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getPositions();
     } catch (error) {
-      logger.error('Error fetching positions:', error);
+      logger.error('Error fetching positions:', safeError(error));
       throw error;
     }
   }
@@ -191,7 +192,7 @@ class KiteService {
       await this.rateLimiter.throttle();
       return await this.kite.getHoldings();
     } catch (error) {
-      logger.error('Error fetching holdings:', error);
+      logger.error('Error fetching holdings:', safeError(error));
       throw error;
     }
   }
