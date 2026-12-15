@@ -14,7 +14,7 @@ Updated 15 December 2026. **Canonical overview.** Current implementation and tar
 | Server | Express 5, Socket.IO, CommonJS | Worker isolation, incremental TypeScript |
 | Identity | legacy profile token, owner header; MU01A unmounted verified identity | Supabase Auth verified UUID, isolated hosted entry point, no legacy fallback |
 | Storage | JSON profiles, optional MongoDB, snapshots | PostgreSQL, user-scoped repositories/RLS, shared market records, private encrypted broker vault |
-| Tests | node:test, Vitest, ESLint and Oxlint, strict build | retain backend tests, Testing Library, Playwright, security/container/restore gates |
+| Tests | node:test, Vitest/Testing Library, Playwright isolated demo, ESLint/Oxlint, strict build | incremental typecheck, security/container/restore gates |
 | Charts | existing chart libraries | retain initially; evaluate ECharts after parity |
 No Next.js, TanStack Start or framework rewrite in this phase. One declarative BrowserRouter owns navigation. The broker callback replaces its current history entry and preserves other search parameters, fragment and router state. See [.plans/TECH_MODERNIZATION.md](.plans/TECH_MODERNIZATION.md).
 

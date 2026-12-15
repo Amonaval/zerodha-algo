@@ -73,3 +73,6 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 - Install/build: exact Node/npm, npm ci both packages, CI=true; inspect first failure; never suppress lint to make build pass.
 - Hosted mode: intentionally blocked in current legacy runtime. Do not bypass guard; MU01B/MU03 must implement and test separate boundary.
 - Data issue: stop writes if ownership or ledger integrity suspect; back up and reconcile offline; no destructive reset.
+
+## Browser quality gate (TECH05A)
+After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.

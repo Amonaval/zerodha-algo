@@ -48,3 +48,25 @@ jobs:
       - name: Check image runtime and artifact without starting application
         run: |
           docker run --rm --network none --entrypoint sh equitysaar-ci -ec 'node --version; npm --version; test "$(node --version)" = "v26.15.0"; test -s client/build/index.html; node --check backend/server.js'
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix client --engine-strict
+      - run: npm run build --prefix client
+      - run: npm run test:e2e:install --prefix client
+      - run: npm run test:e2e --prefix client
+      - if: always()
+        run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json

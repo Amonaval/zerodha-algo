@@ -70,3 +70,44 @@ test('unconfirmed server mode cannot load a private screen', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toHaveCount(0);
   expect(reads).toBe(0);
 });
+
+test('all existing production routes render their headings and core pages fit each viewport', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await guest(page);
+  const routes = [
+    ['/', 'Today'], ['/my-stocks', 'My Stocks'], ['/portfolio', 'Portfolio intelligence'],
+    ['/dashboard', 'Trading dashboard'], ['/filter', 'Stock filter'],
+    ['/strategies', 'Strategy builder'], ['/settings', 'Profile & settings'],
+    ['/trades', 'Trade history'], ['/radar', 'Order flow radar'], ['/scanner', 'Market scanner'],
+    ['/heatmap', 'Sector heatmap'], ['/alerts', 'Alerts'], ['/journal', 'Trade journal'],
+    ['/backtest', 'Backtesting'], ['/opportunities', 'Research priority'], ['/attribution', 'Performance attribution']
+  ];
+  for (const [path, heading] of routes) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  }
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(mode => localStorage.setItem('algox.colorMode', mode), theme);
+      for (const [path, heading] of routes.slice(0, 3)) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('sign-out in another tab invalidates the existing session', async ({ page, context }) => {
+  await guest(page);
+  const second = await context.newPage();
+  await second.goto('/my-stocks');
+  await expect(second.getByRole('heading', { name: 'My Stocks', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(guestButton(second)).toBeVisible();
+  await expect(second.getByRole('heading', { name: 'My Stocks', exact: true })).toHaveCount(0);
+});
