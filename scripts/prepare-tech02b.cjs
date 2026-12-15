@@ -47,6 +47,27 @@ async function main() {
   }
   if (!rules['react-hooks/rules-of-hooks'] || !rules['react-hooks/exhaustive-deps']) throw Error('Missing baseline hook rules');
   write(path.join(client,'eslint-cra-parity-rules.json'), JSON.stringify(rules,null,2)+'\n');
+  console.log('CRA enabled rule inventory '+JSON.stringify(rules));
+  // ESLint 10 has native JSX reference tracking. Oxlint supplies the legacy
+  // React, a11y and import rule names whose old ESLint plugins lack v10 peers.
+  const jsxScopeRules=new Set(['react/jsx-uses-vars','react/jsx-uses-react','react/react-in-jsx-scope']);
+  const oxRules={};
+  for(const [key,value] of Object.entries(rules)){
+    if(!key.includes('/')||key.startsWith('react-hooks/'))continue;
+    if(jsxScopeRules.has(key)){console.log('Native JSX/automatic runtime replaces '+key);continue;}
+    if(key.startsWith('jest/'))throw Error('Review Vitest equivalent for '+key);
+    const normalize=level=>typeof level==='number'?['off','warn','error'][level]:level;
+    oxRules[key]=Array.isArray(value)?[normalize(value[0]),...value.slice(1)]:normalize(value);
+  }
+  write(path.join(client,'.oxlintrc.json'),JSON.stringify({
+    plugins:['react','jsx-a11y','import'],
+    categories:{correctness:'off'},
+    env:{browser:true,node:true,es2022:true},
+    globals:Object.fromEntries(['__EQUITYSAAR_API_BASE__','__EQUITYSAAR_API_ORIGIN__','__EQUITYSAAR_SOCKET_URL__','__EQUITYSAAR_NAME__','__EQUITYSAAR_FEEDBACK_URL__'].map(k=>[k,'readonly'])),
+    settings:{react:{version:'18.2.0'}},
+    rules:oxRules
+  },null,2)+'\n');
+
   const source = new Map(), renamed = new Map();
   for (const rel of files) {
     const text = read(at(rel));
@@ -115,7 +136,7 @@ async function main() {
   delete pkg.devDependencies['react-scripts'];
   delete pkg.proxy; delete pkg.eslintConfig;
   // Preserve browserslist as the pre-migration reference; Vite target is explicit.
-  pkg.scripts={start:'vite',build:'vite build',lint:'eslint "src/**/*.{js,jsx}" --max-warnings=0',test:'vitest run','test:watch':'vitest','test:proxy':'node scripts/verify-proxy.mjs'};
+  pkg.scripts={start:'vite',build:'vite build',lint:'eslint "src/**/*.{js,jsx}" --max-warnings=0 && oxlint --deny-warnings -c .oxlintrc.json src',test:'vitest run','test:watch':'vitest','test:proxy':'node scripts/verify-proxy.mjs'};
   write(path.join(client,'package.json'),JSON.stringify(pkg,null,2)+'\n');
   replaceExact(at('scripts/verify-local.sh'),'CI=true npm test --prefix client -- --watchAll=false --runInBand','CI=true npm run lint --prefix client\nCI=true npm test --prefix client');
   replaceExact(at('scripts/verify-local.sh'),'frontend unit tests and build','frontend lint, unit tests and build');

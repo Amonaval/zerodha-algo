@@ -18,14 +18,14 @@ jobs:
           package-manager-cache: false
       - name: Inspect actual registry metadata
         run: |
-          for dep in vite @vitejs/plugin-react vitest jsdom eslint globals eslint-plugin-react eslint-plugin-react-hooks eslint-plugin-jsx-a11y eslint-plugin-import eslint-plugin-jest; do
+          for dep in vite @vitejs/plugin-react vitest jsdom eslint globals eslint-plugin-react-hooks oxlint; do
             npm view "$dep@latest" version engines peerDependencies --json
           done
       - name: Generate parser-based migration from frozen CRA baseline
         run: |
           npm ci --prefix client --engine-strict
           node scripts/prepare-tech02b.cjs
-          npm install --prefix client --save-dev --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund --engine-strict vite@latest @vitejs/plugin-react@latest vitest@latest jsdom@latest eslint@latest globals@latest eslint-plugin-react@latest eslint-plugin-react-hooks@latest eslint-plugin-jsx-a11y@latest eslint-plugin-import@latest eslint-plugin-jest@latest
+          npm install --prefix client --save-dev --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund --engine-strict vite@8.4.4 @vitejs/plugin-react@6.3.1 vitest@5.1.2 jsdom@31.3.0 eslint@10.17.0 globals@17.15.0 eslint-plugin-react-hooks@7.1.1 oxlint@latest
           node -e "const p=require('./client/package.json');const l=require('./client/package-lock.json');if(p.devDependencies['react-scripts']||l.packages['node_modules/react-scripts'])process.exit(1);console.log(JSON.stringify(p.devDependencies,null,2))"
           git add -A -- client scripts/verify-local.sh backend/tests/verify-local.test.js Dockerfile
           git diff --cached --stat
