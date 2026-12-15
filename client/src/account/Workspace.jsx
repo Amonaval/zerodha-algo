@@ -4,6 +4,7 @@ import { APP_NAME } from '../design-system/brand';
 import BrokerPreview from './BrokerPreview';
 import PortfolioSummary from './PortfolioSummary';
 import AdminPreview from './AdminPreview';
+import TodayBrief from './TodayBrief';
 
 const emptyHolding = { symbol:'', quantity:'', avgPrice:'' };
 const issueText = {
@@ -46,7 +47,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
       const result = await api.workspace(session);
       if (attempt !== sequence.current) return;
       if (!Array.isArray(result.holdings) || !Array.isArray(result.watchlist)) throw new Error('unavailable');
-      setData(result); setError('');
+      setData({...result,receivedAt:Date.now()}); setError('');
     } catch(e) {
       if (attempt === sequence.current) { setData(null); handleError(e); }
     }
@@ -115,12 +116,13 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         </Stack>
         <Typography variant="h1">Your research workspace</Typography>
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
-        <Alert severity="info">Development workspace. Daily market intelligence and legacy data import are not enabled here. Multi-user broker connection remains approval-gated.</Alert>
+        <Alert severity="info">Development workspace. Live market observations and legacy data import are not enabled here. Multi-user broker connection remains approval-gated.</Alert>
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         <Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>
         {!data && !error && <CircularProgress size={28} aria-label="Loading workspace"/>}
         {data && <>
+          <TodayBrief holdings={data.holdings} watchlist={data.watchlist} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
           <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'1fr 1fr'},gap:2}}>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Holdings</Typography><Typography variant="h3">{data.holdings.length}</Typography></Paper>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Tracked stocks</Typography><Typography variant="h3">{data.watchlist.length}</Typography></Paper>
@@ -128,7 +130,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
           {data.adminAccess===true&&<AdminPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>}
           <PortfolioSummary holdings={data.holdings} watchlist={data.watchlist}/>
           <BrokerPreview workspaceHoldings={data.holdings} api={api} session={session} onSessionLost={onSessionLost} disabled={disabled} status={data.brokerStatus} onRefresh={refresh} onStatusChange={result=>{invalidate();setData(old=>old?{...old,brokerStatus:result}:old);}}/>
-          <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}>
+          <Paper id="account-holdings" variant="outlined" sx={{p:{xs:2,sm:3}}}>
             <Stack spacing={2}>
               <Typography variant="h2">Holdings</Typography>
               {!data.holdings.length && <Typography color="text.secondary">Start with a holding you own, or import a CSV below.</Typography>}
@@ -150,7 +152,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
               </TableBody></Table></TableContainer>}
             </Stack>
           </Paper>
-          <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
+          <Paper id="account-csv" variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
             <Typography variant="h2">Import holdings (CSV)</Typography>
             <Typography color="text.secondary">Use the exact columns symbol, quantity, avgPrice. Export Excel as UTF-8 CSV first. Review before confirmation; existing symbols are never overwritten.</Typography>
             <Stack direction="row" flexWrap="wrap" gap={1}><Button variant="outlined" disabled={importDisabled} onClick={()=>picker.current?.click()}>Choose CSV file</Button><Button onClick={()=>changeCsv(sampleCsv)} disabled={importDisabled}>Use sample CSV</Button></Stack>
@@ -166,7 +168,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
               <Button variant="contained" sx={{alignSelf:'flex-start'}} disabled={importDisabled||!preview.canImport} onClick={()=>void run('holdings/import',{csv,digest:preview.digest},async result=>{setNotice('Imported '+result.imported+' holdings.');changeCsv('');await refresh();})}>Confirm import</Button>
             </Stack>}
           </Stack></Paper>
-          <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
+          <Paper id="account-watchlist" variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
             <Typography variant="h2">My Stocks</Typography>
             <Typography color="text.secondary">Select stocks to follow (up to 25). Tracking a stock does not create a holding.</Typography>
             <Stack component="form" direction={{xs:'column',sm:'row'}} gap={1} onSubmit={e=>{e.preventDefault();void addWatch(watch);}}>
