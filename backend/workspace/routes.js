@@ -5,9 +5,15 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
   const post = (suffix, action) => app.post(prefix + suffix, (req,res) => authorized(req,res,action));
-  get('', repo => repo.read());
-  get('/broker/status', (repo,body,session) => brokerPreview
-    ? brokerPreview.status(session) : {available:false,synthetic:false,state:'approval_required'});
+  // Status is entirely local; reuse the verified workspace request rather
+  // than performing another upstream Supabase identity verification.
+  const brokerStatus = session => {
+    if (!brokerPreview) return {available:false,synthetic:false,state:'approval_required',reason:'personal_disabled'};
+    try { return brokerPreview.status(session); }
+    catch { return {available:false,synthetic:false,state:'unavailable',reason:'status_unavailable'}; }
+  };
+  get('', async (repo,body,session) => ({...await repo.read(),brokerStatus:brokerStatus(session)}));
+  get('/broker/status', (repo,body,session) => brokerStatus(session));
   if (brokerPreview) {
     post('/broker/start', (repo,body,session) => { exactObject(body,[]); return brokerPreview.start(session); });
     post('/broker/holdings', (repo,body,session) => { exactObject(body,[]); return brokerPreview.holdings(session); });

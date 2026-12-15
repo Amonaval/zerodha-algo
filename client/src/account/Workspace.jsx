@@ -123,7 +123,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Holdings</Typography><Typography variant="h3">{data.holdings.length}</Typography></Paper>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Tracked stocks</Typography><Typography variant="h3">{data.watchlist.length}</Typography></Paper>
           </Box>
-          <BrokerPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>
+          <BrokerPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled} status={data.brokerStatus} onRefresh={refresh} onStatusChange={result=>{invalidate();setData(old=>old?{...old,brokerStatus:result}:old);}}/>
           <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}>
             <Stack spacing={2}>
               <Typography variant="h2">Holdings</Typography>

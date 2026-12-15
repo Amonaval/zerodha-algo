@@ -77,7 +77,11 @@ test('native CSV picker survives focus refresh, handles invalid files and import
 });
 
 test('synthetic broker connection callback, read-only holdings, and sign-out isolation',async({page,context})=>{
-  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await context.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    // A separate status request must not be required for connection UI.
+    return url.origin===origin&&url.pathname!=='/api/account/workspace/broker/status'?route.continue():route.abort();
+  });
   const login=async email=>{
     await page.getByLabel(/Email address/).fill(email);
     await page.getByLabel(/Password/).fill('fixture-password');

@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU05 status availability correction
+
+Baseline 96d1392 CI application 49622177199, audit 49622177083, container 49622177203 all green. User reported generic connection status unavailable while manual workspace works. No local network trace available, so exact cause unconfirmed. Fold local broker status into verified workspace read (no second Supabase verification for display), retain status endpoint, reason-coded disabled/owner/session/unavailable states, redacted startup status and UI retry. Broker status failure does not block manual workspace. Regression covers actual personal service injected into HTTP app and synthetic browser workflow with standalone status request blocked. No provider calls or schema changes. New CI and real owner retest pending.
+
 ## MU05 personal local acceptance source
 
 MU05A at 3c303025 all CI green: application 49621227999, audit 49621228047, container 49621228415. User approved trying Zerodha; scoped to personal single-owner loopback test, not provider multi-user permission. Reviewed official Kite plan, token exchange, callback and revocation docs; added explicit default-off binding to verified Supabase UUID and matching Kite ID, in-memory per-login token, one-use async callback, read-only preview and explicit revoke. No cloud/schema changes, real provider requests or deployment. Token discarded locally on signout/expiry/restart; no guaranteed upstream revoke except explicit disconnect. Tests cover mismatch, cross-user, replay, expiry and signout race. Improved legacy runtime refusal and setup instructions. Actual owner acceptance and final CI pending; durable vault and approved multi-user flow remain separate.

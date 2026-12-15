@@ -12,4 +12,7 @@ const provider = createProvider();
 const workspaceRepository = configureWorkspace(process.env,provider);
 const brokerPreview = configurePersonalBroker(process.env,workspaceRepository);
 const app = createHostedAuthApp({ provider, origin, workspaceRepository, brokerPreview });
-app.listen(port, '127.0.0.1', () => console.info('Account-only preview: ' + origin + '/account'));
+app.listen(port, '127.0.0.1', () => {
+  console.info('Account-only preview: ' + origin + '/account');
+  console.info('Personal Zerodha preview: ' + (brokerPreview ? 'enabled (bound owner only)' : 'disabled'));
+});

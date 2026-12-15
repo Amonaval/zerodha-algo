@@ -13,7 +13,8 @@ function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
   const owned=c=>slot?.viewId===c.viewId;
   function status(c){
     prune();
-    if(!valid(c))return {available:false,synthetic:false,state:'approval_required'};
+    if(!valid(c))return {available:false,synthetic:false,state:'approval_required',reason:'owner_not_enabled'};
+    if(slot&&!owned(c))return {available:false,synthetic:false,state:'unavailable',reason:'other_login_active'};
     return {available:true,synthetic:false,state:owned(c)&&slot.phase==='connected'?'connected':'disconnected'};
   }
   // Token expiry at next 06:00 IST, capped by the app login lifetime.

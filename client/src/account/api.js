@@ -10,7 +10,7 @@ async function call(path, body, workspaceSession) {
   if (!response.ok) {
     if (workspaceSession) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
+      throw new Error(error.code === 'broker_approval_required' ? error.code : response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
     }
     throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
   }

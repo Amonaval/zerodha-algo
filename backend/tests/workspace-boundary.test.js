@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { createHostedAuthApp } = require('../hosted-auth/app');
 const { createWorkspaceFixture } = require('./fixtures/workspace-fixture');
-async function setup(t) {
+async function setup(t, brokerPreview = null) {
   const fixture = createWorkspaceFixture();
   const server = createServer();
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository }));
+  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview }));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const call = (path, identity, body, extra={}) => fetch(origin + path,{
     method:body===undefined?'GET':'POST', headers:{ ...(identity ? { cookie:identity.cookie,'x-workspace-session':identity.view } : {}),
@@ -38,7 +38,7 @@ test('two users cannot read, overwrite or delete the other account, even with kn
   const data=await (await f.call(base,a)).json();
   assert.equal(data.holdings.length,1);
   assert.equal(data.watchlist.length,1);
-  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[]});
+  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[],brokerStatus:{available:false,synthetic:false,state:'approval_required',reason:'personal_disabled'}});
   const rev=data.holdings[0].revision;
   assert.equal((await f.call(base+'/holdings/update',b,{...holding,quantity:'99',revision:rev})).status,409);
   assert.equal((await f.call(base+'/holdings/remove',b,{symbol:'INFY',revision:rev})).status,409);
@@ -84,5 +84,26 @@ test('CSV preview is read-only, confirmation binds source, rejects replay and pr
   assert.equal((await f.call(base+'/holdings/import',a,{csv,digest:p.digest})).status,409);
   const rows=(await (await f.call(base,a)).json()).holdings;
   assert.equal(rows.length,2); assert.equal(rows[0].avgPrice,'1234.5000'); assert.equal(rows[0].source,'csv');
-  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[]});
+  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[],brokerStatus:{available:false,synthetic:false,state:'approval_required',reason:'personal_disabled'}});
+});
+
+test('personal broker status is included in authenticated workspace without any Kite request',async t=>{
+  const {createPersonalBroker}=require('../broker-preview/personal');
+  const broker=createPersonalBroker({owner:'11111111-1111-4111-8111-111111111111',brokerUserId:'AB1234',
+    adapter:{loginUrl(){assert.fail('no broker request for status');}}});
+  const f=await setup(t,broker),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const statusA={available:true,synthetic:false,state:'disconnected'};
+  const statusB={available:false,synthetic:false,state:'approval_required',reason:'owner_not_enabled'};
+  assert.deepEqual((await (await f.call(base,a)).json()).brokerStatus,statusA);
+  assert.deepEqual(await (await f.call(base+'/broker/status',a)).json(),statusA);
+  assert.deepEqual((await (await f.call(base,b)).json()).brokerStatus,statusB);
+  assert.equal((await f.call(base+'/broker/start',b,{})).status,403);
+  assert.equal((await f.call(base+'/broker/status',null)).status,401);
+  assert.equal((await f.call(base+'/broker/status',{...b,view:a.view})).status,409);
+});
+test('broker status failure does not block manual holdings',async t=>{
+  const f=await setup(t,{status(){throw Error('private details');}}),a=await f.login(f.users[0].email);
+  const res=await f.call(base,a);
+  assert.equal(res.status,200);
+  assert.deepEqual(await res.json(),{holdings:[],watchlist:[],brokerStatus:{available:false,synthetic:false,state:'unavailable',reason:'status_unavailable'}});
 });
