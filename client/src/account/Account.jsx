@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
 import { accountApi } from './api';
 import { APP_NAME } from '../design-system/brand';
+import Workspace from './Workspace';
 
 export default function Account({ api = accountApi }) {
   const [config, setConfig] = useState(null);
+  const [workspaceSession, setWorkspaceSession] = useState(null);
+  const acceptSession = useCallback(result => setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null), []);
+  const onSessionLost = useCallback(() => { setWorkspaceSession(null); setStatus('unavailable'); setNotice('Your account session changed. Sign in again.'); }, []);
   const [status, setStatus] = useState('loading');
   const [email, setEmail] = useState('');
   const [passwordEmail, setPasswordEmail] = useState('');
@@ -23,7 +27,7 @@ export default function Account({ api = accountApi }) {
         if (!cfg.configured) { setStatus('disabled'); return; }
         try {
           const session = await api.session();
-          if (active) setStatus(session.verified === true ? 'verified' : 'unavailable');
+          if (active) { acceptSession(session); setStatus(session.verified === true ? 'verified' : 'unavailable'); }
         } catch (error) {
           if (active) setStatus(error.message === 'signed_out' ? 'entry' : 'unavailable');
         }
@@ -35,7 +39,7 @@ export default function Account({ api = accountApi }) {
     }
     load();
     return () => { active = false; };
-  }, [api]);
+  }, [api, acceptSession]);
 
   async function run(action) {
     if (busy) return;
@@ -54,6 +58,7 @@ export default function Account({ api = accountApi }) {
       } else {
         const result = await api.verify(code);
         if (result.verified !== true) throw new Error('unverified');
+        acceptSession(result);
         setStatus('verified'); setCode(''); setEmail(''); setSent(false);
       }
     });
@@ -64,6 +69,7 @@ export default function Account({ api = accountApi }) {
       try {
         const result = await api.password(passwordEmail, password);
         if (result.verified !== true) throw new Error('unverified');
+        acceptSession(result);
         setStatus('verified'); setPasswordEmail(''); setEmail(''); setCode(''); setSent(false);
       } finally { setPassword(''); }
     });
@@ -78,9 +84,10 @@ export default function Account({ api = accountApi }) {
   const signOut = () => run(async () => {
     const result = await api.signOut();
     if (!result.signedOut) throw new Error('sign out failed');
-    setStatus('entry'); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
+    setWorkspaceSession(null); setStatus('entry'); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
     setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
   });
+  if (status === 'verified' && workspaceSession) return <Workspace key={workspaceSession} api={api} session={workspaceSession} onSessionLost={onSessionLost} onSignOut={signOut} signingOut={busy}/>;
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, md: 5 } }}>
       <Paper variant="outlined" sx={{ width: '100%', maxWidth: 960, overflow: 'hidden' }}>

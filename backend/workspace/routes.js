@@ -1,5 +1,6 @@
 'use strict';
-const { exactObject, holding, symbol, revision } = require('./contract');
+const { exactObject, holding, symbol, revision, fail } = require('./contract');
+const { previewCsv } = require('./csv');
 function mountWorkspaceRoutes(app, authorized) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
@@ -9,6 +10,18 @@ function mountWorkspaceRoutes(app, authorized) {
     const row = holding(body);
     await repo.addHoldings([row], 'manual');
     return { saved: true };
+  });
+  post('/holdings/preview', async (repo, body) => {
+    exactObject(body, ['csv']);
+    return previewCsv(repo, body.csv);
+  });
+  post('/holdings/import', async (repo, body) => {
+    exactObject(body, ['csv','digest']);
+    const preview = await previewCsv(repo, body.csv);
+    if (body.digest !== preview.digest) throw fail('preview_changed',409);
+    if (!preview.canImport) throw fail('preview_conflict',409);
+    await repo.addHoldings(preview.rows.map(({ symbol,quantity,avgPrice }) => ({ symbol,quantity,avgPrice })), 'csv');
+    return { saved: true, imported: preview.rows.length };
   });
   post('/holdings/update', async (repo, body) => {
     exactObject(body, ['symbol','quantity','avgPrice','revision']);

@@ -71,3 +71,18 @@ test('signout, provider rejection and stale session binding prevent access',asyn
   assert.equal((await f.call(base,again)).status,401);
   assert.equal((await f.call(base,again)).status,401);
 });
+
+test('CSV preview is read-only, confirmation binds source, rejects replay and preserves other users',async t=>{
+  const f=await setup(t), a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const csv='symbol,quantity,avgPrice\nINFY,7,1234.5000\nTCS,2,100';
+  const p=await (await f.call(base+'/holdings/preview',a,{csv})).json();
+  assert.equal(p.canImport,true);
+  assert.equal((await (await f.call(base,a)).json()).holdings.length,0);
+  assert.equal((await f.call(base+'/holdings/import',a,{csv:csv+'\nWIPRO,1,1',digest:p.digest})).status,409);
+  const done=await f.call(base+'/holdings/import',a,{csv,digest:p.digest});
+  assert.deepEqual(await done.json(),{saved:true,imported:2});
+  assert.equal((await f.call(base+'/holdings/import',a,{csv,digest:p.digest})).status,409);
+  const rows=(await (await f.call(base,a)).json()).holdings;
+  assert.equal(rows.length,2); assert.equal(rows[0].avgPrice,'1234.5000'); assert.equal(rows[0].source,'csv');
+  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[]});
+});

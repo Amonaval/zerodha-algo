@@ -79,3 +79,6 @@ Use only the approved existing local owner connector, not the retired global aut
 
 ## Production is not authorized
 HTTPS, durable sessions, verified user-owned storage, RLS, independent isolation, backup/restore, provider approvals, account recovery, registration controls and data licensing are release gates. The development preview must not be exposed via tunnels or reverse proxies.
+
+## Synthetic workspace demo
+No Supabase or database configuration needed. After frozen installs and `npm run build --prefix client`, run `node scripts/workspace-browser-fixture.cjs` and open http://127.0.0.1:5191/account. Use alice@example.invalid or bob@example.invalid with the synthetic password fixture-password. This is a loopback-only in-memory test fixture: never enter real credentials or financial data; restart clears all records. The actual Supabase account preview on port 5000 remains auth-only until its storage and isolation gates are approved. No additional env flags or database setup at this stage.

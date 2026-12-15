@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU04 — manual / CSV workspace source
+
+Added synthetic account workspace with manual add/edit/remove holdings, tracking, CSV file/paste preview with explicit row errors, digest-bound confirmation, conflict rejection and no merge/overwrite, reload/sign-out/account switching. CSV parser accepts canonical three columns and exact decimal strings; Excel export to CSV works, direct XLSX and broker-specific mapping deferred. Dedicated mock fixture and Chromium workflow, parser/API tests added. No real market values, broker or legacy import exposed; real entry remains locked. Final-head CI pending. MU02/03/04 partial until actual schema migration/RLS/data API, concurrency/restore, ownership mapping, real login and first real Today acceptance. No cloud operations or existing data changes.
+
 ## MU03 — isolated workspace HTTP boundary source
 
 Mounted explicit workspace routes only with injected repository; server-verified subject and user token, per-login view binding, strict body/query/header validation, no legacy/global route fallback, no-store, revision checked CRUD and bounded JSON. Added A/B synthetic tests for tampered owner, known revision, wrong origin, bearer/legacy header, stale binding, expired identity and signout. No real repository wired in startup or cloud calls; full database/API/hosted verification remains pending.

@@ -1,12 +1,19 @@
 const BASE = '/api/account';
-async function call(path, body) {
+async function call(path, body, workspaceSession) {
   const response = await fetch(BASE + path, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     signal: AbortSignal.timeout(10000),
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(workspaceSession ? { 'x-workspace-session': workspaceSession } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!response.ok) throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
+  if (!response.ok) {
+    if (workspaceSession) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
+    }
+    throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
+  }
   return response.json();
 }
 export const accountApi = {
@@ -16,5 +23,7 @@ export const accountApi = {
   email: email => call('/email', { email }),
   verify: code => call('/email/verify', { code }),
   google: () => call('/google', {}),
+  workspace: session => call('/workspace', undefined, session),
+  workspaceAction: (session, action, body) => call('/workspace/' + action, body, session),
   signOut: () => call('/sign-out', {}),
 };

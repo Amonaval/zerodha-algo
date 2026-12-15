@@ -59,3 +59,6 @@ Run node --test backend/tests/workspace-repository.test.js. The application CI h
 
 ### MU03 API isolation candidate
 Run node --test backend/tests/workspace-boundary.test.js. Two synthetic accounts prove the new injected workspace boundary rejects cross-account reads/writes, stale revisions, stale login binding, supplied owner fields, external origins and legacy/bearer credentials. This is not an actual Supabase end-to-end acceptance. Real startup still has no workspace repository enabled.
+
+### MU04 workspace candidate
+Use the synthetic fixture in setup. Test manual add/edit/remove, watchlist tracking, correct quantity/average cost after reload, CSV preview no writes, confirmation, duplicate/invalid/conflicting rows, replay no overwrite, sign-out and Alice/Bob separation. Run node --test backend/tests/workspace-csv.test.js backend/tests/workspace-boundary.test.js and built Chromium workspace.spec.js via existing Playwright config (ports 5189–5191). Data resets on fixture restart. No live Supabase persistence claimed.

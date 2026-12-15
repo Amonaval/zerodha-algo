@@ -19,6 +19,8 @@ Updated 15 December 2026. **Canonical overview.** Current implementation and tar
 No Next.js, TanStack Start or framework rewrite in this phase. One declarative BrowserRouter owns navigation. The broker callback replaces its current history entry and preserves other search parameters, fragment and router state. See [.plans/TECH_MODERNIZATION.md](.plans/TECH_MODERNIZATION.md).
 
 ## 2. Current runtime (source inventory)
+
+The separate loopback account entry has password/optional OTP/Google authentication and verified opaque sessions. A synthetic workspace fixture injects an owner-scoped repository into an explicit default-deny route boundary; candidate PostgreSQL tables with owner RLS and request-scoped REST adapter live under database/schema and backend/workspace. The real account startup has no storage repository until acceptance. No legacy profile auto-link, global jobs or sockets are mounted in this entry.
 ```mermaid
 flowchart TB
   U[Browser] --> W[React Vite MUI SPA]
