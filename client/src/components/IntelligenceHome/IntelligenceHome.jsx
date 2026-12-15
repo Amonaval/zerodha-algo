@@ -10,7 +10,7 @@ import {
   WbSunny, Refresh, ErrorOutlineOutlined, WarningAmber,
   ExpandMore, ExpandLess, ChangeHistory, InfoOutlined, FiberNewOutlined
 } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';
 import { track } from '../../services/usage';

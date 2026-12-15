@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {Alert,Box,Button,Chip,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,Typography} from '@mui/material';
 import axios from 'axios';
+import { useLocation, useNavigate } from 'react-router';
 import { clearActiveProfile } from '../../services/activeProfile';
 const apiService={get:(p,_params,config)=>axios.get('/api'+p,config),post:p=>axios.post('/api'+p,{},{timeout:15000})};
 export default function BrokerConnection({compact=false}) {
@@ -15,7 +16,25 @@ export default function BrokerConnection({compact=false}) {
       setInfo({state:'unavailable',enabled:false,reason:status===401?'sign_in_required':status===404?'endpoint_missing':'api_unreachable'});
     }
   },[]);
-  useEffect(()=>{load(); const url=new URL(window.location.href); const result=url.searchParams.get('broker'); if(result){ if(result!=='connected')setError('Broker connection did not complete. Please try again.');url.searchParams.delete('broker');window.history.replaceState(null,'',url.pathname+url.search+url.hash);}},[load]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('broker')) return;
+    if (params.get('broker') !== 'connected') {
+      setError('Broker connection did not complete. Please try again.');
+    }
+    // Consume the callback once without discarding other filters or the
+    // router's history index. Back must return to the preceding screen.
+    params.delete('broker');
+    navigate(
+      { pathname: location.pathname, search: params.toString(), hash: location.hash },
+      { replace: true, state: location.state }
+    );
+  }, [location, navigate]);
+
   async function action(kind) {
     setBusy(true);setError('');
     try {

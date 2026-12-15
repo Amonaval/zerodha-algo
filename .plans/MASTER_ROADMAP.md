@@ -1,13 +1,13 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 through TECH03 verified in CI. TECH04A verified locally. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 through TECH04A verified in CI. TECH04B verified locally. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
 
 ## Current authoritative priority (15 Dec 2026)
 
-TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite.
+TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. See [acceptance criteria](TECH_MODERNIZATION.md) and [implemented state](../.product/01_STATE.md). No Next.js/Start rewrite.
 MU00 design completed, MU01A verified, QA02S partially remediated; residuals continue with modernization. Read root ARCHITECTURE.md and DEVELOPER_GUIDE.md. Earlier chronological evidence below is preserved, not active instructions.
 
 ## Status language

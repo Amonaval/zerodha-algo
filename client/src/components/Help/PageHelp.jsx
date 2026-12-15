@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { Accordion, AccordionSummary, AccordionDetails, Typography, Box } from '@mui/material';
 import { ExpandMore, HelpOutlineOutlined } from '@mui/icons-material';
 import { HELP } from './helpContent';

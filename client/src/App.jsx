@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router';
 import {
   AppBar,
   Alert,
@@ -231,7 +231,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Router>
         <Box component="a" href="#main-content" sx={{ position: "fixed", top: 8, left: 8, p: 1, bgcolor: "background.paper", zIndex: 2000, transform: "translateY(-150%)", "&:focus": { transform: "none" } }}>Skip to content</Box>
         <Box sx={{ display: 'flex' }}>
           <AppBar position="fixed" sx={{ zIndex: t => mobile ? t.zIndex.appBar : t.zIndex.drawer + 1 }}>

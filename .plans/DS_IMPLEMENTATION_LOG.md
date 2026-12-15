@@ -1,5 +1,11 @@
 # UI transformation implementation log
 
+## TECH04B — declarative navigation
+
+TECH04A b9b1cee8b1bdcd8fac2da369bb66fcaf5dbb6bf7 passed [verify 49574598088](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598088) and [audit 49574598193](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598193).
+
+Checked the [router decision](../.engineering/DECISIONS.md) against registry peers. Router 6.30.6 with transition and splat flags → react-router 7.18.7 with direct imports → 8.5.4. No duplicate routers or framework plugins. Version 7 passed lint, 40 tests, production build and browser smoke. Version 8 passed strict peer and engine install, 30 backend and 42 frontend tests, lint, production build, proxy and Chromium checks. Added success/cancel history replacement tests including repeated filters, hash, state and back/forward. Client full/production audit 3/2 → 1/0, only low @babel/core in development. Server risks unchanged. Revert this mission to the flagged v6 baseline.
+
 ## TECH04A — React and MUI
 
 TECH03 6efcfb680c96ab3de2c1beb42d80c11cc3662dc3 passed [verify 49573101416](https://github.com/Amonaval/zerodha-algo/actions/runs/49573101416) and [audit 49573101427](https://github.com/Amonaval/zerodha-algo/actions/runs/49573101427).
