@@ -1,3 +1,10 @@
+# Audit findings — active blockers
+
+QA02: CI missing YAML 2.9.1 peer, candidate repair pending. AX/MU gates: complete route/socket isolation, verified identity, corrupt-file and concurrent write/migration coverage, storage restart/restore, session callback replay/revoke, approved multi-user credentials and market-data terms, accurate exchange calendar, Telegram durable dedup, real historical evidence, actual build/browser timings. Read MASTER_ROADMAP for scope. Do not interpret historical 'fixed' sections as current runtime evidence.
+
+---
+## Historical reference (prior sections; current summary above and master roadmap take precedence)
+
 # Codebase Audit Findings
 *From strategic review session, Nov 2026*
 

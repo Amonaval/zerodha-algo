@@ -5,3 +5,6 @@ Owner provisioning: set OWNER_PROFILE to an existing trusted lower-case profile 
 
 ## Connection unavailable diagnostics (DS11)
 Run `npm run broker:check` from the repository root (after installing root dependencies). The command prints only missing/invalid variable names and owner record presence, never secret values. Restart the backend, then select Check again on the Zerodha card. Development UI lists configuration issues, missing sign-in, unauthorized profile or API connectivity. A profile token is required even when ordinary development profile auth is off. Do not delete auth.json or sign out of a browser with a valid token just to troubleshoot; recovery remains a separate task. Check callback registration only after the Connect button appears.
+
+## Status and future scope
+User reported local connection worked on 15 Dec. This is owner proof of concept only. Multi-user platform approval and verified account isolation remain MU05/MU07 gates. No per-user env configuration in final product; use approved app key/secret + distinct encrypted sessions and verified app identities. Manual/CSV onboarding planned. See MASTER_ROADMAP and MULTI_USER_TRANSFORMATION.

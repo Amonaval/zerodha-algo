@@ -33,3 +33,5 @@ AX05 — explicit Today review event, watchlist-ready proxy, IST dates and matur
 QA01 — added source-only Nodemon watch, normal dual-process startup, explicit safe .env defaults, local verification script and CI workflow. Disabled scheduled Telegram by default. Updated all living docs. No local dependency install, build or browser execution (DNS blocked); CI result and independent runtime acceptance remain outstanding.
 
 DS11A — broker configuration diagnostics, distinct API/profile/configuration states, safe local preflight script and check-again UI. No credential changes or actual brokerage connection. Runtime verification pending; prior CI failed at client lockfile installation (missing yaml). No bypass of profile authorization added.
+
+15 Dec follow-up: user confirmed local Zerodha flow worked after DS11A. QA02 candidate 9918030 addresses CI missing YAML peer; no verified pass. Consolidated plan in MASTER_ROADMAP.md, multi-user target in MULTI_USER_TRANSFORMATION.md. Current next mission QA02; all prior validation gaps retained. No Supabase integration/deployment or real credentials touched.

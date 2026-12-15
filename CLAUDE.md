@@ -1,4 +1,6 @@
-# Algo-X — AI Instructions
+# EquitySaar — AI instructions
+
+**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 active; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
 
 ## Project Summary
 

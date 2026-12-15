@@ -1,5 +1,7 @@
 # EquitySaar (working name)
 
+**Current development handover:** [AGENTS.md](AGENTS.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md). Self-service multi-user target is planned; current broker connection is local/owner opt-in. QA02 clean install recovery is active; no production release. Older descriptions below are legacy reference.
+
 Personal equity research and daily watchlist intelligence. Previously Algo-X. The repository and persistent storage identifiers are unchanged. Working name pending trademark and domain clearance.
 
 

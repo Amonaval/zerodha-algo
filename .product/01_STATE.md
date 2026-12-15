@@ -1,3 +1,10 @@
+# Current state — EquitySaar (15 Dec 2026)
+
+Source/partial status through DS11A and AX05: modern responsive MUI, lazy screens, explicit DB mode, bounded logging and quote policy, conservative Today coverage, scoped snapshot/watchlist writes, per-profile paper ledger, encrypted read-only Zerodha connector, setup diagnostics, review analytics. User reported local broker connection worked; broader runtime unverified. QA02 in progress after two failed frontend installs. Supabase Auth/PostgreSQL, self-service onboarding/import/admin and approved multi-user broker flow not implemented. No production deployment. Master status table .plans/MASTER_ROADMAP.md supersedes all older claims of completion.
+
+---
+## Historical reference (prior sections; current summary above and master roadmap take precedence)
+
 # Current State — What's Built and Working
 
 *Last updated: 1 Dec 2026 — through V1 Step 7 (access, usage events, deploy files). Older sections below describe Nov 2026 missions; the V1 section is the newest.*

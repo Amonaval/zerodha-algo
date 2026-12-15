@@ -10,3 +10,6 @@ Feature branch ds01-ds06-ui-transformation. Source changes DS07B–DS10, AX01–
 7. Pilot analytics: use scripts/usage-summary.js with verified NSE session dates, inspect actual cohorts; verify events and activation proxy manually. Do not claim pilot success before real users.
 ## Merge gate
 Build/tests and browser signoff, no P0 correctness/security/data-loss issues, host persistence and broker permission review before public pilot. Do not merge automatically. Known remaining: full exchange holiday calendar, ECharts/Inter, durable Telegram deduplication, host restore exercise, complete socket/profile-security audit, comprehensive API/Playwright coverage. High effort independent Codex review required.
+
+## Current blocker and sequence
+CI 49534318232 / 49545076916 failed at npm ci --prefix client (missing yaml@2.9.1), QA02 candidate 9918030. Resolve clean build first. User-reported individual connection works after DS11A, no independent runtime test. MU07/QA03 must exercise target multi-user architecture, not just legacy profiles. MASTER_ROADMAP governs sequencing.

@@ -1,3 +1,10 @@
+# Engineering decisions — current overrides
+
+D10: daily equity research + secondary paper tools, no real orders. D11: retain MUI/React/Node; no framework migration. D12: Supabase Auth/PostgreSQL target for self-service, supersedes file-based decision for hosted scale; migration not built, JSON remains source until reconciled. D13: single approved application broker key + separate encrypted per-user session; no personal per-user env, public broker off until approval. D14: daily shared data, separate display vs server cadence. D15: QA02 frozen clean install and test gate before auth migration. D16: no main merge/deploy without acceptance; source status not verification.
+
+---
+## Historical reference (prior sections; current summary above and master roadmap take precedence)
+
 # Engineering Decisions
 
 Key architectural decisions, their rationale, and trade-offs.

@@ -1,3 +1,10 @@
+# System architecture — current and target
+
+Current branch: Express/React CRA/MUI, same-origin hosted SPA, dev web 3000/API 5000, legacy JSON storage, Mongo optional, quote coordinator, owner polling, per-profile encrypted broker files, conservative snapshot coverage. Target: Supabase Auth verified UUID + PostgreSQL user-owned repository adapters, server-only broker session store, approved shared app key, distinct tokens, shared licensed market-data cache. Not implemented; design/sequence .plans/MULTI_USER_TRANSFORMATION.md. Historical service timing and file paths below are not current policy.
+
+---
+## Historical reference (prior sections; current summary above and master roadmap take precedence)
+
 # System Architecture
 
 ## Overview

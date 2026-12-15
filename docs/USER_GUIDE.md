@@ -1066,3 +1066,6 @@ Use the menu button to expand/collapse the desktop sidebar or open mobile naviga
 
 ## Market data and broker (feature branch)
 Settings → Market data preferences: choose heatmap display refresh, manual default; only verified configured owner can change server background cadence and enable radar/alerts. Today → Zerodha Kite: optional separate read-only broker session, connect via official login, read holdings on demand and disconnect. App profile sign-in is independent; no real trading through this connection. Broker disabled until configured; expiry shown in IST. Incomplete watchlist coverage is explicitly labelled. Mark briefing reviewed to record a meaningful pilot review. No public release yet.
+
+## Current connection and planned self-service onboarding
+The user reported local read-only Zerodha connection working after setup diagnostics. Currently administrator configures application credentials and owner profile; use `npm run broker:check` and Today/Settings → Check again / Connect Zerodha. Do not use old auth.html. Google/email, public self-service accounts, holdings CSV/Excel import, approved multi-user connection and admin controls are planned in MASTER_ROADMAP, not yet available. Manual watchlist works independently. No actual trading.
