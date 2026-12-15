@@ -10,15 +10,41 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['26.15.0', '24.24.0']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: '22'
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: |
             package-lock.json
             client/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix client
+      - name: Record toolchain and confirm primary pin
+        run: |
+          node --version
+          npm --version
+          if [ '${{ matrix.node }}' = '26.15.0' ]; then test "$(node --version)" = "v$(cat .nvmrc)"; fi
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix client --engine-strict
       - run: npm run verify:local
+      - name: Frozen input integrity
+        if: always()
+        run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
+  container-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build local image (no publish or deployment)
+        run: docker build --tag equitysaar-ci .
+      - name: Check image runtime and artifact without starting application
+        run: |
+          docker run --rm --network none --entrypoint sh equitysaar-ci -ec 'node --version; npm --version; test "$(node --version)" = "v26.15.0"; test -s client/build/index.html; node --check backend/server.js'

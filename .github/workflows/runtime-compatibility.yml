@@ -1,14 +1,5 @@
 name: TECH01 runtime compatibility
 on:
-  push:
-    branches: [ds01-ds06-ui-transformation]
-    paths:
-      - '.github/workflows/runtime-compatibility.yml'
-      - 'package*.json'
-      - 'client/**'
-      - 'backend/**'
-      - 'scripts/**'
-      - 'Dockerfile'
   workflow_dispatch:
 permissions:
   contents: read

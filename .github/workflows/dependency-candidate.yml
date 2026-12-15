@@ -12,10 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: '22'
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Generate candidate within declared dependency ranges
         run: |
           npm update axios compression express socket.io ws mongoose --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -53,7 +56,7 @@ jobs:
           done
       - name: Retain candidate locks for review
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: candidate-lockfiles
           path: |

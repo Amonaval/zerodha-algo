@@ -43,5 +43,10 @@
   "devDependencies": {
     "nodemon": "^3.0.1",
     "concurrently": "^8.2.1"
-  }
+  },
+  "engines": {
+    "node": "^24.24.0 || ^26.15.0",
+    "npm": ">=11.21.3 <12"
+  },
+  "packageManager": "npm@11.21.3"
 }
