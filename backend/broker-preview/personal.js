@@ -29,20 +29,24 @@ function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
       check(c);prune();
       if(slot&&(!owned(c)||slot.phase!=='pending'))throw fail('conflict',409);
       const state=randomBytes(32).toString('base64url');
-      slot={viewId:c.viewId,state,phase:'pending',expires:Math.min(c.expires,now()+120000)};
+      slot={viewId:c.viewId,state,phase:'pending',expires:Math.min(c.expires,now()+300000)};
       return {redirect:adapter.loginUrl(state)};
     },
     async complete(c,q){
       check(c);prune();
-      if(!owned(c)||slot.phase!=='pending'||q.state!==slot.state||q.status!=='success'||q.action!=='login'||
+      if(!owned(c)||slot.phase!=='pending')throw fail('broker_callback_invalid_intent',400);
+      if(typeof q.state!=='string'||q.state!==slot.state)throw fail('broker_callback_invalid_state',400);
+      // Kite's real callback can include type=login, in addition to action=login.
+      // Accept this exact optional value; reject duplicate/unknown parameters.
+      if(q.status!=='success'||q.action!=='login'||(q.type!==undefined&&q.type!=='login')||
         typeof q.request_token!=='string'||!/^[A-Za-z0-9_-]{1,256}$/.test(q.request_token)||
-        Object.keys(q).some(k=>!['state','status','action','request_token'].includes(k)))throw fail('broker_callback_invalid',400);
+        Object.keys(q).some(k=>!['state','status','action','type','request_token'].includes(k)))throw fail('broker_callback_invalid_parameters',400);
       const intent=slot;intent.phase='exchanging';
       try{
         const result=await adapter.exchange(q.request_token);
         if(slot!==intent||!valid(c)||intent.expires<=now()||result.brokerUserId!==brokerUserId){
           await discard(result.accessToken);
-          throw fail('broker_callback_invalid',400);
+          throw fail(result.brokerUserId!==brokerUserId?'broker_callback_invalid_owner':'broker_callback_invalid_intent',400);
         }
         slot={viewId:c.viewId,phase:'connected',token:result.accessToken,expires:Math.min(c.expires,expiry())};
         return status(c);

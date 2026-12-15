@@ -50,10 +50,23 @@ test('wrong Kite ID and signout during exchange discard rather than bind',async(
 });
 test('expired callback does not exchange and upstream rejection clears local connection',async()=>{
   const f=fixture(),a=ctx(A),q=f.q(a);
-  f.advance(120001);await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid/);
+  f.advance(300001);await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid/);
   assert.equal(f.exchanges(),0);
   await f.broker.complete(a,f.q(a));
   f.adapter.holdings=async()=>{throw Object.assign(new Error('private'),{code:'broker_session_rejected'});};
   await assert.rejects(f.broker.holdings(a),/broker_not_connected/);
   assert.equal(f.broker.status(a).state,'disconnected');
+});
+
+test('real Kite type=login accepted; unexpected type, duplicate values, unknown keys and invalid state rejected',async()=>{
+  const f=fixture(),a=ctx(A),q={...f.q(a),type:'login'};
+  await assert.rejects(f.broker.complete(a,{...q,type:'other'}),/broker_callback_invalid_parameters/);
+  await assert.rejects(f.broker.complete(a,{...q,type:['login','login']}),/broker_callback_invalid_parameters/);
+  await assert.rejects(f.broker.complete(a,{...q,unexpected:'x'}),/broker_callback_invalid_parameters/);
+  await assert.rejects(f.broker.complete(a,{...q,state:'wrong'}),/broker_callback_invalid_state/);
+  assert.equal(f.exchanges(),0);
+  f.advance(150000);
+  assert.equal((await f.broker.complete(a,q)).state,'connected');
+  assert.equal(f.exchanges(),1);
+  await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid_intent/);
 });

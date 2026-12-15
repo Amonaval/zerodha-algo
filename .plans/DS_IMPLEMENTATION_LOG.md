@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU05 real callback compatibility correction
+
+Baseline bc7f12d all green: application 49624165753, dependency 49624165560, container 49624165608. User reached configured owner, Connect and actual callback handler but generic failure. Kite official login docs and developer forum show optional type=login on actual callbacks; previous allowlist rejected it. Accept exact optional type, retain owner/login/state checks and unknown/duplicate rejection, extend pending intent from two to five minutes (bounded by app session), sanitized allowlisted callback failure reasons. Unit and actual HTTP-route mock regression with type=login, rejection and replay. No real provider request or schema change. Real operator retest and new CI pending.
+
 ## MU05 status availability correction
 
 Baseline 96d1392 CI application 49622177199, audit 49622177083, container 49622177203 all green. User reported generic connection status unavailable while manual workspace works. No local network trace available, so exact cause unconfirmed. Fold local broker status into verified workspace read (no second Supabase verification for display), retain status endpoint, reason-coded disabled/owner/session/unavailable states, redacted startup status and UI retry. Broker status failure does not block manual workspace. Regression covers actual personal service injected into HTTP app and synthetic browser workflow with standalone status request blocked. No provider calls or schema changes. New CI and real owner retest pending.

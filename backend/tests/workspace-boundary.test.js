@@ -11,7 +11,8 @@ async function setup(t, brokerPreview = null) {
   const origin = 'http://127.0.0.1:' + server.address().port;
   server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview }));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  const call = (path, identity, body, extra={}) => fetch(origin + path,{
+  const call = (path, identity, body, extra={}, redirect='follow') => fetch(origin + path,{
+    redirect,
     method:body===undefined?'GET':'POST', headers:{ ...(identity ? { cookie:identity.cookie,'x-workspace-session':identity.view } : {}),
       ...(body===undefined?{}:{ origin,'content-type':'application/json' }), ...extra },
     ...(body===undefined?{}:{body:JSON.stringify(body)}),
@@ -106,4 +107,27 @@ test('broker status failure does not block manual holdings',async t=>{
   const res=await f.call(base,a);
   assert.equal(res.status,200);
   assert.deepEqual(await res.json(),{holdings:[],watchlist:[],brokerStatus:{available:false,synthetic:false,state:'unavailable',reason:'status_unavailable'}});
+});
+
+test('personal Kite HTTP callback accepts actual login shape and gives sanitized errors',async t=>{
+  const {createPersonalBroker}=require('../broker-preview/personal');
+  let exchanges=0;
+  const broker=createPersonalBroker({owner:'11111111-1111-4111-8111-111111111111',brokerUserId:'AB1234',
+    adapter:{loginUrl:state=>'https://kite.zerodha.com/connect/login?state='+state,
+      exchange:async()=>{exchanges++;return {brokerUserId:'AB1234',accessToken:'private_token'};}}});
+  const f=await setup(t,broker),a=await f.login(f.users[0].email);
+  const start=await (await f.call(base+'/broker/start',a,{})).json();
+  const state=new URL(start.redirect).searchParams.get('state');
+  const callback='/account/broker-preview/callback?'+new URLSearchParams({state,action:'login',type:'login',status:'success',request_token:'fixture'});
+  const bad=await f.call(callback+'&unexpected=private',a,undefined,{},'manual');
+  assert.equal(bad.status,303);
+  assert.equal(bad.headers.get('location'),'/account?broker=parameters_invalid');
+  assert.equal(exchanges,0);
+  const ok=await f.call(callback,a,undefined,{},'manual');
+  assert.equal(ok.status,303);
+  assert.equal(ok.headers.get('location'),'/account');
+  assert.equal(exchanges,1);
+  const replay=await f.call(callback,a,undefined,{},'manual');
+  assert.equal(replay.headers.get('location'),'/account?broker=intent_expired');
+  assert.equal(exchanges,1);
 });

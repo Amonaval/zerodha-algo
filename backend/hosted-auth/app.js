@@ -161,7 +161,21 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   if (workspaceRepository && brokerPreview) app.get('/account/broker-preview/callback', available, (req,res) =>
     withSession(req,res,async (session,id) => {
       try { await brokerPreview.complete(session,req.query); if(!get(sessions,id)){brokerPreview.endSession(session);return res.redirect(303,'/account?broker=failed');} return res.redirect(303,'/account'); }
-      catch { return res.redirect(303,'/account?broker=failed'); }
+      catch (error) {
+        // Never expose provider error messages, callback query values or tokens.
+        const reasons={
+          broker_callback_invalid_intent:'intent_expired',
+          broker_callback_invalid_state:'state_mismatch',
+          broker_callback_invalid_parameters:'parameters_invalid',
+          broker_callback_invalid_owner:'owner_mismatch',
+          broker_session_rejected:'exchange_rejected',
+          broker_unavailable:'exchange_unavailable',
+          broker_approval_required:'account_not_enabled',
+          broker_invalid_token:'parameters_invalid',
+        };
+        const reason=Object.hasOwn(reasons,error?.code)?reasons[error.code]:'failed';
+        return res.redirect(303,'/account?broker='+reason);
+      }
     }));
   app.post('/api/account/google', available, limit, (req, res) => {
     if (!provider.google) return deny(res, 403, 'method_disabled');

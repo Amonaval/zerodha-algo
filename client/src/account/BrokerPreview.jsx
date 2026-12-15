@@ -4,7 +4,20 @@ import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContaine
 export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange}) {
   const [holdings,setHoldings]=useState(null);
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState(()=>new URLSearchParams(window.location.search).get('broker')==='failed'?'Broker callback did not complete. Check the registered redirect URL and try again.':'');
+  const [error,setError]=useState(()=>{
+    const reason=new URLSearchParams(window.location.search).get('broker');
+    const messages={
+      failed:'Broker callback did not complete. Start a fresh connection.',
+      intent_expired:'Connection attempt expired or already used. Click Connect Zerodha again in this browser.',
+      state_mismatch:'Broker callback state does not match this connection attempt. Start a fresh connection in the same browser.',
+      parameters_invalid:'Zerodha callback parameters were not accepted. Start a fresh connection.',
+      owner_mismatch:'The authorized Zerodha client ID does not match the configured personal account.',
+      exchange_rejected:'Zerodha rejected the token exchange. Check the application key and secret locally, then reconnect.',
+      exchange_unavailable:'Zerodha token exchange could not be confirmed. Retry a fresh connection.',
+      account_not_enabled:'This signed-in account is not enabled for personal Zerodha access.',
+    };
+    return Object.hasOwn(messages,reason)?messages[reason]:'';
+  });
   async function run(action,apply) {
     if(busy||disabled)return;
     setBusy(true);setError('');
