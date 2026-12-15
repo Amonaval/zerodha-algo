@@ -31,14 +31,14 @@ class MorningBriefService {
    *   - Opportunities: Kite scanner when available, demo mock otherwise
    *   - Full fallback to mock if Yahoo Finance is unreachable (network down)
    */
-  async assembleBrief() {
+  async assembleBrief({ includeScans = true } = {}) {
     try {
       // ── 1. Real market data from Yahoo Finance (free, no auth) ──────────
       const market = await freeMarketData.getMarketData();
 
       // ── 2. Market regime from Yahoo VIX ─────────────────────────────────
-      const vixPrice = market.vix?.price ?? this.vixService?.getCurrentVIX() ?? 15;
-      const { condition, recommendation } = vixCondition(vixPrice);
+      const vixPrice = market.vix?.price ?? (isDemoMode() ? this.vixService?.getCurrentVIX() : null);
+      const { condition, recommendation } = Number.isFinite(vixPrice) ? vixCondition(vixPrice) : { condition: 'UNKNOWN', recommendation: 'Volatility data unavailable.' };
 
       // VIX trend from Kite VIX service history if available
       let trend = 'STABLE';
@@ -54,7 +54,7 @@ class MorningBriefService {
       } catch (_) {}
 
       const regime = {
-        vix: parseFloat(vixPrice.toFixed(2)),
+        vix: Number.isFinite(vixPrice) ? parseFloat(vixPrice.toFixed(2)) : null,
         condition,
         recommendation,
         trend,
@@ -69,15 +69,15 @@ class MorningBriefService {
       const sectorLeaders = sectors.slice(0, 3).filter(s => s.changePct > 0);
       const sectorLaggers = [...sectors].reverse().slice(0, 2).filter(s => s.changePct < 0);
 
-      let marketSentiment = 'MIXED';
+      let marketSentiment = total ? 'MIXED' : 'UNKNOWN';
       const pctAdv = advancing / (total || 1);
-      if (pctAdv >= 0.65)      marketSentiment = 'BULLISH';
-      else if (pctAdv <= 0.35) marketSentiment = 'BEARISH';
+      if (total && pctAdv >= 0.65)      marketSentiment = 'BULLISH';
+      else if (total && pctAdv <= 0.35) marketSentiment = 'BEARISH';
 
       const breadth = { advancing, declining, total };
 
       // ── 4. Opportunities from scanner ───────────────────────────────────
-      const { topOpportunities, scanSummary, noSetup } = isDemoMode()
+      const { topOpportunities, scanSummary, noSetup } = !includeScans ? { topOpportunities: [], scanSummary: [], noSetup: null } : isDemoMode()
         ? await this._demoOpportunities()
         : await this._buildOpportunities();
 

@@ -15,6 +15,8 @@ const opportunityService = require('./opportunity.service');
 const { significanceFor, buildDetail } = require('./change-detection.service');
 
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
+const { expectedClose, classify } = require('../utils/today-coverage');
+const { isDemoMode } = require('../config/kite.config');
 const SIG_ORDER = { high: 0, medium: 1, low: 2 };
 const DIMENSIONS = [
   ['rsi_zone', 'rsiZone'], ['trend_bias', 'trendBias'], ['macd_flip', 'macdBias'],
@@ -55,11 +57,16 @@ class TodayService {
     const needAttention = [];
     const unchanged = [];
     const pending = [];
+    const coverage = [];
+    const expected = expectedClose();
     for (const symbol of symbols) {
       const entry = snap?.symbols?.[symbol];
-      if (!entry || !entry.prevState) { pending.push(symbol); continue; }
+      const status = classify(symbol, entry, snap, expected, isDemoMode());
+      coverage.push(status);
+      if (status.comparison !== 'comparable') { pending.push(symbol); continue; }
       const events = diffEntry(entry);
       const material = events.filter(e => e.significance !== 'low');
+      status.comparison = material.length ? 'material' : 'no-material';
       if (!material.length) { unchanged.push(symbol); continue; }
       needAttention.push({
         symbol, sector: entry.sector, price: entry.price, changePct: entry.changePct,
@@ -69,39 +76,27 @@ class TodayService {
     }
     needAttention.sort((a, b) => SIG_ORDER[a.events[0].significance] - SIG_ORDER[b.events[0].significance]);
 
-    const [market, research] = await Promise.all([this._market(), this._research(symbols)]);
+    // Optional context must not block the cached watchlist response for long.
+    const [market, research] = await Promise.all([this._within(this._market(), null), this._within(this._research(symbols), null)]);
+    const complete = symbols.length > 0 && pending.length === 0;
     return {
       profile,
       watchlistCount: symbols.length,
-      needAttention, unchanged, pending,
+      needAttention, unchanged, pending, coverage, complete, expectedClose: expected,
+      marketAvailable: !!market, researchAvailable: research !== null,
       unchangedCount: unchanged.length,
       asOf: snap?.symbols ? this._latestDate(symbols, snap, 'candleDate') : null,
       previousAsOf: snap?.symbols ? this._latestDate(symbols, snap, 'prevCandleDate') : null,
       snapshot: snap ? { date: snap.date, generatedAt: snap.generatedAt } : null,
-      freshness: this._freshness(symbols, snap),
-      market, research,
+      freshness: { stale: pending.length > 0, reason: pending.length ? 'Some stocks are unavailable, delayed or lack comparable closes. See per-stock coverage.' : null, expectedClose: expected, calendar: 'weekdays-only' },
+      market, research: research || [],
     };
   }
 
-  /**
-   * Never show stale data as current. Stale = newest daily candle is 3+ weekdays old
-   * (tolerates a weekend plus one exchange holiday), or the last refresh failed for some of the user's stocks.
-   */
-  _freshness(symbols, snap) {
-    if (!symbols.length) return { stale: false };
-    const asOf = snap?.symbols ? this._latestDate(symbols, snap, 'candleDate') : null;
-    if (!asOf) return { stale: true, reason: 'No market data has been loaded yet.', asOf: null };
-    const today = new Date(Date.now() + 5.5 * 3600e3);
-    let weekdays = 0;
-    for (let d = new Date(asOf + 'T00:00:00Z'); ; ) {
-      d = new Date(d.getTime() + 86400e3);
-      if (d.toISOString().slice(0, 10) > today.toISOString().slice(0, 10)) break;
-      if (d.getUTCDay() % 6 !== 0) weekdays++;
-    }
-    const failed = (snap.failed || []).filter(s => symbols.includes(s));
-    if (weekdays >= 3) return { stale: true, reason: `Data delayed. Last successful update: close of ${asOf}.`, asOf, generatedAt: snap.generatedAt, failed };
-    if (failed.length) return { stale: true, reason: `Data delayed for ${failed.join(', ')} - showing the last known values.`, asOf, generatedAt: snap.generatedAt, failed };
-    return { stale: false, asOf, generatedAt: snap.generatedAt };
+  async _within(work, fallback) {
+    let timer;
+    try { return await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),2500);})]); }
+    finally { clearTimeout(timer); }
   }
 
   _latestDate(symbols, snap, field) {
@@ -111,7 +106,7 @@ class TodayService {
 
   async _market() {
     try {
-      const b = await morningBriefService.assembleBrief();
+      const b = await morningBriefService.assembleBrief({ includeScans: false });
       return {
         nifty: b.nifty, bankNifty: b.bankNifty, regime: b.regime, marketSentiment: b.marketSentiment,
         dataSource: b.dataSource, marketDataSource: b.marketDataSource, generatedAt: b.generatedAt,

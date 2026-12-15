@@ -37,11 +37,11 @@ function buildBrief(today) {
   const att = today.needAttention || [];
 
   if (!att.length) {
-    const n = today.unchangedCount ?? today.unchanged.length;
-    const wait = (today.pending || []).length;
-    const line = n ? `✅ Nothing material changed in your ${n} stock${n !== 1 ? 's' : ''}.` : '';
-    const waitLine = wait ? `⏳ ${wait} stock${wait !== 1 ? 's are' : ' is'} waiting for first data (available after the next snapshot).` : '';
-    return { send: true, kind: 'quiet', message: [head, line, waitLine, FOOTER].filter(Boolean).join('\n\n') };
+    const n=today.unchangedCount??(today.unchanged||[]).length;
+    const wait=(today.pending||[]).length;
+    const complete=today.complete===true && wait===0 && n===today.watchlistCount;
+    const line=complete ? `No material change across the monitored daily signals for ${n} stocks.` : 'No confirmed material events in the evaluated data; coverage is incomplete.';
+    return {send:true,kind:complete?'quiet':'incomplete',message:[head,line,wait?`${wait} stocks could not be fully evaluated.`:'',FOOTER].filter(Boolean).join('\n\n')};
   }
 
   const lines = att.slice(0, MAX_ATTENTION).map(s => {
@@ -52,7 +52,8 @@ function buildBrief(today) {
   const sections = [head, `🔎 <b>${att.length} of your stocks need attention</b>\n${lines.join('\n')}`];
 
   const unchanged = today.unchangedCount ?? today.unchanged.length;
-  if (unchanged) sections.push(`${unchanged} other stock${unchanged !== 1 ? 's' : ''}: nothing material changed.`);
+  if (unchanged) sections.push(`${unchanged} other stocks: no material change in monitored signals.`);
+  if (today.pending?.length) sections.push(`${today.pending.length} stocks could not be fully evaluated.`);
 
   const research = (today.research || []).slice(0, MAX_RESEARCH);
   if (research.length) {

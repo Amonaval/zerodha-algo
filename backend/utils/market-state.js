@@ -19,7 +19,7 @@ function computeMarketState(symbol, technicals, price) {
 
   // ── RSI zone ────────────────────────────────────────────────────────────────
   let rsiZone = 'unknown';
-  if (t.rsi !== null && t.rsi !== undefined) {
+  if (Number.isFinite(t.rsi)) {
     const r = t.rsi;
     if      (r < 20) rsiZone = 'extreme_oversold';
     else if (r < 30) rsiZone = 'oversold';
@@ -31,7 +31,7 @@ function computeMarketState(symbol, technicals, price) {
 
   // ── Volume band ─────────────────────────────────────────────────────────────
   let volumeBand = 'unknown';
-  if (t.volumeVsAvg !== null && t.volumeVsAvg !== undefined) {
+  if (Number.isFinite(t.volumeVsAvg)) {
     const v = t.volumeVsAvg;
     if      (v >= 2.0) volumeBand = 'spike';
     else if (v >= 1.5) volumeBand = 'elevated';
@@ -41,9 +41,9 @@ function computeMarketState(symbol, technicals, price) {
 
   // ── Trend bias ──────────────────────────────────────────────────────────────
   let trendBias = 'unknown';
-  const sma20 = t.sma20 ?? null;
-  const sma50 = t.sma50 ?? null;
-  if (price !== null && price !== undefined && sma20 !== null) {
+  const sma20 = Number.isFinite(t.sma20) ? t.sma20 : null;
+  const sma50 = Number.isFinite(t.sma50) ? t.sma50 : null;
+  if (Number.isFinite(price) && sma20 !== null) {
     if (price > sma20 && sma50 !== null && sma20 > sma50) {
       trendBias = 'uptrend';
     } else if (price > sma20) {
@@ -57,7 +57,7 @@ function computeMarketState(symbol, technicals, price) {
 
   // ── MACD bias ───────────────────────────────────────────────────────────────
   let macdBias = 'unknown';
-  if (t.macd !== null && t.macd !== undefined) {
+  if (typeof t.macd?.bullish === 'boolean') {
     macdBias = t.macd.bullish ? 'bullish' : 'bearish';
   }
 

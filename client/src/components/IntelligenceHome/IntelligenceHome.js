@@ -183,18 +183,18 @@ function AttentionSection({ data }) {
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
         <Grid item xs={6} sm={3}><MetricCard label="Tracked" value={data.watchlistCount} /></Grid>
         <Grid item xs={6} sm={3}><MetricCard label="Needs review" value={attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
-        <Grid item xs={6} sm={3}><MetricCard label="No event reported" value={unchanged.length} detail="Coverage not yet verified" /></Grid>
-        <Grid item xs={6} sm={3}><MetricCard label="Waiting for data" value={pending.length} /></Grid>
+        <Grid item xs={6} sm={3}><MetricCard label="No material change" value={unchanged.length} detail="Monitored daily signals" /></Grid>
+        <Grid item xs={6} sm={3}><MetricCard label="Incomplete coverage" value={pending.length} /></Grid>
       </Grid>
       {data.freshness?.stale && <Alert severity="warning" sx={{ mb: 1.5 }}>{data.freshness.reason}</Alert>}
       <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h6" component="h2">{attention.length ? 'Needs your attention' : 'Your watchlist review'}</Typography>
         {!attention.length && <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
-          {pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material events reported by the current checks. Complete comparison coverage has not been verified.'}
+          {pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material change across the monitored daily signals.'}
         </Typography>}
         {attention.map((it, i) => <React.Fragment key={it.symbol}>{i > 0 && <Divider />}<AttentionItem item={it} /></React.Fragment>)}
-        {!!unchanged.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>No event reported for {unchanged.length} stocks</Typography><Typography variant="caption" color="text.secondary">{unchanged.join(' · ')}</Typography></Box>}
-        {!!pending.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>Waiting for data</Typography><Typography variant="caption" color="text.secondary">{pending.join(' · ')}</Typography></Box>}
+        {!!unchanged.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>No material change for {unchanged.length} stocks</Typography><Typography variant="caption" color="text.secondary">{unchanged.join(' · ')}</Typography></Box>}
+        {!!pending.length && <Box sx={{ mt: 2 }}><Typography variant="body2" fontWeight={600}>Incomplete comparison coverage</Typography>{(data.coverage || []).filter(c => pending.includes(c.symbol)).map(c => <Typography key={c.symbol} variant="caption" color="text.secondary" display="block">{c.symbol} · {c.reason || "Unavailable"}{c.asOf ? ` · close ${c.asOf}` : ""}</Typography>)}</Box>}
         {data.snapshot && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2 }}>Snapshot generated {new Date(data.snapshot.generatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST · per-stock close dates appear with evidence.</Typography>}
       </Paper>
     </Box>
@@ -716,6 +716,7 @@ export default function IntelligenceHome() {
       {data && !error && (
         <>
           {data.watchlistCount === 0 ? <EmptyWatchlist /> : <AttentionSection data={data} />}
+          {data.marketAvailable === false && <Alert severity="info" sx={{ mb: 2 }}>Market overview is temporarily unavailable. Your watchlist results remain available.</Alert>}
           <MarketStrip market={data.market} />
           <ResearchSection research={data.research} />
         </>
