@@ -4,6 +4,7 @@ For exact CI runs and unresolved acceptance checks, see the [implementation log]
 
 Updated 15 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md).
 ## Setup (verified baseline)
+For user-facing workflows, environment reference and verification see [user guide](docs/USER_GUIDE.md), [setup](docs/SETUP_AND_CONFIGURATION.md) and [validation](docs/VALIDATION_GUIDE.md).
 ```sh
 git clone https://github.com/Amonaval/zerodha-algo.git
 cd zerodha-algo

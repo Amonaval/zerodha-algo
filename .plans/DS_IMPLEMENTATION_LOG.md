@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## Phase 1 integration baseline / documentation (15 Dec 2026)
+
+At 7db6c2dd2004f661570dbbc712db48a191858f9e, application 49599769424, dependency 49599769624 and container 49599769449 all succeeded. Branch 65 commits ahead of main and 0 behind at inspection. Real Supabase password login not user-confirmed; no cloud changes. Replaced stale README/user guide with current workflow and canonical setup, validation and knowledge-base documents; updated starter env and affected status links. No runtime/dependency changes in documentation increment; existing push CI triggers preserved. Main unchanged pending explicit approval.
+
 ## MU01B — Phase 1 password entry (15 Dec 2026)
 
 User requested simple development login without Google or email delivery. Baseline c22c72a application 49591325723, dependency 49591325770, container 49591325827 succeeded. Added opt-in Supabase password grant, verified existing-account session, generic credential failure, no email sends, same origin and existing bounded rate limit; retained optional Google and OTP. Added mock HTTP, UI and built browser regression coverage. No real provider calls or cloud changes. Final-head CI and user real login pending. Password recovery, public registration, SMTP, Google activation remain pilot gates; MU02/03 storage and isolation next.

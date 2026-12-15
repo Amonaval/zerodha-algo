@@ -1,6 +1,6 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A/B permanent application, dependency and container CI verified; bounded TECH05B security/runtime and profile restore passed. TECH05A/B bounded modernization acceptance is VERIFIED, including interactive paper lifecycle, simulated ambiguous mode transition and maintenance proposal. Next MU01B source-only. Full recovery and real multi-user/provider acceptance remain MU02/QA03. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A/B permanent application, dependency and container CI verified; bounded TECH05B security/runtime and profile restore passed. TECH05A/B bounded modernization acceptance is VERIFIED, including interactive paper lifecycle, simulated ambiguous mode transition and maintenance proposal. MU01B isolated account preview and password login mock CI verified; real test-account sign-in pending. Next bounded MU02 offline work. Full recovery and real multi-user/provider acceptance remain MU02/QA03. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
@@ -51,7 +51,7 @@ SOURCE = committed source changes only; PARTIAL = unfinished implementation/cove
 | 8 | TECH04B | High | Declarative React Router 8, history and callback parity |
 | 9 | TECH04C | High | TanStack Query scoped server state and first core feature migrations |
 | 10 | TECH05A/B | High | Modern test tooling and security maintenance; release gates |
-| 11 | MU01B | High | Actual Supabase Auth Google/email verified sign-in, sign-out, recovery, session restore; explicit config approval |
+| 11 | MU01B | High | Phase 1 Supabase password sign-in, sign-out and session restore; actual test-account acceptance pending; Google/OTP/recovery deferred to pilot readiness |
 | 12 | MU02 | High | PostgreSQL user-owned schema, migrations and repository adapters; dry-run import legacy JSON with counts/checksums/mode separation, no overwrite; reconcile backup/rollback |
 | 13 | MU03 | High | enforce verified subject on every API; RLS ownership tests and role separation; protect sockets and legacy global endpoints; disable unsupported advanced tools rather than leak or fake data |
 | 14 | MU04 / DS12 | High | onboarding choices: add watchlist, CSV/Excel holdings import, optional approved broker; preview, mapping, validation, confirmation, dedup/idempotency, no silent overwrites, holdings → selected stocks → first useful Today |

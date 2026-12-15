@@ -1,241 +1,55 @@
-# EquitySaar (working name)
+# EquitySaar
 
-[Current implementation status](.product/01_STATE.md) · [Verification evidence](.plans/DS_IMPLEMENTATION_LOG.md)
+India-first personal equity research: understand what changed in your stocks, why it matters, and what deserves review. Formerly Algo-X. Research only; no real order execution or public pilot is authorized.
 
-**Start here:** [Architecture](ARCHITECTURE.md) · [Developer guide](DEVELOPER_GUIDE.md) · [Roadmap](.plans/MASTER_ROADMAP.md) · [Next mission](.product/03_NEXT_MISSION.md) · [Modernization plan](.plans/TECH_MODERNIZATION.md) · [Security and reliability](docs/SECURITY_AND_RELIABILITY.md) · [User guide](docs/USER_GUIDE.md)
+## Choose how to run
 
-Personal equity research and daily watchlist intelligence. Previously Algo-X. The repository and persistent storage identifiers are unchanged. Working name pending trademark and domain clearance.
+| Mode | What you can use | Requirements |
+|---|---|---|
+| Local demo | Today, My Stocks, Portfolio, virtual paper ledger, sample data, existing advanced screens | Node/npm; no Supabase, MongoDB or broker |
+| Local daily research | Same legacy workspace with daily market data where available | Internet/provider availability; broker optional |
+| Account preview | Verified Supabase email/password login, refresh, sign-out | Separate development Supabase project; confirmed test account |
+| Hosted multi-user workspace | Planned: private portfolios, imports and onboarding | MU02/MU03 storage/isolation gates; not available yet |
 
-## Legacy reference
-The sections below describe inherited capabilities, not current product scope or authorization. Do not enable real trading, global broker or strategy engines, or use historical instructions to bypass current configuration.
+## Quick start
 
-## Features
+Use Node 26.15.0 (primary) or 24.24.0, npm 11.21.3. The active integration branch is `ds01-ds06-ui-transformation`.
 
-### Core Features
-- ✅ Real-time market data streaming via WebSocket
-- ✅ Advanced stock filtering with multiple parameters (price, volume, RSI, buyers/sellers ratio)
-- ✅ Technical indicators (RSI, Moving Averages, VWAP, Volume analysis)
-- ✅ Strategy engine for automated trading signals
-- ✅ Order management and execution
-- ✅ Trade history and performance tracking
-- ✅ Real-time monitoring dashboard
-
-### Advanced Features
-- 📊 Order book depth analysis (buyer/seller pressure)
-- 🎯 Multi-timeframe analysis
-- 📈 Support/Resistance zone detection
-- 🔔 Real-time alerts and notifications
-- 📱 Responsive UI for monitoring across devices
-- 🔒 Risk management (max positions, order value limits)
-- 📝 Comprehensive logging and error handling
-
-## Technology Stack
-
-### Backend
-- **Node.js** + Express.js
-- **Kite Connect API** for trading operations
-- **WebSocket** for real-time data streaming
-- **MongoDB** for data persistence
-- **Socket.io** for client-server real-time communication
-
-### Frontend
-- **React** with hooks
-- **Material-UI** for UI components
-- **Chart.js / Lightweight Charts** for visualization
-- **Socket.io-client** for real-time updates
-- **Axios** for API calls
-
-## Project Structure
-
-```
-kite-algo-trading/
-├── backend/
-│   ├── server.js                 # Express server entry point
-│   ├── config/
-│   │   ├── kite.config.js       # Kite Connect configuration
-│   │   └── db.config.js         # Database configuration
-│   ├── controllers/
-│   │   ├── market.controller.js  # Market data endpoints
-│   │   ├── order.controller.js   # Order management
-│   │   └── strategy.controller.js # Strategy operations
-│   ├── services/
-│   │   ├── kite.service.js       # Kite API wrapper
-│   │   ├── ticker.service.js     # WebSocket ticker management
-│   │   ├── indicators.service.js # Technical indicators
-│   │   ├── strategy.service.js   # Strategy engine
-│   │   └── order.service.js      # Order execution
-│   ├── models/
-│   │   ├── Stock.model.js        # Stock schema
-│   │   ├── Strategy.model.js     # Strategy schema
-│   │   ├── Trade.model.js        # Trade history schema
-│   │   └── Watchlist.model.js    # Watchlist schema
-│   ├── routes/
-│   │   ├── market.routes.js
-│   │   ├── order.routes.js
-│   │   └── strategy.routes.js
-│   └── utils/
-│       ├── logger.js             # Winston logger
-│       └── helpers.js            # Helper functions
-├── client/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── Dashboard/
-│   │   │   ├── StockFilter/
-│   │   │   ├── OrderBook/
-│   │   │   ├── StrategyBuilder/
-│   │   │   └── TradeHistory/
-│   │   ├── services/
-│   │   │   ├── api.service.js
-│   │   │   └── socket.service.js
-│   │   ├── hooks/
-│   │   │   └── useStocks.js
-│   │   ├── utils/
-│   │   └── App.js
-│   └── package.json
-├── .env.example
-├── .gitignore
-├── package.json
-└── README.md
+```sh
+git clone https://github.com/Amonaval/zerodha-algo.git
+cd zerodha-algo
+git switch ds01-ds06-ui-transformation
+npm ci
+npm ci --prefix client
 ```
 
-## Installation
+Copy `.env.example` to `.env` **only if absent**. Set `APP_AUTH_MODE=legacy`, `DEMO_MODE=true` for sample research (false for daily data), and leave broker, orders, strategy engine and Telegram flags disabled. Do not change modes or test writes against valuable existing data; use a disposable checkout or browser fixture.
 
-### Prerequisites
-- Node.js 22 (current verified CI/Docker baseline) and npm; Node 26 is planned in TECH01
-- MongoDB and Zerodha credentials are optional for the daily-data and demo paths
-
-### Steps
-
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd AlgoTrading
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm ci && npm ci --prefix client
-   ```
-
-3. **Configure environment variables**
-   ```bash
-   cp .env.example .env
-   # For sample data set DEMO_MODE=true; otherwise start in daily-data mode.
-   ```
-
-4. **Optional MongoDB** — only set MONGODB_URI for database-dependent legacy functions. No implicit localhost connection.
-
-5. **Run the application**
-   ```bash
-   # Development mode (backend + frontend)
-   npm run dev:all
-
-   # Or run separately
-   npm run dev      # Backend only
-   npm run client   # Frontend only
-   ```
-
-6. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000; health: http://localhost:5000/health
-   - Production: npm run build && npm start serves the built UI at port 5000. Restart after building.
-
-## Getting Kite Connect Credentials
-
-1. Sign up for Kite Connect at https://kite.trade
-2. Create an app to get API Key and API Secret
-3. Generate access token using login flow
-4. Add credentials to `.env` file
-
-## Usage
-
-### Basic Workflow
-
-1. **Configure Watchlist**: Add stocks you want to monitor
-2. **Set Filters**: Configure filter parameters (RSI range, volume threshold, etc.)
-3. **Create Strategy**: Define buy/sell conditions
-4. **Enable Auto-Trading**: Turn on automated execution (use with caution!)
-5. **Monitor**: Watch real-time data and executed trades
-
-### Example Strategies
-
-**Breakout Strategy**
-- Volume > 2x average volume
-- Price breaking resistance with strong buying pressure
-- RSI between 50-70
-
-**Reversal Strategy**
-- RSI oversold (<30) or overbought (>70)
-- Divergence in price and volume
-- Price near support/resistance zones
-
-## API Documentation
-
-### Market Data Endpoints
-
-```
-GET  /api/market/instruments       # Get all instruments
-GET  /api/market/quote/:symbol     # Get quote for symbol
-POST /api/market/watchlist         # Add to watchlist
-GET  /api/market/watchlist         # Get watchlist
+```sh
+npm run dev:all
 ```
 
-### Order Endpoints
+Open http://localhost:3000; backend health http://localhost:5000/health. Production-style local legacy run: `npm run build && npm start`, then http://localhost:5000.
 
-```
-POST /api/orders/place             # Place order
-GET  /api/orders/history           # Order history
-GET  /api/orders/positions         # Get positions
-DELETE /api/orders/:orderId        # Cancel order
-```
+## Simple account login (Phase 1)
 
-### Strategy Endpoints
+Create a separate development project in Supabase, disable new sign-ups/anonymous sign-ins, enable email and confirmation, and create one manually confirmed test user with a strong password. No SMTP or Google setup is needed. Follow [account setup](docs/SETUP_AND_CONFIGURATION.md#phase-1-account-preview). The account preview is a separate loopback process, not a replacement for the legacy workspace. Existing data is not linked or migrated.
 
-```
-POST /api/strategy/create          # Create strategy
-GET  /api/strategy/list            # List strategies
-PUT  /api/strategy/:id/toggle      # Enable/disable strategy
-GET  /api/strategy/signals         # Get active signals
+## Verify and learn
+
+```sh
+npm run verify:local
+npm run test:e2e:install --prefix client
+npm run test:e2e --prefix client
 ```
 
-## Safety Features
+Browser tests use isolated mock/sample data. Never run real provider/order/notification tests without approval.
 
-- **Paper Trading Mode**: Test strategies without real money
-- **Risk Limits**: Max positions, order value, risk per trade
-- **Kill Switch**: Emergency stop for all trading
-- **Position Limits**: Prevent over-exposure
-- **Logging**: Complete audit trail
+- [User guide](docs/USER_GUIDE.md) — each available workflow, expected results and limitations
+- [Setup & configuration](docs/SETUP_AND_CONFIGURATION.md) — modes, environment variables, Supabase, Zerodha
+- [Validation guide](docs/VALIDATION_GUIDE.md) — manual acceptance, automated checks and release blockers
+- [Knowledge base](docs/KNOWLEDGE_BASE.md) — architecture, feature map, troubleshooting, decisions and next steps
+- [Developer guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTURE.md) · [Security](docs/SECURITY_AND_RELIABILITY.md)
+- [Current state](.product/01_STATE.md) · [Roadmap](.plans/MASTER_ROADMAP.md) · [Next mission](.product/03_NEXT_MISSION.md) · [CI evidence](.plans/DS_IMPLEMENTATION_LOG.md)
 
-## Performance Optimization
-
-- WebSocket connection pooling
-- Data caching for frequently accessed instruments
-- Efficient technical indicator calculation
-- Database indexing for fast queries
-- Rate limiting to respect Kite API limits
-
-## Roadmap
-
-- [ ] Backtesting engine
-- [ ] More technical indicators (MACD, Bollinger Bands, etc.)
-- [ ] Machine learning-based predictions
-- [ ] Multi-account support
-- [ ] Mobile app
-- [ ] Options trading support
-- [ ] Portfolio analytics
-
-## Disclaimer
-
-**IMPORTANT**: This software is for educational purposes. Trading in financial markets involves significant risk. The developers are not responsible for any financial losses incurred while using this software. Always test thoroughly in paper trading mode before using real money.
-
-## License
-
-MIT License - See LICENSE file for details
-
-## Support
-
-For issues and questions, please open an issue on GitHub.
-
-## Current feature branch verification
-Run `npm ci`, `npm ci --prefix client`, then `npm run verify:local` on a machine with package access. See `.plans/QA01_RUNTIME_ACCEPTANCE.md`. Connect Zerodha from Today or Settings only after configuring the read-only broker flow in `.plans/DS09_BROKER_SETUP.md`. No real orders or Telegram delivery by default.
+Do not commit passwords, provider credentials, profile data or database exports. Preserve original files and backups. See repository license where present; working brand and provider redistribution rights require review before release.
