@@ -1,0 +1,73 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { createHostedAuthApp } = require('../hosted-auth/app');
+const { createWorkspaceFixture } = require('./fixtures/workspace-fixture');
+async function setup(t) {
+  const fixture = createWorkspaceFixture();
+  const server = createServer();
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository }));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const call = (path, identity, body, extra={}) => fetch(origin + path,{
+    method:body===undefined?'GET':'POST', headers:{ ...(identity ? { cookie:identity.cookie,'x-workspace-session':identity.view } : {}),
+      ...(body===undefined?{}:{ origin,'content-type':'application/json' }), ...extra },
+    ...(body===undefined?{}:{body:JSON.stringify(body)}),
+  });
+  async function login(email) {
+    const res = await call('/api/account/password',null,{ email,password:'fixture-password' });
+    assert.equal(res.status,200);
+    const result = await res.json();
+    assert.equal(result.storageReady,true);
+    return { view:result.workspaceSession,cookie:res.headers.getSetCookie().find(x=>x.startsWith('es_account_session=')).split(';')[0] };
+  }
+  return { ...fixture, call, login };
+}
+const base='/api/account/workspace';
+const holding={symbol:'INFY',quantity:'7',avgPrice:'1234.50'};
+test('two users cannot read, overwrite or delete the other account, even with known revision',async t=>{
+  const f=await setup(t);
+  const a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  assert.notEqual(a.view,b.view);
+  assert.equal((await f.call(base,null)).status,401);
+  assert.equal((await f.call(base,a)).headers.get('cache-control'),'no-store');
+  assert.equal((await f.call(base+'/holdings/add',a,holding)).status,200);
+  assert.equal((await f.call(base+'/watchlist/add',a,{symbol:'INFY'})).status,200);
+  const data=await (await f.call(base,a)).json();
+  assert.equal(data.holdings.length,1);
+  assert.equal(data.watchlist.length,1);
+  assert.deepEqual(await (await f.call(base,b)).json(),{holdings:[],watchlist:[]});
+  const rev=data.holdings[0].revision;
+  assert.equal((await f.call(base+'/holdings/update',b,{...holding,quantity:'99',revision:rev})).status,409);
+  assert.equal((await f.call(base+'/holdings/remove',b,{symbol:'INFY',revision:rev})).status,409);
+  assert.equal((await f.call(base+'/watchlist/remove',b,{symbol:'INFY',revision:data.watchlist[0].revision})).status,409);
+  assert.equal((await f.call(base+'/holdings/add',b,{...holding,user_id:f.users[0].id})).status,400);
+  assert.equal((await f.call(base+'?user_id='+f.users[0].id,b)).status,400);
+  assert.equal((await f.call(base,b,undefined,{'x-user-id':f.users[0].id})).status,400);
+  assert.equal((await f.call(base+'/holdings/add',b,holding,{origin:'https://evil.invalid'})).status,403);
+  assert.equal((await f.call(base,b,undefined,{'x-profile':'legacy'})).status,401);
+  assert.equal((await f.call(base,b,undefined,{authorization:'Bearer alice.fixture.token'})).status,401);
+  assert.equal((await f.call(base,{...b,view:a.view})).status,409);
+  assert.deepEqual(await (await f.call(base,a)).json(),data);
+  assert.equal((await f.call(base+'/holdings/update',a,{...holding,quantity:'8',revision:rev})).status,200);
+  assert.equal((await f.call(base+'/holdings/remove',a,{symbol:'INFY',revision:rev})).status,409);
+  assert.equal((await f.call('/api/portfolio',a)).status,404);
+  assert.equal((await f.call('/socket.io/',a)).status,404);
+});
+test('signout, provider rejection and stale session binding prevent access',async t=>{
+  const f=await setup(t), a=await f.login(f.users[0].email);
+  assert.equal((await f.call(base+'/holdings/add',a,holding)).status,200);
+  const restore=await (await f.call('/api/account/session',a)).json();
+  assert.equal(restore.workspaceSession,a.view);
+  assert.equal((await f.call('/api/account/sign-out',a,{})).status,200);
+  assert.equal((await f.call(base,a)).status,401);
+  const again=await f.login(f.users[0].email);
+  assert.notEqual(again.view,a.view);
+  assert.equal((await f.call(base,{...again,view:a.view})).status,409);
+  assert.equal((await (await f.call(base,again)).json()).holdings.length,1);
+  f.rejected.add(f.users[0].token);
+  assert.equal((await f.call(base,again)).status,401);
+  assert.equal((await f.call(base,again)).status,401);
+});

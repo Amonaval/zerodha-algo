@@ -56,3 +56,6 @@ No database writes, profile mutations or provider calls. Report includes opaque 
 
 ### MU02B storage candidate
 Run node --test backend/tests/workspace-repository.test.js. The application CI has a disposable PostgreSQL service running database/tests/workspace-rls.sql with simulated Supabase auth roles; never run this fixture against a real database. Candidate database/schema/mu02_workspace.sql is not a generated Supabase migration or applied schema. Review the exact CI evidence before generating a versioned migration locally. No real storage flag is wired yet.
+
+### MU03 API isolation candidate
+Run node --test backend/tests/workspace-boundary.test.js. Two synthetic accounts prove the new injected workspace boundary rejects cross-account reads/writes, stale revisions, stale login binding, supplied owner fields, external origins and legacy/bearer credentials. This is not an actual Supabase end-to-end acceptance. Real startup still has no workspace repository enabled.

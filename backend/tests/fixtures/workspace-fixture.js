@@ -1,0 +1,57 @@
+'use strict';
+// Synthetic isolated repository, never imported by the real account entry.
+const { randomUUID } = require('node:crypto');
+const { fail, MAX_HOLDINGS, MAX_WATCHLIST } = require('../../workspace/contract');
+const users = [
+  { id: '11111111-1111-4111-8111-111111111111', email: 'alice@example.invalid', token: 'alice.fixture.token' },
+  { id: '22222222-2222-4222-8222-222222222222', email: 'bob@example.invalid', token: 'bob.fixture.token' },
+];
+function createWorkspaceFixture() {
+  const state = new Map();
+  const rejected = new Set();
+  const provider = {
+    password: true, email: false, google: false,
+    signInPassword: async (email,password) => {
+      const user = users.find(u => u.email === email);
+      return user && password === 'fixture-password'
+        ? { data: { access_token: user.token, expires_in: 3600 } } : { error: { status: 401 } };
+    },
+    getUser: async token => {
+      const u = users.find(user => user.token === token);
+      return u && !rejected.has(token) ? { data: { user: { id: u.id, email: u.email, role: 'authenticated',
+        is_anonymous: false, email_confirmed_at: '2026-12-15T00:00:00Z' } } } : { error: { status: 401 } };
+    },
+    logout: async () => ({ data: null }),
+  };
+  const repository = { forIdentity({ subject, token }) {
+    if (!users.some(u => u.id === subject && u.token === token)) throw fail('authentication_required', 401);
+    if (!state.has(subject)) state.set(subject, { holdings: [], watchlist: [] });
+    const data = state.get(subject);
+    const match = (list,symbol,revision) => {
+      const index = list.findIndex(x => x.symbol === symbol && x.revision === revision);
+      if (index < 0) throw fail('conflict',409);
+      return index;
+    };
+    return {
+      read: async () => structuredClone(data),
+      addHoldings: async (rows,source) => {
+        if (data.holdings.length + rows.length > MAX_HOLDINGS) throw fail('capacity',409);
+        if (rows.some(row => data.holdings.some(x => x.symbol === row.symbol))) throw fail('conflict',409);
+        data.holdings.push(...rows.map(row => ({ ...row, source, revision: randomUUID() })));
+      },
+      updateHolding: async (row,revision) => {
+        const index = match(data.holdings,row.symbol,revision);
+        data.holdings[index] = { ...row, source:'manual', revision: randomUUID() };
+      },
+      removeHolding: async (symbol,revision) => { data.holdings.splice(match(data.holdings,symbol,revision),1); },
+      addWatch: async symbol => {
+        if (data.watchlist.length >= MAX_WATCHLIST) throw fail('capacity',409);
+        if (data.watchlist.some(x => x.symbol === symbol)) throw fail('conflict',409);
+        data.watchlist.push({ symbol,revision:randomUUID() });
+      },
+      removeWatch: async (symbol,revision) => { data.watchlist.splice(match(data.watchlist,symbol,revision),1); },
+    };
+  } };
+  return { provider, repository, rejected, users };
+}
+module.exports = { createWorkspaceFixture };

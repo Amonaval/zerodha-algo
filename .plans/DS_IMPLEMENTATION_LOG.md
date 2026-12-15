@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU03 — isolated workspace HTTP boundary source
+
+Mounted explicit workspace routes only with injected repository; server-verified subject and user token, per-login view binding, strict body/query/header validation, no legacy/global route fallback, no-store, revision checked CRUD and bounded JSON. Added A/B synthetic tests for tampered owner, known revision, wrong origin, bearer/legacy header, stale binding, expired identity and signout. No real repository wired in startup or cloud calls; full database/API/hosted verification remains pending.
+
 ## MU02B — workspace storage candidate
 
 Baseline f3a9de3 application 49605661487, audit 49605661573, container 49605661510 green. Added two normalized PostgreSQL tables, owner and non-anonymous RLS, least-privilege grants, explicit live/manual source and exact decimal constraints, request-scoped REST adapter, revision checks and atomic insert-only batches. Added repository unit tests and isolated PostgreSQL role fixture (simulated auth functions; not full Supabase). No CLI/psql locally; SQL is a candidate, not a generated migration. No project calls or mutation. CI pending. Capacity checks in adapter are not hard concurrent/database quotas; release review needed. Complete migration/reconciliation, real Supabase RLS, session recovery and restore pending.

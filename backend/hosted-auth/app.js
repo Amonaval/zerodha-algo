@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const { randomBytes, createHash } = require('node:crypto');
 const path = require('node:path');
 const { createVerifiedIdentity } = require('../middleware/verified-identity');
+const { mountWorkspaceRoutes } = require('../workspace/routes');
 
 const random = () => randomBytes(32).toString('base64url');
 const FLOW = 'es_account_flow';
@@ -13,7 +14,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -31,6 +32,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     }
     return next();
   });
+  if (workspaceRepository) app.use('/api/account/workspace', express.json({ limit: '64kb' }));
   app.use(express.json({ limit: '4kb' }));
   const flows = new Map();
   const sessions = new Map();
@@ -94,16 +96,18 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     const old = readCookie(req, SESSION);
     if (get(sessions, old)) return onFailure(); // sign out before changing account
     const maxAge = Math.min(seconds * 1000, 60 * 60_000);
-    const id = put(sessions, { token, subject: check.identity.subject, expires: now() + maxAge });
+    const id = put(sessions, { token, subject: check.identity.subject, expires: now() + maxAge, viewId: random() });
     if (!id) return onFailure();
     res.cookie(SESSION, id, { ...COOKIE, maxAge });
-    return onSuccess();
+    return onSuccess(get(sessions, id));
   }
   app.get('/api/account/config', (req, res) => res.json({
     configured: !!provider, google: !!provider?.google, email: !!provider?.email,
-    password: !!provider?.password, storageReady: false,
+    password: !!provider?.password, storageReady: !!(provider && workspaceRepository),
   }));
-  app.get('/api/account/session', available, async (req, res) => {
+  const sessionView = session => ({ verified: true, storageReady: !!workspaceRepository,
+    ...(workspaceRepository ? { workspaceSession: session.viewId } : {}) });
+  async function withSession(req, res, handler) {
     const id = readCookie(req, SESSION);
     const session = get(sessions, id);
     if (!session) { res.clearCookie(SESSION, COOKIE); return deny(res, 401, 'authentication_required'); }
@@ -128,9 +132,30 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
         res.clearCookie(SESSION, COOKIE);
         return deny(res, 401, 'invalid_session');
       }
-      return res.json({ verified: true, storageReady: false });
+      return handler(session, id);
     });
-  });
+  }
+  app.get('/api/account/session', available, (req, res) => withSession(req, res, session => res.json(sessionView(session))));
+  if (workspaceRepository) mountWorkspaceRoutes(app, async (req, res, action) => available(req, res, () =>
+    withSession(req, res, async (session, id) => {
+      if (req.headers['x-workspace-session'] !== session.viewId) return deny(res, 409, 'workspace_session_changed');
+      if (Object.keys(req.query).length || req.headers['x-user-id'] !== undefined || req.headers['x-owner'] !== undefined) {
+        return deny(res, 400, 'invalid_input');
+      }
+      try {
+        const scoped = workspaceRepository.forIdentity({ subject: req.identity.subject, token: session.token });
+        const result = await action(scoped, req.body);
+        if (!get(sessions, id)) return deny(res, 401, 'invalid_session');
+        return res.json(result);
+      } catch (error) {
+        const statuses = new Set([400, 401, 409, 503]);
+        const codes = new Set(['invalid_input','invalid_symbol','invalid_decimal','invalid_revision','invalid_rows',
+          'duplicate_symbol','capacity','capacity_review_required','conflict','authentication_required','storage_unavailable',
+          'invalid_csv','preview_conflict','preview_changed']);
+        return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
+          codes.has(error?.code) ? error.code : 'storage_unavailable');
+      }
+    })));
   app.post('/api/account/google', available, limit, (req, res) => {
     if (!provider.google) return deny(res, 403, 'method_disabled');
     if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
@@ -164,7 +189,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
           ? deny(res, 401, 'invalid_credentials') : deny(res, 503, 'auth_unavailable');
       }
       consumeFlow(req, res);
-      return await establish(req, res, result, () => res.json({ verified: true, storageReady: false }),
+      return await establish(req, res, result, session => res.json(sessionView(session)),
         () => deny(res, 401, 'invalid_credentials'));
     } catch { return deny(res, 503, 'auth_unavailable'); }
   });
@@ -194,7 +219,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       if (result?.error) return deny(res, 400, 'invalid_code');
       if (get(flows, readCookie(req, FLOW)) !== flow) return deny(res, 400, 'invalid_code');
       consumeFlow(req, res);
-      return await establish(req, res, result, () => res.json({ verified: true, storageReady: false }),
+      return await establish(req, res, result, session => res.json(sessionView(session)),
         () => deny(res, 401, 'verified_account_required'));
     } catch { return deny(res, 503, 'auth_unavailable'); }
     finally { flow.busy = false; }

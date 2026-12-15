@@ -12,3 +12,6 @@ Offline profile inventory added (see validation guide). Verify targeted tests an
 
 ## MU02B schema and repository source
 Candidate schema under database/schema (not an applied migration), explicit RLS and authenticated grants, request-scoped REST repository, decimal validation, revision-checked changes and insert-only batches. CI PostgreSQL fixture and repository tests added. Generate official migration with local CLI after review; full Supabase integration, real login and reconciliation remain pending. Next MU03 isolated API boundary then MU04 workspace UI using mock injection; do not wire real storage startup until approved gates.
+
+## MU03 isolated workspace API source
+Verified session, separate per-login view binding, exact owner-free request contracts, scoped repository injection, optimistic revision checks and default-deny legacy routes. Synthetic two-user API tests added; actual startup still has no workspace repository. Next MU04 manual and CSV workspace UI, mocked browser acceptance. Full provider integration and deployed isolation remain gated.
