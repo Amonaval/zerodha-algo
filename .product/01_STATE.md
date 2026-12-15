@@ -269,3 +269,6 @@ Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 
 - **Access (Step 7)**: `routes/access.routes.js` - invite-code sign-up (`INVITE_CODES`), `POST /api/events` -> `profiles/{name}/usage.jsonl`; client `Access/SignIn.js`, `services/usage.js`; production builds require sign-in; Express serves `client/build`; daily profile backup cron; `Dockerfile`; `scripts/usage-summary.js`.
 
 - **Release-audit pass (2 Dec 2026)**: per-profile secret token (`middleware/profile-auth.js`; production or `PROFILE_AUTH=true`) so a profile name is not authentication; broker-less live mode (`DEMO_MODE=false` with no Kite keys boots, Yahoo daily data only, broker engines off); `render.yaml` = validation blueprint (one disk via `PERSIST_DIR`), `deploy/render.demo.yaml` = demo; `/health` reports mode/profileAuth/snapshot; `scripts/yahoo-probe.js`; snapshot ignores the forming daily candle before 16:00 IST; Today `freshness` + 'Data delayed' banner; VWAP no longer a daily change dimension; events my_stocks_opened, attention_item_opened, return_session, attention_useful_*, would_have_noticed_*.
+
+## DS00 design audit (15 Dec 2026)
+Static frontend inventory complete; visual/runtime baseline pending. MUI retained; ECharts proposed after parity checks. No UI implementation yet. See `.plans/DS00_UI_UX_TRANSFORMATION.md` for evidence and closure gates.

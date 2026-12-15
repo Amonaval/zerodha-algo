@@ -188,3 +188,6 @@ Each profile has these files:
 | `scripts/yahoo-probe.js` | Run on the deployed host: Yahoo success rate / latency / errors for N symbols |
 | `render.yaml` | Render Blueprint: VALIDATION environment (live, invite-only, one disk) |
 | `deploy/render.demo.yaml` | Render Blueprint: DEMO environment (sample data, guests) |
+
+## Design system plan (DS00)
+`.plans/DS00_UI_UX_TRANSFORMATION.md` records the source inventory and proposed `client/src/design-system/` modules. These modules do not exist yet; App.js remains the current theme owner.

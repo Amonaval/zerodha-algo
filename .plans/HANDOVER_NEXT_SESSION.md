@@ -22,3 +22,6 @@ Doc rule: CLAUDE.md "Documentation Sync Rule". Audit basis: `DEPLOYMENT_AND_CLAU
 ## Gotchas
 - Local live test: `NODE_ENV=production DEMO_MODE=false KITE_API_KEY= KITE_API_SECRET= INVITE_CODES=x PORT=5056 node backend/server.js` (starts slowly on Windows, ~20s). It writes `profiles/<name>` and `data/snapshots/live`; remove test profiles after.
 - Never touch `.env` / `.kite_token`; collapse, never delete UI.
+
+## Current handover — 15 Dec 2026 (supersedes historical UNCOMMITTED heading)
+The prior V1 changes are present at baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. DS00 static audit complete; next DS01 High effort, see `.plans/DS00_UI_UX_TRANSFORMATION.md`. No runtime changes, tests, screenshots or deployment in DS00. Existing release verification items remain open. Retain MUI, avoid framework migration, preserve capabilities.

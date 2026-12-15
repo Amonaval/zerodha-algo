@@ -194,3 +194,6 @@ The scanner now has a background watch mode:
 
 - `strategy.service.js` uses `new Function()` for custom conditions — **never** expose this to HTTP endpoints, it's an RCE risk
 - Cross-service wiring uses `setXService()` injection pattern to avoid circular requires
+
+## UI transformation (DS00, 15 Dec 2026)
+Retain MUI; improve product-owned theme, typography, layout, shared financial components and chart consistency. Active plan: `.plans/DS00_UI_UX_TRANSFORMATION.md`. Next DS01 foundation and visual baseline, then DS02–05; correctness, security, persistence and analytics remain pilot gates. One commit per mission. No runtime changes in DS00.

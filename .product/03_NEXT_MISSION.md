@@ -268,3 +268,6 @@ This completes the full product loop.
 - Mobile app
 - LLM stock prediction ("what will XYZ do tomorrow?")
 - Options automation
+
+## Active priority override (15 Dec 2026)
+DS00 static audit complete; **next DS01 (High effort)** — capture visual baseline, MUI theme/tokens, shared components and playground. Follow DS02–05 in `.plans/DS00_UI_UX_TRANSFORMATION.md`. AX01 must be coordinated with DS03; all reliability gates remain mandatory before pilot. Older V1 deployment-next instructions below/above are superseded in sequence only.
