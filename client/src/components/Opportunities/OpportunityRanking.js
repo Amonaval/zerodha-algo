@@ -12,6 +12,8 @@ import {
   CheckCircleOutline, ErrorOutline, RemoveCircleOutline,
   Psychology, AccountTree, FlashOn, CheckCircle
 } from '@mui/icons-material';
+import { PageHeader, PriceDisplay } from '../../design-system/components';
+import { useTheme, alpha } from '@mui/material/styles';
 import apiService from '../../services/api.service';
 
 // Factor metadata
@@ -23,10 +25,10 @@ const FACTORS = [
   { key: 'vixRegime',   label: 'VIX Regime',      icon: <Waves         sx={{ fontSize: 16 }} />, color: '#ef5350' },
 ];
 
-function scoreColor(score) {
-  if (score >= 70) return '#4caf50';
-  if (score >= 50) return '#ffa726';
-  return '#757575';
+function scoreColor(score, theme) {
+  if (score >= 75) return theme.palette.primary.main;
+  if (score >= 60) return theme.palette.warning.main;
+  return theme.palette.text.secondary;
 }
 
 function scoreLabel(score) {
@@ -56,7 +58,7 @@ function FactorBar({ factor, bd }) {
         value={pct}
         sx={{
           height: 5, borderRadius: 2,
-          bgcolor: 'rgba(255,255,255,0.08)',
+          bgcolor: 'action.selected',
           '& .MuiLinearProgress-bar': { bgcolor: factor.color, borderRadius: 2 },
         }}
       />
@@ -484,24 +486,25 @@ function OpportunityCard({ opp, rank }) {
   const [expanded, setExpanded]   = useState(false);
   const [activeTab, setActiveTab] = useState(0);
   const [evidence, setEvidence]   = useState(null);
-  const color = scoreColor(opp.totalScore);
+  const theme = useTheme();
+  const color = scoreColor(opp.totalScore, theme);
 
   return (
     <Card
       sx={{
         bgcolor: 'background.paper',
-        border: `1px solid ${expanded ? color + '55' : 'rgba(255,255,255,0.08)'}`,
+        borderColor: expanded ? alpha(color, .5) : 'divider',
         transition: 'border-color 0.2s',
       }}
     >
-      <CardActionArea onClick={() => setExpanded(e => !e)} sx={{ p: 0 }}>
+      <CardActionArea aria-expanded={expanded} onClick={() => setExpanded(e => !e)} sx={{ p: 0 }}>
         <CardContent sx={{ pb: '12px !important' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             {/* Rank badge */}
             <Box
               sx={{
                 width: 28, height: 28, borderRadius: '50%',
-                bgcolor: color + '22', border: `1.5px solid ${color}`,
+                bgcolor: alpha(color, .1), border: `1.5px solid ${color}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 flexShrink: 0,
               }}
@@ -523,7 +526,7 @@ function OpportunityCard({ opp, rank }) {
 
             {/* Price */}
             <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.78rem', flexShrink: 0 }}>
-              ₹{opp.price?.toLocaleString('en-IN')}
+              <PriceDisplay value={opp.price} />
             </Typography>
 
             {/* Score ring */}
@@ -535,7 +538,7 @@ function OpportunityCard({ opp, rank }) {
                 />
                 <CircularProgress
                   variant="determinate" value={100} size={48} thickness={4}
-                  sx={{ position: 'absolute', left: 0, color: 'rgba(255,255,255,0.06)', '& circle': { strokeLinecap: 'round' } }}
+                  sx={{ position: 'absolute', left: 0, color: 'divider', '& circle': { strokeLinecap: 'round' } }}
                 />
                 <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Typography sx={{ fontSize: '0.72rem', fontWeight: 'bold', color }}>
@@ -545,7 +548,7 @@ function OpportunityCard({ opp, rank }) {
               </Box>
               <Chip
                 label={scoreLabel(opp.totalScore)} size="small"
-                sx={{ fontSize: '0.6rem', height: 16, px: 0, mt: 0.3, bgcolor: color + '22', color }}
+                sx={{ fontSize: '0.6rem', height: 16, px: 0, mt: 0.3, bgcolor: alpha(color, .1), color }}
               />
             </Box>
 
@@ -571,7 +574,7 @@ function OpportunityCard({ opp, rank }) {
                         variant="determinate" value={pct}
                         sx={{
                           height: 3, borderRadius: 1,
-                          bgcolor: 'rgba(255,255,255,0.08)',
+                          bgcolor: 'action.selected',
                           '& .MuiLinearProgress-bar': { bgcolor: f.color, borderRadius: 1 },
                         }}
                       />
@@ -586,10 +589,10 @@ function OpportunityCard({ opp, rank }) {
 
       {/* Expanded detail */}
       <Collapse in={expanded} unmountOnExit>
-        <Divider sx={{ borderColor: 'rgba(255,255,255,0.06)' }} />
+        <Divider sx={{ borderColor: 'divider' }} />
 
         {/* Tab switcher */}
-        <Tabs
+        <Tabs variant="scrollable" scrollButtons="auto"
           value={activeTab}
           onChange={(_, v) => setActiveTab(v)}
           onClick={e => e.stopPropagation()}
@@ -605,7 +608,7 @@ function OpportunityCard({ opp, rank }) {
           <Tab label="Paper Trade"     icon={<FlashOn     sx={{ fontSize: 13 }} />} iconPosition="start" />
         </Tabs>
 
-        <Divider sx={{ borderColor: 'rgba(255,255,255,0.04)' }} />
+        <Divider sx={{ borderColor: 'divider' }} />
 
         {/* Score breakdown panel */}
         {activeTab === 0 && (
@@ -660,16 +663,7 @@ export default function OpportunityRanking() {
   return (
     <Box>
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-            Research Priority
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.3 }}>
-            Is this worth 5 minutes of your research time? Not a buy/sell signal — expand a card to see why it surfaced and the evidence.
-          </Typography>
-        </Box>
-        <Stack direction="row" alignItems="center" spacing={1}>
+      <PageHeader title="Research priority" description="What deserves five minutes of research? Expand the evidence to understand why a candidate surfaced. Not a buy/sell signal." actions={<Stack direction="row" alignItems="center" spacing={1}>
           {data?.dataSource && (
             <Chip
               label={data.dataSource === 'demo' ? '⚡ DEMO' : '● LIVE'}
@@ -682,21 +676,20 @@ export default function OpportunityRanking() {
           )}
           <Tooltip title="Refresh rankings">
             <span>
-              <IconButton size="small" onClick={fetch} disabled={loading}>
+              <IconButton aria-label="Refresh rankings" size="small" onClick={fetch} disabled={loading}>
                 <Refresh sx={{ fontSize: 18 }} />
               </IconButton>
             </span>
           </Tooltip>
-        </Stack>
-      </Box>
+        </Stack>} />
 
       {/* Score legend */}
       <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
         {[
-          { label: '75–100 High priority',   color: '#4caf50' },
-          { label: '60–74 Medium priority',  color: '#ffa726' },
-          { label: '45–59 Low priority',     color: '#757575' },
-          { label: '0–44 Minimal',           color: '#424242' },
+          { label: '75–100 High priority',   color: 'primary.main' },
+          { label: '60–74 Medium priority',  color: 'warning.main' },
+          { label: '45–59 Low priority',     color: 'text.secondary' },
+          { label: '0–44 Minimal',           color: 'text.disabled' },
         ].map(item => (
           <Box key={item.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: item.color }} />
@@ -732,7 +725,7 @@ export default function OpportunityRanking() {
       {/* Empty */}
       {!loading && !error && opportunities.length === 0 && (
         <Alert severity="info">
-          No opportunities found — scanner needs price history to accumulate (wait a few minutes in live mode).
+          No rankings are available. This may mean scanner history is missing or the current operating mode does not support scanning; it is not a confirmed absence of research candidates.
         </Alert>
       )}
 
@@ -750,7 +743,7 @@ export default function OpportunityRanking() {
       {/* Footer */}
       {lastFetch && !loading && (
         <Typography variant="caption" sx={{ color: 'text.disabled', mt: 2, display: 'block', textAlign: 'right', fontSize: '0.65rem' }}>
-          Computed at {lastFetch.toLocaleTimeString('en-IN')}
+          Fetched at {lastFetch.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
           {data?.dataSource === 'demo' && ' · Demo mode — scores derived from scenario price histories'}
         </Typography>
       )}

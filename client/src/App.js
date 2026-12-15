@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router-dom';
 import {
   AppBar,
+  Alert,
   Toolbar,
   Typography,
   Container,
@@ -78,6 +79,13 @@ const expandedWidth = 232;
 const railWidth = 64;
 
 
+function MarketModeNotice({ mode }) {
+  const { pathname } = useLocation();
+  const requiresScanner = ['/opportunities', '/scanner', '/radar', '/alerts', '/strategies', '/dashboard'].includes(pathname);
+  if (mode !== 'brokerless' || !requiresScanner) return null;
+  return <Alert severity="info" sx={{ mb: 2 }}>Daily-data mode: scanner, ticker, strategy engine, radar and alerts are not running. These tools remain accessible, but live results or triggers may be unavailable.</Alert>;
+}
+
 function App() {
   const activeProfile = getActiveProfile();
   const mobile = useMediaQuery('(max-width:899.95px)');
@@ -90,6 +98,7 @@ function App() {
   const rail = compact && !mobile;
   const drawerWidth = rail ? railWidth : expandedWidth;
   const [modeConfirmed, setModeConfirmed] = useState(false);
+  const [operatingMode, setOperatingMode] = useState(null);
   const [tickerStatus, setTickerStatus] = useState('disconnected');
   const [advancedOpen, setAdvancedOpen] = useState(() =>
     ['/strategies', '/backtest', '/journal', '/trades', '/attribution', '/dashboard'].includes(window.location.pathname)
@@ -109,6 +118,7 @@ function App() {
       if (last && last !== day) track('return_session', { daysSince: Math.round((new Date(day) - new Date(last)) / 86400000) });
       localStorage.setItem('lastSessionDay', day);
     }
+    fetch('/health', { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null).then(d => setOperatingMode(d?.operatingMode || null)).catch(() => {});
     socketService.connect();
     socketService.on('ticker:connected', () => setTickerStatus('connected'));
     socketService.on('ticker:disconnected', () => setTickerStatus('disconnected'));
@@ -274,6 +284,7 @@ function App() {
           <Box component="main" id="main-content" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
             <Toolbar />
             <Container maxWidth="xl" disableGutters>
+              <MarketModeNotice mode={operatingMode} />
               <PageHelp />
               <Routes>
                 <Route path="/" element={<IntelligenceHome />} />

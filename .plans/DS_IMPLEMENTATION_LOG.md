@@ -5,3 +5,5 @@ DS01 — implemented product-owned MUI themes, typography, shared components and
 DS02 — responsive temporary mobile drawer and compact desktop rail, active route highlighting, persisted theme switch, accessible controls, restrained sign-in. All 16 original route declarations retained. Mode pending and ticker labels separated. Static edits only; browser checks pending. DS03 next.
 
 DS03 — redesigned Today prioritisation and watchlist summary, shared prices/changes and responsive watchlist table, explicit unavailable states and collapsible advanced tools. Conservative wording replaces unsupported quiet-day claims; AX01 backend per-symbol coverage/freshness and Telegram contract still open. Existing endpoints and event names retained. Build/browser verification pending. DS04 next.
+
+DS04 — shared headers for seven market/portfolio screens, more legible tables and heatmap, mode-aware notice via additive health operatingMode field, research-priority semantic colours and honest empty results. Existing charts/dependencies retained; no ECharts parity test or package installation. Runtime and accessibility checks pending. DS05 next.

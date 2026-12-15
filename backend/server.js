@@ -169,6 +169,7 @@ app.get('/health', (req, res) => {
     status: 'OK',
     timestamp: new Date().toISOString(),
     mode: demo() ? 'demo' : 'live',
+    operatingMode: demo() ? 'demo' : require('./config/kite.config').getKiteInstance() ? 'kite' : 'brokerless',
     profileAuth: require('./middleware/profile-auth').enabled(),
     snapshot,
     tickerConnected: tickerService.isConnected()

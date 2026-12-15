@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Typography,
@@ -19,6 +20,7 @@ import { GridView, Refresh } from '@mui/icons-material';
 import apiService from '../../services/api.service';
 
 const changeColor = (change) => {
+  if (typeof change !== 'number' || !Number.isFinite(change) || change === 0) return '#465364';
   if (change > 2) return '#1b5e20';
   if (change > 1) return '#2e7d32';
   if (change > 0) return '#388e3c';
@@ -27,7 +29,7 @@ const changeColor = (change) => {
   return '#7f0000';
 };
 
-const textColor = (change) => Math.abs(change) > 0.5 ? '#fff' : '#ccc';
+const textColor = () => '#fff';
 
 export default function SectorHeatmap() {
   const [sectors, setSectors] = useState({});
@@ -83,32 +85,9 @@ export default function SectorHeatmap() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <GridView sx={{ color: '#ff9800', fontSize: 32 }} />
-        <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h5" fontWeight="bold">
-            Sector Heatmap
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Which parts of the market are moving today. Click a sector to see its stocks (when available).
-          </Typography>
-        </Box>
-        <Button
-          startIcon={<Refresh />}
-          onClick={refresh}
-          disabled={loading}
-          variant="outlined"
-          size="small"
-        >
-          Refresh
-        </Button>
-        {lastUpdate && (
-          <Typography variant="caption" color="text.secondary">
-            {lastUpdate.toLocaleTimeString()}
-          </Typography>
-        )}
-      </Box>
+      <PageHeader title="Sector heatmap" description="Compare sector moves. Each tile has equal area; colour represents price change." actions={<Button startIcon={<Refresh />} onClick={refresh} disabled={loading} variant="outlined" size="small">Refresh</Button>} />
 
+      {lastUpdate && <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
       {source === 'yahoo-indices' && (
         <Alert severity="info" sx={{ mb: 2 }}>
           Showing real NSE sector-index moves from Yahoo Finance (about 15 minutes delayed). Individual stocks per sector appear once Kite is connected.
@@ -120,14 +99,13 @@ export default function SectorHeatmap() {
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {sectorList.map((sector) => (
           <Grid item xs={6} sm={4} md={3} key={sector.name}>
-            <Card
+            <Card component="button" type="button" aria-expanded={expanded === sector.name} aria-label={`${sector.name} sector details`}
               onClick={() => setExpanded(expanded === sector.name ? null : sector.name)}
               sx={{
                 bgcolor: changeColor(sector.change),
                 cursor: 'pointer',
-                minHeight: 100,
-                transition: 'transform 0.15s',
-                '&:hover': { transform: 'scale(1.02)' },
+                minHeight: 100, width: '100%', textAlign: 'left',
+                '&:hover': { filter: 'brightness(1.08)' },
                 border: expanded === sector.name ? '2px solid #fff' : '2px solid transparent'
               }}
             >
@@ -140,7 +118,7 @@ export default function SectorHeatmap() {
                   fontWeight="bold"
                   sx={{ color: textColor(sector.change) }}
                 >
-                  {sector.change >= 0 ? '+' : ''}{sector.change}%
+                  {typeof sector.change === 'number' && Number.isFinite(sector.change) ? (sector.change > 0 ? '+' : '') + sector.change.toFixed(2) + '%' : '—'}
                 </Typography>
                 <Typography variant="caption" sx={{ color: textColor(sector.change), opacity: 0.8 }}>
                   {sector.indexOnly ? "sector index" : `${sector.stockCount} stocks`}
@@ -151,6 +129,7 @@ export default function SectorHeatmap() {
         ))}
       </Grid>
 
+      {expanded && !sectors[expanded]?.stocks?.length && <Alert severity="info">Constituent data is unavailable for {expanded}.</Alert>}
       {expanded && sectors[expanded]?.stocks?.length > 0 && (
         <Card>
           <CardContent>

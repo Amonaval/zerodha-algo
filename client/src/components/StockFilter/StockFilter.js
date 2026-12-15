@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Paper,
@@ -132,9 +133,7 @@ function StockFilter() {
 
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>
-        Stock Filter
-      </Typography>
+      <PageHeader title="Stock filter" description="Explore stocks using explicit conditions and available market data." />
 
       <Paper sx={{ p: 3, mb: 3 }}>
         <Typography variant="h6" gutterBottom>
@@ -267,7 +266,7 @@ function StockFilter() {
           Filtered Stocks ({stocks.length})
         </Typography>
 
-        <TableContainer>
+        <TableContainer sx={{ overflowX: "auto", "& table": { minWidth: 720 } }}>
           <Table>
             <TableHead>
               <TableRow>

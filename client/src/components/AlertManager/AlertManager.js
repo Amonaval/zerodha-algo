@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Typography,
@@ -119,15 +120,7 @@ export default function AlertManager() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <NotificationsActive sx={{ color: '#ff9800', fontSize: 32 }} />
-        <Box>
-          <Typography variant="h5" fontWeight="bold">Alert Manager</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Set price, volume, or order-flow alerts — fires via browser and Telegram
-          </Typography>
-        </Box>
-      </Box>
+      <PageHeader title="Alerts" description="Manage price, volume and order-flow alerts. Delivery depends on the active data mode and configured channels."  />
 
       <Card sx={{ mb: 3 }}>
         <CardContent>
@@ -207,7 +200,7 @@ export default function AlertManager() {
       </Card>
 
       {alerts.length > 0 ? (
-        <TableContainer component={Paper}>
+        <TableContainer component={Paper} variant="outlined" sx={{ "& table": { minWidth: 620 } }}>
           <Table size="small">
             <TableHead>
               <TableRow>

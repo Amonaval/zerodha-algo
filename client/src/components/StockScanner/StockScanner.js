@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Typography,
@@ -23,8 +24,7 @@ import {
   Tooltip
 } from '@mui/material';
 import {
-  Search as SearchIcon,
-  TrendingUp,
+  Search as TrendingUp,
   TrendingDown,
   FilterList,
   Visibility as WatchIcon,
@@ -124,17 +124,7 @@ export default function StockScanner() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <SearchIcon sx={{ color: '#2196f3', fontSize: 32 }} />
-        <Box>
-          <Typography variant="h5" fontWeight="bold">
-            Market Scanner
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Finds stocks matching a ready-made condition. Click a card to scan; click the eye to get alerted about new matches.
-          </Typography>
-        </Box>
-      </Box>
+      <PageHeader title="Market scanner" description="Run a condition-based scan or watch for new matches. Scanner history is required."  />
 
       <Typography variant="subtitle1" gutterBottom fontWeight="medium">
         Scan Templates
@@ -162,7 +152,7 @@ export default function StockScanner() {
                       <IconButton
                         size="small"
                         onClick={(e) => toggleWatch(t.id, e)}
-                        sx={{ color: watching.has(t.id) ? '#4caf50' : 'text.secondary' }}
+                        sx={{ color: watching.has(t.id) ? 'success.main' : 'text.secondary' }}
                       >
                         {watching.has(t.id) ? <WatchIcon fontSize="small" /> : <StopWatchIcon fontSize="small" />}
                       </IconButton>
@@ -200,10 +190,10 @@ export default function StockScanner() {
       </Grid>
 
       {newMatches.length > 0 && (
-        <Card sx={{ mb: 2, border: '1px solid #4caf50' }}>
+        <Card sx={{ mb: 2, borderColor: 'success.main' }}>
           <CardContent sx={{ pb: '12px !important' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-              <NotificationsActive sx={{ color: '#4caf50', fontSize: 18 }} />
+              <NotificationsActive sx={{ color: 'success.main', fontSize: 18 }} />
               <Typography variant="subtitle2" fontWeight="bold" color="success.main">
                 New Matches ({newMatches.length})
               </Typography>
@@ -252,7 +242,7 @@ export default function StockScanner() {
       )}
 
       {results.length > 0 && (
-        <TableContainer component={Paper}>
+        <TableContainer component={Paper} variant="outlined" sx={{ "& table": { minWidth: 720 } }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -271,8 +261,8 @@ export default function StockScanner() {
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       {stock.change >= 0
-                        ? <TrendingUp sx={{ color: '#4caf50', fontSize: 16 }} />
-                        : <TrendingDown sx={{ color: '#f44336', fontSize: 16 }} />}
+                        ? <TrendingUp sx={{ color: 'success.main', fontSize: 16 }} />
+                        : <TrendingDown sx={{ color: 'error.main', fontSize: 16 }} />}
                       <Box>
                         <Typography variant="body2" fontWeight="bold">{stock.symbol}</Typography>
                         <Typography variant="caption" color="text.secondary">{stock.exchange}</Typography>

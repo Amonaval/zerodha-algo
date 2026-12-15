@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../../design-system/components';
 import {
   Box,
   Typography,
@@ -52,38 +53,16 @@ export default function RadarDashboard() {
   };
 
   const pressureColor = (score) => {
-    if (score >= 70) return '#4caf50';
-    if (score >= 40) return '#ff9800';
-    return '#f44336';
+    if (score >= 70) return 'success.main';
+    if (score >= 40) return 'warning.main';
+    return 'error.main';
   };
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-        <RadarIcon sx={{ color: '#4caf50', fontSize: 32 }} />
-        <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h5" fontWeight="bold">
-            Order Flow Radar
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Stocks where buyers overwhelm sellers — auto-populated every 2s
-          </Typography>
-        </Box>
-        <Button
-          startIcon={<Settings />}
-          onClick={() => setShowConfig(!showConfig)}
-          variant="outlined"
-          size="small"
-        >
-          Config
-        </Button>
-        {lastUpdate && (
-          <Typography variant="caption" color="text.secondary">
-            Updated {lastUpdate.toLocaleTimeString()}
-          </Typography>
-        )}
-      </Box>
+      <PageHeader title="Order flow radar" description="Order-book imbalance • Requires supported market data and an active market session." actions={<Button startIcon={<Settings />} onClick={() => setShowConfig(!showConfig)} aria-expanded={showConfig} variant="outlined" size="small">Config</Button>} />
 
+      {lastUpdate && <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>Updated {lastUpdate.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</Typography>}
       {showConfig && (
         <Card sx={{ mb: 3, bgcolor: 'background.paper' }}>
           <CardContent>
@@ -110,7 +89,7 @@ export default function RadarDashboard() {
           <CardContent>
             <RadarIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
             <Typography variant="h6" color="text.secondary">
-              Scanning for buyer-dominated stocks…
+              No order-flow results available
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Stocks appear when buyers exceed sellers by {threshold}% in the order book. In Live mode this needs a Kite connection and open market hours (9:15–15:30 IST) — see “How Order Flow Radar works” above.
@@ -118,7 +97,7 @@ export default function RadarDashboard() {
           </CardContent>
         </Card>
       ) : (
-        <TableContainer component={Paper}>
+        <TableContainer component={Paper} variant="outlined" sx={{ "& table": { minWidth: 720 } }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -137,7 +116,7 @@ export default function RadarDashboard() {
                 <TableRow key={stock.symbol} hover>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <TrendingUp sx={{ color: '#4caf50', fontSize: 16 }} />
+                      <TrendingUp sx={{ color: 'success.main', fontSize: 16 }} />
                       <Box>
                         <Typography variant="body2" fontWeight="bold">
                           {stock.symbol}
@@ -170,12 +149,12 @@ export default function RadarDashboard() {
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
-                    <Typography variant="body2" sx={{ color: '#4caf50' }}>
+                    <Typography variant="body2" sx={{ color: 'success.main' }}>
                       {stock.buyQty.toLocaleString('en-IN')}
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
-                    <Typography variant="body2" sx={{ color: '#f44336' }}>
+                    <Typography variant="body2" sx={{ color: 'error.main' }}>
                       {stock.sellQty.toLocaleString('en-IN')}
                     </Typography>
                   </TableCell>
@@ -188,11 +167,11 @@ export default function RadarDashboard() {
                           width: 80,
                           height: 8,
                           borderRadius: 4,
-                          bgcolor: 'grey.800',
-                          '& .MuiLinearProgress-bar': { bgcolor: '#4caf50', borderRadius: 4 }
+                          bgcolor: 'action.selected',
+                          '& .MuiLinearProgress-bar': { bgcolor: 'success.main', borderRadius: 4 }
                         }}
                       />
-                      <Typography variant="caption" sx={{ color: '#4caf50' }}>
+                      <Typography variant="caption" sx={{ color: 'success.main' }}>
                         +{stock.imbalancePct}%
                       </Typography>
                     </Box>

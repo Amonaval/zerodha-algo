@@ -11,6 +11,7 @@ import {
   Visibility, AccountBalance, Hub
 } from '@mui/icons-material';
 import apiService from '../../services/api.service';
+import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
 import { getActiveProfile } from '../../services/activeProfile';
 
@@ -24,19 +25,7 @@ const HEALTH_CONFIG = {
 const ALLOC_RISK_COLOR = { HIGH: 'error.main', MEDIUM: 'warning.main', LOW: 'success.main' };
 const CORR_RISK_COLOR  = { HIGH: '#f44336', MODERATE: '#ff9800' };
 
-function SummaryCard({ label, value, color, icon }) {
-  return (
-    <Card sx={{ height: '100%', borderTop: `3px solid`, borderColor: `${color}.main` }}>
-      <CardContent sx={{ pb: '12px !important' }}>
-        <Box display="flex" alignItems="center" gap={0.5} mb={0.5}>
-          <Box sx={{ color: `${color}.main` }}>{icon}</Box>
-          <Typography variant="caption" color="textSecondary" fontWeight="bold">{label}</Typography>
-        </Box>
-        <Typography variant="h3" color={`${color}.main`} fontWeight="bold">{value}</Typography>
-      </CardContent>
-    </Card>
-  );
-}
+function SummaryCard({ label, value, color }) { return <MetricCard label={label} value={value} color={`${color}.main`} />; }
 
 function HoldingRow({ h }) {
   const [open, setOpen] = useState(false);
@@ -46,23 +35,18 @@ function HoldingRow({ h }) {
     <>
       <TableRow hover onClick={() => setOpen(o => !o)} sx={{ cursor: 'pointer', borderLeft: `3px solid`, borderColor: `${cfg.color}.main` }}>
         <TableCell sx={{ width: 32, p: 0.5 }}>
-          <IconButton size="small">{open ? <KeyboardArrowUp /> : <KeyboardArrowDown />}</IconButton>
+          <IconButton size="small" aria-label={`Details for ${h.symbol}`} aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>{open ? <KeyboardArrowUp /> : <KeyboardArrowDown />}</IconButton>
         </TableCell>
         <TableCell>
-          <Box display="flex" alignItems="center" gap={1}>
-            <Typography fontWeight="bold">{h.symbol}</Typography>
-            <Chip label={h.sector} size="small" variant="outlined" sx={{ fontSize: '0.65rem', height: 18 }} />
-          </Box>
+          <StockIdentity symbol={h.symbol} sector={h.sector} />
         </TableCell>
         <TableCell align="right">{h.qty}</TableCell>
-        <TableCell align="right">₹{h.entryPrice?.toLocaleString('en-IN')}</TableCell>
-        <TableCell align="right">₹{h.currentPrice?.toLocaleString('en-IN')}</TableCell>
+        <TableCell align="right"><PriceDisplay value={h.entryPrice} /></TableCell>
+        <TableCell align="right"><PriceDisplay value={h.currentPrice} /></TableCell>
         <TableCell align="right">
-          <Typography variant="body2" color={h.pnlPct >= 0 ? 'success.main' : 'error.main'} fontWeight="bold">
-            {h.pnlPct >= 0 ? '+' : ''}{h.pnlPct?.toFixed(2)}%
-          </Typography>
+          <Box><PercentChange value={h.pnlPct} /></Box>
           <Typography variant="caption" color="textSecondary">
-            ₹{h.pnlAbs?.toLocaleString('en-IN')}
+            <PriceDisplay value={h.pnlAbs} />
           </Typography>
         </TableCell>
         <TableCell>
@@ -145,10 +129,7 @@ export default function PortfolioIntelligence() {
 
   return (
     <Box>
-      <Box display="flex" alignItems="center" gap={1} mb={2}>
-        <Typography variant="h4" sx={{ flexGrow: 1 }}>Portfolio Intelligence</Typography>
-        <Button size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>
-      </Box>
+      <PageHeader title="Portfolio intelligence" description="Review holdings, concentration and research flags." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
 
       {isDemo && (
         <Alert severity="info" sx={{ mb: 2 }}>
@@ -220,7 +201,7 @@ export default function PortfolioIntelligence() {
           {holdings.length > 0 ? (
             <Paper sx={{ mb: 3 }}>
               <Typography variant="h6" sx={{ p: 2, pb: 1 }}>Holdings</Typography>
-              <TableContainer>
+              <TableContainer sx={{ overflowX: "auto", "& table": { minWidth: 640 } }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
@@ -234,7 +215,7 @@ export default function PortfolioIntelligence() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {holdings
+                    {[...holdings]
                       .sort((a, b) => {
                         const order = { URGENT: 0, WATCH: 1, REVIEW: 2, HOLD: 3 };
                         return (order[a.health] ?? 4) - (order[b.health] ?? 4);
@@ -295,7 +276,7 @@ export default function PortfolioIntelligence() {
               <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
                 Highly correlated holdings move together — a single sector event affects both simultaneously.
               </Typography>
-              <TableContainer>
+              <TableContainer sx={{ overflowX: "auto", "& table": { minWidth: 640 } }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
