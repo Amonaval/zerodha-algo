@@ -2,7 +2,7 @@ name: TECH05 isolated dependency and typecheck preflight
 on:
   push:
     branches: [ds01-ds06-ui-transformation]
-    paths: ['.github/workflows/tech05-quality-preflight.yml', 'client/tsconfig.incremental.json', 'client/src/services/apiTrust.js']
+    paths: ['.github/workflows/tech05-quality-preflight.yml', 'client/tsconfig.incremental.json', 'client/src/services/apiTrust.js', 'backend/utils/profile-backup.js', 'backend/tests/paper-finance-restore.test.js']
 permissions:
   contents: read
 jobs:

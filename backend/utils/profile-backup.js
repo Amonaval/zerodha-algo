@@ -4,20 +4,23 @@ const path = require('node:path');
 
 function backupProfiles(profiles, backups, now = new Date()) {
   const source = fs.realpathSync(profiles);
+  const inside = value => !value || (!value.startsWith('..' + path.sep) && value !== '..' && !path.isAbsolute(value));
+  function assertDisjoint(root) {
+    if (inside(path.relative(source, root)) || inside(path.relative(root, source))) throw new Error('Backup and profile roots must be disjoint');
+  }
+  assertDisjoint(path.resolve(backups));
   fs.mkdirSync(backups, { recursive: true, mode: 0o700 });
   const root = fs.realpathSync(backups);
-  const rel = path.relative(source, root);
-  const reverse = path.relative(root, source);
-  const inside = value => !value || (!value.startsWith('..' + path.sep) && value !== '..' && !path.isAbsolute(value));
-  if (inside(rel) || inside(reverse)) throw new Error('Backup and profile roots must be disjoint');
+  assertDisjoint(root);
   const date = now.toISOString().slice(0, 10); // preserve existing UTC date convention
   const destination = path.join(root, date);
   // Never merge a new copy into an older backup, or overwrite an existing backup.
   if (fs.existsSync(destination)) throw new Error('Daily profile backup already exists');
   const stage = fs.mkdtempSync(path.join(root, '.pending-'));
   try {
-    fs.cpSync(source, stage, { recursive: true, errorOnExist: true, force: false });
-    fs.renameSync(stage, destination);
+    const copy = path.join(stage, 'profiles');
+    fs.cpSync(source, copy, { recursive: true, errorOnExist: true, force: false });
+    fs.renameSync(copy, destination);
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
   }
