@@ -2,11 +2,8 @@ const bootStarted = Date.now();
 require('dotenv').config();
 require('./config/app-auth-mode').assertLegacyRuntime();
 const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const compression = require('compression');
+const { configureHttp, handleError, createSockets, bindTicker } = require('./middleware/transport');
 const http = require('http');
-const socketIO = require('socket.io');
 const cron = require('node-cron');
 const connectDB = require('./config/db.config');
 const logger = require('./utils/logger');
@@ -46,33 +43,9 @@ const changeDetectionService = require('./services/change-detection.service');
 const portfolioIntelligenceService = require('./services/portfolio-intelligence.service');
 
 const app = express();
-const server = http.createServer(app);
-const io = socketIO(server, {
-  cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
-    methods: ['GET', 'POST']
-  }
-});
-
-// Middleware
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'"], // Allow inline scripts for auth.html
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "https:"],
-        connectSrc: ["'self'", "http://localhost:5000", "http://localhost:3000"],
-      },
-    },
-  })
-);
-app.set('trust proxy', 1); // correct client IP behind Render/Railway proxies (rate limits)
-app.use(compression());
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const server = http.createServer({ headersTimeout: 15_000, requestTimeout: 60_000 }, app);
+const io = createSockets(server);
+configureHttp(app);
 
 // Serve static files from public directory
 app.use(express.static('public'));
@@ -213,36 +186,8 @@ app.get('/health', (req, res) => {
 const clientBuild = require('path').join(__dirname, '../client/build');
 require('./middleware/static-client').mountClientRoutes(app, clientBuild);
 
-// Error handling middleware
-app.use((err, req, res, next) => {
-  logger.error('Error:', err);
-  res.status(err.status || 500).json({
-    error: {
-      message: err.message || 'Internal server error',
-      ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
-    }
-  });
-});
-
-// Socket.io connection handling
-io.on('connection', (socket) => {
-  logger.info(`Client connected: ${socket.id}`);
-  
-  socket.on('subscribe', (instruments) => {
-    logger.debug(`Client subscribed to ${Array.isArray(instruments) ? instruments.length : 0} instruments`);
-    tickerService.addSubscription(socket.id, instruments);
-  });
-  
-  socket.on('unsubscribe', (instruments) => {
-    logger.debug(`Client unsubscribed from ${Array.isArray(instruments) ? instruments.length : 0} instruments`);
-    tickerService.removeSubscription(socket.id, instruments);
-  });
-  
-  socket.on('disconnect', () => {
-    logger.info(`Client disconnected: ${socket.id}`);
-    tickerService.removeClient(socket.id);
-  });
-});
+app.use(handleError(logger));
+io.on('connection', socket => bindTicker(socket, tickerService));
 
 // Graceful shutdown
 process.on('SIGTERM', () => {

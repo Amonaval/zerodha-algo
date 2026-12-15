@@ -1,6 +1,6 @@
 # Current state — EquitySaar (15 Dec 2026)
 
-Current runtime: Node26 primary / Node24 compatibility, React18/Vite, MUI5, Router6, Express4. The API and socket default to the browser origin. Vite bundles only explicitly mapped public settings. [Verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
+Current runtime: Node26 primary / Node24 compatibility, React18/Vite, MUI5, Router6, Express5. The API and socket default to the browser origin. Vite bundles only explicitly mapped public settings. [Verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
 
 Current source: responsive MUI, lazy screens, brokerless daily mode, opt-in encrypted profile broker, conservative Today, scoped file writes and paper ledger. Local broker connection user-reported; broader acceptance pending. MU00 design complete; MU01A mock identity guard verified but unmounted, hosted disabled. QA02S residuals open.
 

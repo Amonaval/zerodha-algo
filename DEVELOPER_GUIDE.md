@@ -18,7 +18,9 @@ npm run verify:local
 npm run dev:all
 ```
 Use `nvm use` (26.15.0) or Node 24.24.0; npm 11.21.3 verified on both candidates. Configure .env from .env.example only if absent; preserve existing local secrets/data. Daily brokerless mode is supported, sample mode explicit DEMO_MODE=true; no MongoDB required for file-backed profiles. Keep APP_AUTH_MODE=legacy, ENABLE_LEGACY_BROKER=false, ENABLE_AUTO_TRADING=false, ENABLE_STRATEGY_ENGINE=false, ENABLE_TELEGRAM_BRIEF=false unless separately authorized test design. Never connect real accounts or send alerts in tests.
-Web http://localhost:3000, health http://localhost:5000/health. npm run dev (API), npm run client (client), npm run broker:check (redacted diagnostics). Vite listens on 127.0.0.1 with strict port 3000 and proxies /api, /health and /socket.io to loopback port 5000. Express serves client/build in production. Use DEMO_MODE=true and DEMO_MODE_DB=true together for isolated demos.
+Web http://localhost:3000, health http://localhost:5000/health. npm run dev (API), npm run client (client), npm run broker:check (redacted diagnostics). Vite listens on 127.0.0.1 with strict port 3000 and proxies /api, /health and /socket.io to loopback port 5000. Express serves client/build in production. DEMO_MODE=true uses the in-memory store. DEMO_MODE_DB=true also selects that store independently.
+
+Leave TRUSTED_PROXY_CIDRS unset on direct listeners. Behind a proxy, configure only its verified source IPs or comma-separated CIDRs and ensure it overwrites forwarding headers. Set PUBLIC_APP_ORIGIN or CLIENT_URL to the exact browser origin for a separate trusted frontend.
 
 Only public browser inputs belong in client/.env or the build environment. VITE_API_URL, VITE_SOCKET_URL, VITE_APP_NAME and VITE_FEEDBACK_URL take precedence over REACT_APP_API_URL, REACT_APP_SOCKET_URL, REACT_APP_NAME and REACT_APP_FEEDBACK_URL respectively. Leave API and socket blank for same-origin access. API accepts /api or an HTTP(S) origin with optional /api. Use a same-origin proxy for authenticated requests. Keep all secrets server-side.
 

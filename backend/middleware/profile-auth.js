@@ -42,24 +42,27 @@ function verify(name, token) {
 }
 
 function middleware(req, res, next) {
-  if (!enabled() || req.path.startsWith('/access')) return next();
+  // Match Express's case-insensitive routes and optional trailing slash.
+  // Keep the actual profile name case-sensitive for token verification.
+  const route = req.path.toLowerCase().replace(/\/$/, '');
+  if (!enabled() || route.startsWith('/access/')) return next();
   const deny = (status, message) => res.status(status).json({ success: false, code: 'profile_auth', message });
 
-  const m = req.path.match(/^\/profiles\/([^/]+)/);
-  if (req.path === '/profiles' || req.path === '/profiles/' || req.path.startsWith('/profiles/library') || req.path.startsWith('/profiles/telegram')) {
+  const m = req.path.match(/^\/profiles\/([^/]+)/i);
+  if (route === '/profiles' || route.startsWith('/profiles/library') || route.startsWith('/profiles/telegram')) {
     return deny(403, 'Not available on this server.');
   }
-  if (m && /^\/profiles\/[^/]+\/(export|import)/.test(req.path)) return deny(403, 'Not available on this server.');
-  if (m && req.method === 'DELETE' && req.path === `/profiles/${m[1]}`) return deny(403, 'Not available on this server.');
+  if (m && /^\/profiles\/[^/]+\/(export|import)/.test(route)) return deny(403, 'Not available on this server.');
+  if (m && req.method === 'DELETE' && route === '/profiles/' + m[1].toLowerCase()) return deny(403, 'Not available on this server.');
 
   const names = [m && m[1], req.query.profile, req.body?.profile, req.get('x-profile')].filter(v => v != null && v !== '');
   if (names.some(v => typeof v !== 'string' || !NAME_RE.test(v)) || new Set(names).size > 1) return deny(403,'Conflicting or invalid profile identity.');
   const named = names[0] || null;
-  const perUser = m || PER_USER.some(p => req.path === p || req.path.startsWith(p + '/'));
+  const perUser = m || PER_USER.some(p => route === p || route.startsWith(p + '/'));
 
   if (!named) {
     if (perUser) return deny(401, 'Sign in required.');
-    if (req.method === 'GET' || req.method === 'HEAD' || OPEN_POST.includes(req.path)) return next();
+    if (req.method === 'GET' || req.method === 'HEAD' || OPEN_POST.includes(route)) return next();
     return deny(403, 'Not available on this server.');
   }
   if (!verify(String(named), req.get('x-profile-token'))) return deny(401, 'Invalid or missing sign-in. Please sign in again.');

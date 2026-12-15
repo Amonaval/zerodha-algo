@@ -11,7 +11,7 @@ Updated 15 December 2026. **Canonical overview.** Current implementation and tar
 | Runtime | Node 26.15.0 CI/Docker/.nvmrc; npm 11.21.3 | Node 24.24.0 compatibility matrix; periodic supported patch updates |
 | Client | React 18 / Vite / MUI 5 / React Router 6 | React 19 and supported MUI and router versions |
 | Client data | Axios, component hooks, socket singleton | TanStack Query + typed API boundary, selective Table/Virtual |
-| Server | Express 4, Socket.IO, CommonJS | Express 5, bounded requests/jobs, incremental TypeScript |
+| Server | Express 5, Socket.IO, CommonJS | Worker isolation, incremental TypeScript |
 | Identity | legacy profile token, owner header; MU01A unmounted verified identity | Supabase Auth verified UUID, isolated hosted entry point, no legacy fallback |
 | Storage | JSON profiles, optional MongoDB, snapshots | PostgreSQL, user-scoped repositories/RLS, shared market records, private encrypted broker vault |
 | Tests | node:test, Vitest, ESLint and Oxlint, strict build | retain backend tests, Testing Library, Playwright, security/container/restore gates |

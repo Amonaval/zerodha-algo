@@ -1,5 +1,5 @@
-# Next mission — TECH03 — Express 5 (High)
+# Next mission — TECH04A — React and MUI (High)
 
-Verify the backend migration, request parsing and rejection handling, proxy trust, CORS, compression, identity and socket bounds. Review the production advisories and preserve optional legacy storage.
+Upgrade React and MUI in peer-compatible increments. Preserve charts, theme tokens, portals, keyboard and responsive layouts. Check every route with isolated demo storage and mocked order reads.
 
 Follow [acceptance criteria](../.plans/TECH_MODERNIZATION.md) and [repository instructions](../AGENTS.md). Check the live development HEAD and [verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md). Use isolated fixtures only. Preserve data, modes, routes and financial semantics.

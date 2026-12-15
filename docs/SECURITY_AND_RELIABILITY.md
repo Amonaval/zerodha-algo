@@ -3,6 +3,8 @@
 Implemented boundary: legacy profile headers and profile_auth sign-out are restricted to trusted API requests. Only explicitly mapped public build inputs may enter the SPA. Foreign origins must use a same-origin proxy. API 404s and missing assets are not SPA navigation. See [implementation evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Policy/target controls; implementation status in [roadmap](../.plans/MASTER_ROADMAP.md).
+Express trusts the direct peer unless TRUSTED_PROXY_CIDRS explicitly identifies proxy addresses. API and Socket.IO browser requests check the public host or configured frontend origin. Direct clients can omit Origin, so this cannot authorize private data. JSON and form bodies default to 100 KiB and socket packets to 100,000 bytes. Each socket can subscribe to 3,000 distinct positive instrument IDs. Legacy broadcasts still require subject isolation before hosting.
+
 ## Threat and control matrix
 | Threat | Required control | Acceptance |
 |---|---|---|

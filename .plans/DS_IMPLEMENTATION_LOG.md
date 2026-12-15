@@ -1,5 +1,13 @@
 # UI transformation implementation log
 
+## TECH03 — HTTP and socket transport
+
+TECH02B promotion 29a2f159a9ed94c78aa0a0a48b319a39e00fc828 passed [verify 49572314380](https://github.com/Amonaval/zerodha-algo/actions/runs/49572314380) and [audit 49572314394](https://github.com/Amonaval/zerodha-algo/actions/runs/49572314394).
+
+Express 5.3.0, cors 2.8.6, compression 1.8.2, Socket.IO 4.8.4, proxy-addr 2.0.8, engine.io 6.6.13, adapter 2.5.9, engine.io-client 6.6.9, parser 4.2.7 and ws 8.23.2 on both socket paths. Kept route registrations and regex fallback. Restored empty body and bracket array conventions, aligned profile guards with route casing and trailing slashes, bounded request times, subscriptions and payloads, redacted parser and async errors. Demo selects memory at boot as well as on toggle. Frozen npm installs, peer trees, backend 30/30, frontend 35/35, lint, build and proxy passed. Isolated production demo smoke covered all routes with and without the extra DEMO_MODE_DB flag. Revert this mission to restore previous transport and locks.
+
+Root full/production audit 21/19 → 11/9, including two critical MongoDB/Mongoose findings and high serialize-javascript via Kite tooling. Client 9/5 → 3/2 with Router 6 high. No forced changes to Mongo or broker SDK. No release, external integration or user-isolation signoff.
+
 ## TECH02B — Vite promotion
 
 Development 2126c446707740b3aa7e94d98e531cd14b9f3537 passed verification 49565884506 and audit 49565884369. Candidate d21006e failed both verification jobs and Docker on 38 ESLint warnings. [Candidate 49571375480](https://github.com/Amonaval/zerodha-algo/actions/runs/49571375480) at f5a880227c2d627c257e6c39c44ff5bfd7d99057 passed generation, Node 26.15.0 and 24.24.0 frozen installs, 24 backend and 35 frontend tests, lint, synthetic public/private sentinels, playground exclusion, HTTP body/header/query and WebSocket proxy, Docker build and offline artifact check. Local npm 11.21.3 generation matched all 83 paths, Git blob IDs, modes and deletions including lock 8296f815f223689101915d9a53c1dd88d3011122. Used complete local files because Actions masked two test strings. No runtime dependency versions changed directly. Only the generated application delta was promoted. Revert the promotion before dependent work to restore CRA without data changes.

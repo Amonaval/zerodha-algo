@@ -86,8 +86,8 @@ const setAccessToken = (accessToken) => {
 let runtimeDemoOverride = null;
 
 // Switching to demo may force the in-memory store; switching to live never forces MongoDB on.
-const isDemoModeDb = () => runtimeDemoOverride === true ? true : kiteConfig.demoModeDb;
 const isDemoMode    = () => runtimeDemoOverride !== null ? runtimeDemoOverride : kiteConfig.demoMode;
+const isDemoModeDb = () => isDemoMode() || kiteConfig.demoModeDb;
 
 /**
  * Flip demo mode at runtime (called by the AppBar toggle).
