@@ -48,5 +48,12 @@
     "node": "^24.24.0 || ^26.15.0",
     "npm": ">=11.21.3 <12"
   },
-  "packageManager": "npm@11.21.3"
+  "packageManager": "npm@11.21.3",
+  "overrides": {
+    "kiteconnect": {
+      "mocha": {
+        "serialize-javascript": "7.1.3"
+      }
+    }
+  }
 }

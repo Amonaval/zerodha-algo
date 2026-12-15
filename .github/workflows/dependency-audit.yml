@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -58,11 +58,29 @@ jobs:
               mv "$tmp" "$report"
             done
           done
+      - name: Generate production lock SBOMs
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/equitysaar-audit"
+          npm sbom --package-lock-only --omit=dev --sbom-format=cyclonedx > "$out/root-sbom.json"
+          npm sbom --prefix client --package-lock-only --omit=dev --sbom-format=cyclonedx > "$out/client-sbom.json"
+          node -e 'for(const p of process.argv.slice(1)){const s=require(p);if(s.bomFormat!=="CycloneDX"||!Array.isArray(s.components)||!s.components.length)process.exit(1)}' "$out/root-sbom.json" "$out/client-sbom.json"
       - name: Retain validated reports
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: dependency-audit
           path: ${{ runner.temp }}/equitysaar-audit/*.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Fail on production high or critical
+        if: always()
+        run: |
+          node - "$RUNNER_TEMP/equitysaar-audit" <<'NODE'
+          const path=require('node:path');
+          for(const scope of ['root','client']){
+            const a=require(path.join(process.argv[2],scope+'-production.json'));
+            const v=a.metadata?.vulnerabilities;
+            if(a.error || !v || v.high!==0 || v.critical!==0) throw Error(scope+': unresolved high/critical production dependency finding');
+          }
+          NODE

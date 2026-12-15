@@ -1,6 +1,6 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A tooling is partial; TECH05B critical dependency fix promoted, final audit/CI pending. TECH05A is next. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A/B quality/security changes and exact dependency candidates promoted; final permanent CI, financial/browser parity and image/recovery review remain open. TECH05A/B verification is next. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.

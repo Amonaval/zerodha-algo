@@ -47,6 +47,7 @@ Use MUI Grid size objects, TextField slotProps and sx for theme-aware layout and
 ```sh
 npm run test:backend
 npm run lint --prefix client
+npm run typecheck --prefix client  # strict incremental API trust contract
 npm test --prefix client
 npm run test:proxy --prefix client  # requires free loopback ports 3000 and 5000
 npm run verify:local

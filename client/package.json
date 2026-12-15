@@ -28,7 +28,8 @@
     "test:watch": "vitest",
     "test:proxy": "node scripts/verify-proxy.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install --with-deps chromium"
+    "test:e2e:install": "playwright install --with-deps chromium",
+    "typecheck": "tsc -p tsconfig.incremental.json"
   },
   "browserslist": {
     "production": [
@@ -53,6 +54,7 @@
     "globals": "17.15.0",
     "jsdom": "31.3.0",
     "oxlint": "1.98.0",
+    "typescript": "7.0.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   },

@@ -1,0 +1,60 @@
+name: Container security evidence
+on:
+  push:
+    branches: [ds01-ds06-ui-transformation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install immutable Trivy release with pinned checksum manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://github.com/aquasecurity/trivy/releases/download/v0.77.0
+          checks=trivy_0.77.0_checksums.txt
+          archive=trivy_0.77.0_Linux-64bit.tar.gz
+          curl --fail --silent --show-error --location "$base/$checks" --output "$checks"
+          echo "8bae635124385ea8e63dfbf5308ea30df8de6326a01be38368360b67de65977a  $checks" | sha256sum --check
+          curl --fail --silent --show-error --location "$base/$archive" --output "$archive"
+          awk -v archive="$archive" '$2==archive {print}' "$checks" > trivy-selected.sha256
+          test "$(wc -l < trivy-selected.sha256)" -eq 1
+          sha256sum --check trivy-selected.sha256
+          mkdir -p "$RUNNER_TEMP/trivy-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/trivy-bin" trivy
+          "$RUNNER_TEMP/trivy-bin/trivy" --version
+      - name: Build disposable image (no publication)
+        run: docker build --tag equitysaar-security-ci .
+      - name: Scan runtime image and retain vulnerability evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/equitysaar-security"
+          mkdir -p "$out"
+          "$RUNNER_TEMP/trivy-bin/trivy" image --scanners vuln --format json --output "$out/image-vulnerabilities.json" --exit-code 0 --timeout 10m equitysaar-security-ci
+          "$RUNNER_TEMP/trivy-bin/trivy" image --format cyclonedx --output "$out/image-sbom.json" --timeout 10m equitysaar-security-ci
+          node - "$out" <<'NODE'
+          const path=require('node:path'),out=process.argv[2];
+          const report=require(path.join(out,'image-vulnerabilities.json'));
+          const sbom=require(path.join(out,'image-sbom.json'));
+          if(!Array.isArray(report.Results)||!report.Results.length||sbom.bomFormat!=='CycloneDX'||!Array.isArray(sbom.components)||!sbom.components.length)throw Error('Missing scan evidence');
+          const counts={};
+          for(const r of report.Results)for(const v of r.Vulnerabilities||[])counts[v.Severity]=(counts[v.Severity]||0)+1;
+          console.log('Image vulnerability counts:',JSON.stringify(counts));
+          if(counts.HIGH||counts.CRITICAL)throw Error('High/critical image findings require review');
+          NODE
+      - name: Retain image security reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: container-security
+          path: ${{ runner.temp }}/equitysaar-security/*.json
+          if-no-files-found: warn
+          retention-days: 14
