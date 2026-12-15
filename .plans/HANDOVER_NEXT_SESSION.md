@@ -22,3 +22,7 @@ MU00 (Medium) — architecture/migration spike; start only after confirming clos
 Keep existing .env intact. npm ci; npm ci --prefix client; npm run verify:local; npm run dev:all. Web :3000, API :5000/health. npm run broker:check prints no secrets. See DS09_BROKER_SETUP.md. Do not delete valid profile auth for troubleshooting. No broker needed for daily mode. Browser/host/restore acceptance remains required. No pilot signoff from build results.
 
 Short prompt: .product/HANDOVER.md.
+
+## Latest checkpoint — supersedes earlier pending CI statements
+QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/runs/49550301270) at 575b4729aa8afca4f818ffef94ab464bc294e9f1, Node 20.20.2/npm 10.8.2, both frozen installs passed, fail-closed syntax passed, backend 12/12 (including two harness tests), frontend 4/4, strict optimized CRA build passed. No browser or host acceptance. Root 28/client 100 advisories still require QA02S.
+MU00 source design is in .plans/MU00_ARCHITECTURE.md; next QA02S then MU01. Keep sessions to about 3–5 coherent missions, or switch sooner at architecture/security boundaries if context is crowded; record current HEAD, exact evidence, blockers, next prompt. No runtime migration or project configured.
