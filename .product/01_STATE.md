@@ -299,3 +299,5 @@ QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/r
 MU00 source design contract recorded in .plans/MU00_ARCHITECTURE.md. Supabase not configured, no runtime changes. QA02S and MU01 next; no production acceptance.
 
 QA02S evidence reviewed, no dependency versions changed; candidate generation and Node 22 runtime target prepared. MU01A foundation next; actual hosted auth remains unavailable.
+
+MU01A: isolated verified-identity middleware and early legacy runtime guard added; no Supabase SDK, real accounts, UI login or data migration. Legacy default unchanged. Nine local mock cases passed; full CI pending.

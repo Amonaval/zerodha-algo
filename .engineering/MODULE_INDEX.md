@@ -212,3 +212,6 @@ Each profile has these files:
 .plans/MU00_ARCHITECTURE.md — source-reviewed ownership, route/storage and migration contract; .github/workflows/dependency-audit.yml — branch-only full and production-only lockfile audit evidence; .plans/QA02S_DEPENDENCY_TRIAGE.md — triage instructions. No auth runtime modules added.
 
 .github/workflows/dependency-candidate.yml — generates review-only in-range dependency updates, records machine-readable delta and verifies candidate, never writes remote branch. QA02S triage records actual frozen dependency paths. CI/Docker use Node 22 target.
+
+## MU01A
+backend/config/app-auth-mode.js — fail-closed legacy runtime guard; backend/middleware/verified-identity.js — dependency-injected verified account boundary (not mounted); backend/tests/verified-identity.test.js — mock provider and guard regression tests. .plans/MU01_AUTH_FOUNDATION.md — design/verification and next steps.

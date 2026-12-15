@@ -124,3 +124,6 @@ Strict CI=true build locally and in CI; propagate syntax errors from find. No ap
 
 ## D18 — MU00 hosted ownership boundary
 Explicit legacy vs hosted mode (legacy default), hosted default-deny until each route classified, verified account UUID from Auth, request-scoped user JWT with RLS, private broker and admin stores. No global order engine, custom executable strategy or shared private broadcasts in hosted mode. Reversible offline migration with explicit consent, deterministic manifest and reconciliation. See MU00_ARCHITECTURE.md; design only.
+
+## D19 — Hosted auth foundation safety
+Do not mount incomplete hosted auth on legacy global APIs. APP_AUTH_MODE defaults to legacy and rejects supabase/unknown before startup; future separate hosted entry point needs default-deny and isolation review. No identity from request profile strings or metadata; trusted provider verified UUID only. SDK and transport integration deferred to MU01B.

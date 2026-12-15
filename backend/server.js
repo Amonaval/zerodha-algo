@@ -1,5 +1,6 @@
 const bootStarted = Date.now();
 require('dotenv').config();
+require('./config/app-auth-mode').assertLegacyRuntime();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');

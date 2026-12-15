@@ -67,3 +67,5 @@ MU00 architecture contract written in MU00_ARCHITECTURE.md; design decisions and
 
 ## QA02S and runtime compatibility checkpoint
 Audit evidence reviewed and dependency paths prioritised in QA02S_DEPENDENCY_TRIAGE.md. Candidate workflow .github/workflows/dependency-candidate.yml generates targeted in-range lock updates and verifies them; promotion only after review. Node 22 CI/Docker target replaces EOL Node 20; verify new CI, container runtime still pending. MU01A mock-only identity foundation may proceed without dependency changes; actual SDK pin/install waits on candidate review, Node 22 verification and provider config approval.
+
+MU01A source foundation implemented: see MU01_AUTH_FOUNDATION.md. Legacy mode unchanged by default; hosted startup explicitly blocked. Nine local isolated mock cases passed, full CI pending. MU01 remains partial; actual Google/email UI, SDK/project and integration not done. QA02S remediation candidate and Node22 gate remain open.
