@@ -191,3 +191,6 @@ Each profile has these files:
 
 ## Design system plan (DS00)
 `.plans/DS00_UI_UX_TRANSFORMATION.md` records the source inventory and proposed `client/src/design-system/` modules. These modules do not exist yet; App.js remains the current theme owner.
+
+## Implemented design-system modules (DS01–05)
+`client/src/design-system/theme.js` — MUI theme and palette tokens; `formatters.js` — nullable INR and percentage formatting; `components.js` — shared UI primitives; `charts.js` — Recharts theme palette; `Playground.js` — dev-only `/design-system` route with sample data. `App.js` owns persisted theme, responsive drawer and mode notice. `/health` adds operatingMode. Runtime verification pending.

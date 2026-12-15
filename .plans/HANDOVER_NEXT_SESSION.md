@@ -25,3 +25,6 @@ Doc rule: CLAUDE.md "Documentation Sync Rule". Audit basis: `DEPLOYMENT_AND_CLAU
 
 ## Current handover — 15 Dec 2026 (supersedes historical UNCOMMITTED heading)
 The prior V1 changes are present at baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. DS00 static audit complete; next DS01 High effort, see `.plans/DS00_UI_UX_TRANSFORMATION.md`. No runtime changes, tests, screenshots or deployment in DS00. Existing release verification items remain open. Retain MUI, avoid framework migration, preserve capabilities.
+
+## Current handover — DS06 static review
+Feature branch `ds01-ds06-ui-transformation` includes DS00–06 commits. Review `.plans/DS_IMPLEMENTATION_LOG.md` and `.plans/DS06_VALIDATION.md` first. Main unchanged. Build, browser visual checks and ECharts parity remain open. Do not interpret UI-level conservative Today copy as AX01 backend closure. Next: independent High-effort verification.

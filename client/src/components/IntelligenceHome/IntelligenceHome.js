@@ -128,7 +128,7 @@ function UsefulnessPrompt({ symbol }) {
 
 function AttentionItem({ item }) {
   const [open, setOpen] = useState(false);
-  const top = item.events[0] || {};
+  const top = item.events?.[0] || {};
   return (
     <Box sx={{ py: 1.25 }}>
       <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
@@ -144,7 +144,7 @@ function AttentionItem({ item }) {
           onClick={() => { if (!open) { track('attention_item_opened', { symbol: item.symbol }); track('why_clicked', { symbol: item.symbol, page: 'today' }); } setOpen(o => !o); }} sx={{ textTransform: 'none' }}>Why?</Button>
       </Box>
       <Box sx={{ pl: 3.5 }}>
-        {item.events.map(e => (
+        {(item.events || []).map(e => (
           <Box key={e.changeType} display="flex" gap={0.75} alignItems="flex-start" mt={0.5}>
             <Chip label={CHANGE_TYPE_LABEL[e.changeType] || e.changeType} size="small"
               sx={{ fontSize: '0.6rem', height: 16, bgcolor: 'action.hover', color: SIG_COLOR[e.significance] }} />
@@ -207,8 +207,7 @@ function EmptyWatchlist() {
       <CardContent>
         <Typography variant="subtitle1" fontWeight="bold" gutterBottom>Add the stocks you follow</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Each morning this page tells you which of your stocks changed in a way worth your time —
-          and which didn't need a look. Start with a few you already own or track.
+          Review reported material changes in your stocks alongside the available evidence. Start with a few you already own or track.
         </Typography>
         <Button variant="contained" onClick={() => navigate('/my-stocks')}>Add stocks</Button>
       </CardContent>
@@ -235,7 +234,7 @@ function ResearchSection({ research }) {
               <Typography fontWeight="bold">{r.symbol}</Typography>
               <Chip label={`Research priority ${r.score}`} size="small" variant="outlined" sx={{ fontSize: '0.65rem' }} />
             </Box>
-            {r.reasons.map((reason, j) => (
+            {(r.reasons || []).map((reason, j) => (
               <Typography key={j} variant="caption" color="text.secondary" display="block">{reason}</Typography>
             ))}
           </Box>

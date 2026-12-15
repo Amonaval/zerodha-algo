@@ -5,7 +5,8 @@ export const tokens = {
   dark: { canvas: '#10151d', surface: '#171e28', text: '#e5ebf3', muted: '#a5b1c2', border: '#303b49', accent: '#8bb4ff', positive: '#69d5a0', negative: '#ff8993', attention: '#f0be69' },
 };
 export function createAlgoTheme(mode = 'dark') {
-  const t = tokens[mode] || tokens.dark;
+  mode = mode === 'light' ? 'light' : 'dark';
+  const t = tokens[mode];
   const selected = alpha(t.accent, mode === 'dark' ? 0.15 : 0.09);
   return createTheme({
     palette: { mode, primary: { main: t.accent }, secondary: { main: t.muted },

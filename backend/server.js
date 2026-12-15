@@ -161,6 +161,8 @@ app.use('/api', require('./routes/access.routes')); // /api/access/signup, /api/
 app.get('/health', (req, res) => {
   const { isDemoMode: demo } = require('./config/kite.config');
   let snapshot = null;
+  let operatingMode = 'unknown';
+  try { operatingMode = demo() ? 'demo' : require('./config/kite.config').getKiteInstance() ? 'kite' : 'brokerless'; } catch (_) { /* mode discovery must not break health */ }
   try {
     const snap = require('./services/snapshot.service').getLatest();
     if (snap) snapshot = { date: snap.date, generatedAt: snap.generatedAt, symbols: Object.keys(snap.symbols || {}).length, failed: (snap.failed || []).length };
@@ -169,7 +171,7 @@ app.get('/health', (req, res) => {
     status: 'OK',
     timestamp: new Date().toISOString(),
     mode: demo() ? 'demo' : 'live',
-    operatingMode: demo() ? 'demo' : require('./config/kite.config').getKiteInstance() ? 'kite' : 'brokerless',
+    operatingMode,
     profileAuth: require('./middleware/profile-auth').enabled(),
     snapshot,
     tickerConnected: tickerService.isConnected()

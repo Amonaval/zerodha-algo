@@ -271,3 +271,6 @@ This completes the full product loop.
 
 ## Active priority override (15 Dec 2026)
 DS00 static audit complete; **next DS01 (High effort)** — capture visual baseline, MUI theme/tokens, shared components and playground. Follow DS02–05 in `.plans/DS00_UI_UX_TRANSFORMATION.md`. AX01 must be coordinated with DS03; all reliability gates remain mandatory before pilot. Older V1 deployment-next instructions below/above are superseded in sequence only.
+
+## Current next gate (15 Dec 2026)
+DS01–05 source implementation and DS06 static review are committed on `ds01-ds06-ui-transformation`. Run the independent verification in `.plans/DS06_VALIDATION.md` (High effort), fix defects and verify before merge. ECharts migration and runtime visual validation still open. Then AX01–05 before pilot. This supersedes the DS01-next note.

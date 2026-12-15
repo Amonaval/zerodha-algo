@@ -197,3 +197,6 @@ The scanner now has a background watch mode:
 
 ## UI transformation (DS00, 15 Dec 2026)
 Retain MUI; improve product-owned theme, typography, layout, shared financial components and chart consistency. Active plan: `.plans/DS00_UI_UX_TRANSFORMATION.md`. Next DS01 foundation and visual baseline, then DS02–05; correctness, security, persistence and analytics remain pilot gates. One commit per mission. No runtime changes in DS00.
+
+## DS01–06 implementation status (15 Dec 2026)
+MUI theme and shared primitives are now under `client/src/design-system/`, with responsive shell and page updates. Branch `ds01-ds06-ui-transformation`; review `.plans/DS_IMPLEMENTATION_LOG.md` and `.plans/DS06_VALIDATION.md`. ECharts and packaged Inter deferred; runtime acceptance pending. Do not release or merge without verification. AX01–05 remain pre-pilot gates.

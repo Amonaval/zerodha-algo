@@ -272,3 +272,6 @@ Plan: `.plans/V1_EXECUTION_PLAN.md`. Goal: daily stock-intelligence for 20–50 
 
 ## DS00 design audit (15 Dec 2026)
 Static frontend inventory complete; visual/runtime baseline pending. MUI retained; ECharts proposed after parity checks. No UI implementation yet. See `.plans/DS00_UI_UX_TRANSFORMATION.md` for evidence and closure gates.
+
+## DS01–06 implementation (15 Dec 2026)
+Source-level UI changes pushed on feature branch: responsive nav, light/dark themes, shared components, Today/watchlist, Discover/portfolio and advanced screens. Runtime and visual signoff pending; existing chart engines retained. No deployment or financial calculation redesign. See `.plans/DS06_VALIDATION.md`.

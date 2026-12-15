@@ -1060,3 +1060,6 @@ API: `GET /api/paper/portfolio`, `POST /api/paper/trades`, `PUT /api/paper/trade
 **Freshness:** Today shows a yellow 'Data delayed' banner when the newest daily close is 3+ weekdays old or a refresh failed for your stocks. Daily state uses completed closes only (today's forming candle is dropped before 16:00 IST).
 
 **Usage events (new):** `my_stocks_opened`, `attention_item_opened`, `return_session`, `attention_useful_yes/no`, `would_have_noticed_yes/no` (the 'Was this useful?' prompt inside an opened attention item). `telegram_linked` is whitelisted but not emitted yet (see handover).
+
+## Updated interface (DS01–05; feature branch, pending acceptance)
+Use the menu button to expand/collapse the desktop sidebar or open mobile navigation; the theme icon switches light/dark mode and persists locally. Today prioritises your watched stocks and distinguishes reported events from unverified coverage; My Stocks preserves add/remove and Why? details. Tables can scroll horizontally on small screens. Advanced tools remain reachable. Daily-data mode may not support scanner/radar/alerts. Development-only `/design-system` shows sample UI components, not live market data. See `.plans/DS06_VALIDATION.md` for pending checks.

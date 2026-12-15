@@ -231,9 +231,10 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Router>
+        <Box component="a" href="#main-content" sx={{ position: "fixed", top: 8, left: 8, p: 1, bgcolor: "background.paper", zIndex: 2000, transform: "translateY(-150%)", "&:focus": { transform: "none" } }}>Skip to content</Box>
         <Box sx={{ display: 'flex' }}>
           <AppBar position="fixed" sx={{ zIndex: t => mobile ? t.zIndex.appBar : t.zIndex.drawer + 1 }}>
-            <Toolbar disableGutters sx={{ px: { xs: 1.5, sm: 2.5 }, gap: 1, minHeight: 60 }}>
+            <Toolbar disableGutters sx={{ px: { xs: 1.5, sm: 2.5 }, gap: 1, minHeight: 64 }}>
               <IconButton aria-label={mobile ? 'Open navigation' : rail ? 'Expand navigation' : 'Collapse navigation'} onClick={mobile ? () => setMobileOpen(true) : toggleRail}>
                 {mobile || rail ? <MenuIcon /> : <ChevronLeft />}
               </IconButton>
@@ -242,7 +243,7 @@ function App() {
                 <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
               <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
-                <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked} onClick={modeConfirmed && !modeLocked ? toggleDemoMode : undefined} /></span>
+                <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked} onClick={modeConfirmed && !modeLocked ? toggleDemoMode : undefined} /></span>
               </Tooltip>
               {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
@@ -252,7 +253,7 @@ function App() {
           </AppBar>
           <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
             sx={{ width: mobile ? 0 : drawerWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' } }}>
-            {!mobile && <Toolbar />}
+            {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">Algo-X</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
               {!rail && <Typography variant="caption" color="text.secondary" sx={{ px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
@@ -281,8 +282,8 @@ function App() {
               </List>
             </Box>
           </Drawer>
-          <Box component="main" id="main-content" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
-            <Toolbar />
+          <Box component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
+            <Toolbar sx={{ minHeight: 64 }} />
             <Container maxWidth="xl" disableGutters>
               <MarketModeNotice mode={operatingMode} />
               <PageHelp />
