@@ -1,0 +1,56 @@
+'use strict';
+// Approved operator-supplied EOD observations only. No network, legacy profiles or broker tokens.
+const fs=require('node:fs/promises');
+const MAX_BYTES=2*1024*1024;
+const SYMBOL=/^[A-Z0-9&-]{1,20}$/;
+const INDEXES=new Set(['NIFTY50','NIFTYMIDCAP100','NIFTYSMALLCAP100']);
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const price=v=>typeof v==='string'&&/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(v)&&Number(v)>0&&Number(v)<=100000000;
+const istDate=now=>new Date(now+19800000).toISOString().slice(0,10);
+function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
+  if(!raw||raw.synthetic!==synthetic||typeof raw.source!=='string'||!/^[A-Za-z0-9 ._-]{1,80}$/.test(raw.source)||
+    !validDate(raw.session)||!validDate(raw.previousSession)||raw.previousSession>=raw.session||raw.session>istDate(now)||
+    !validDate(raw.expectedSession)||raw.expectedSession<raw.session||raw.expectedSession>istDate(now)||
+    !Array.isArray(raw.stocks)||raw.stocks.length>5000||!Array.isArray(raw.indices)||raw.indices.length>3)throw new Error('invalid snapshot');
+  // A supplied session is an operator assertion, not an exchange calendar.
+  // Never accept same-day completed close before 16:00 IST.
+  const ist=new Date(now+19800000);
+  if(!synthetic&&raw.session===istDate(now)&&ist.getUTCHours()<16)throw new Error('incomplete close');
+  const sanitize=(rows,validKey)=>{
+    const seen=new Set();
+    return rows.map(row=>{
+      if(!row||!validKey(row.symbol)||seen.has(row.symbol)||!price(row.close)||
+        (row.previousClose!==null&&!price(row.previousClose))||typeof row.comparable!=='boolean')throw new Error('invalid observation');
+      seen.add(row.symbol);
+      return {symbol:row.symbol,close:row.close,previousClose:row.comparable?row.previousClose:null,comparable:row.comparable&&row.previousClose!==null};
+    });
+  };
+  const stocks=sanitize(raw.stocks,s=>typeof s==='string'&&SYMBOL.test(s)),indices=sanitize(raw.indices,s=>INDEXES.has(s));
+  // Calendar/rights are not inferred. Treat aged bundles as historical regardless of asserted session.
+  const ageDays=(Date.parse(istDate(now))-Date.parse(raw.session))/86400000;
+  const stale=raw.session!==raw.expectedSession||ageDays>3;
+  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices};
+}
+function project(snapshot,symbols){
+  const wanted=new Set(symbols);
+  return {...snapshot,stocks:snapshot.stocks.filter(row=>wanted.has(row.symbol))};
+}
+function configureMarketPreview(env){
+  if(env.HOSTED_EOD_FILE===undefined&&!env.HOSTED_EOD_APPROVED_ACK)return null;
+  if(env.HOSTED_EOD_APPROVED_ACK!=='true'||!env.HOSTED_EOD_FILE||env.NODE_ENV==='production')throw new Error('Approved local EOD file requires explicit rights acknowledgement and non-production mode');
+  const file=env.HOSTED_EOD_FILE;
+  return Object.freeze({async read(symbols){
+    let handle;
+    try{
+      handle=await fs.open(file,'r');
+      const info=await handle.stat();
+      if(!info.isFile()||info.size>MAX_BYTES||info.size===0)return null;
+      const buffer=Buffer.alloc(info.size+1);
+      const {bytesRead}=await handle.read(buffer,0,buffer.length,0);
+      if(bytesRead!==info.size)return null;
+      const raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,bytesRead)));
+      return project(validateSnapshot(raw),symbols);
+    }catch{return null;}finally{if(handle)await handle.close().catch(()=>{});}
+  }});
+}
+module.exports={validateSnapshot,project,configureMarketPreview};

@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## VALUE01 — market and portfolio pulse source
+Local approved EOD JSON reader (bounded, no network, explicit rights acknowledgement, non-production only), account-scoped projection, synthetic fixture only in isolated runner. Comparable close pairs, source/session labels, stale/missing fail closed, exact fixed-point constant-quantity portfolio movement and coverage, three largest moves and index strip. Full portfolio aggregate withheld for incomplete coverage. No claim of actual returns, automatic data feed or verified exchange calendar. Added server, HTTP and client regression tests; CI pending. No real provider calls or cloud changes.
+
 ## VALUE00 — roadmap reset and DS13A browser recovery
 DS13A 451e4a4 application run 49637401677 failed browser (13/14 passed): ambiguous Track WIPRO accessible name after Today action added; exact match fixes test without removing either workflow. Node 24/26, RLS, container build, dependency 49637401558 and image security 49637401698 passed. New CI pending. Daily-value priority VALUE01–04 established in roadmap, with approval gates unchanged.
 

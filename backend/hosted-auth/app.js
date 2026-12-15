@@ -14,7 +14,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -157,7 +157,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
         return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
           codes.has(error?.code) ? error.code : 'storage_unavailable');
       }
-    })), brokerPreview, adminPreview);
+    })), brokerPreview, adminPreview, marketPreview);
   // Admin preview is separately authorised and never receives a portfolio repository.
   // The real account entry does not inject this synthetic service.
   if (workspaceRepository && adminPreview) app.get('/api/account/admin', available, (req,res) =>

@@ -33,7 +33,7 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   const list=today.getByRole('list',{name:'Personal stock review list'});
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('listitem').first()).toContainText('INFY');
-  await expect(today.getByText('0 / 3',{exact:true})).toBeVisible();
+  await expect(today.getByText('3 / 3',{exact:true})).toBeVisible();
   await today.getByRole('button',{name:'Not followed',exact:true}).click();
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await today.getByRole('button',{name:'Track INFY from Today'}).click();

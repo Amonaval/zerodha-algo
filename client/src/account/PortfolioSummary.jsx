@@ -2,7 +2,7 @@ import { Alert, Box, LinearProgress, Paper, Stack, Table, TableBody, TableCell, 
 import { allocation, rupees, summarizePortfolio } from './portfolioSummary';
 
 const percent = value => value===null?'—':value.toFixed(2)+'%';
-export default function PortfolioSummary({holdings,watchlist}) {
+export default function PortfolioSummary({holdings,watchlist,market}) {
   const summary=summarizePortfolio(holdings,watchlist);
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
     <Typography variant="h2">Portfolio intelligence</Typography>
@@ -22,6 +22,6 @@ export default function PortfolioSummary({holdings,watchlist}) {
       </>}
       {!summary.rows.length&&<Typography color="text.secondary">Add holdings to see your recorded cost and concentration.</Typography>}
     </>}
-    <Alert severity="info">Market price coverage is unavailable in this account workspace. Current market value, market-weight allocation, daily change and unrealised P&amp;L are not calculated. Broker preview is separate and is not added to these totals.</Alert>
+    <Alert severity="info">{market?'See Today for supplied close comparisons and coverage.':'Market price coverage is unavailable in this account workspace.'} This panel calculates acquisition cost only, not market-weight allocation or unrealised P&amp;L. Broker preview is separate and is not added to these totals.</Alert>
   </Stack></Paper>;
 }

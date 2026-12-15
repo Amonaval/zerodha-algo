@@ -1,0 +1,29 @@
+import { units, rupees } from './portfolioSummary';
+const signed=(value,format)=>value<0n?'−'+format(-value):value>0n?'+'+format(value):format(0n);
+export const signedMoney=value=>signed(value,rupees);
+export const pct=(change,base)=>base>0n?Number((change<0n?-1n:1n)*((change<0n?-change:change)*10000n+base/2n)/base)/100:null;
+export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
+export function buildPulse(holdings,brief,market){
+  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,rows:[],indices:[],ownedCovered:0,ownedTotal:holdings.length,change:null,value:null,returnPct:null};
+  if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
+  const observations=new Map(market.stocks.map(row=>[row.symbol,row]));
+  const parse=row=>{
+    const close=units(row?.close),previous=units(row?.previousClose);
+    if(close===null||previous===null||row.comparable!==true)return null;
+    return {close,previous,changePct:pct(close-previous,previous)};
+  };
+  const rows=brief.rows.flatMap(row=>{
+    const observation=observations.get(row.symbol),values=parse(observation);
+    return values?[{...row,...values}]:[];
+  });
+  let value=0n,prior=0n,ownedCovered=0;
+  for(const holding of holdings){
+    const row=rows.find(x=>x.symbol===holding.symbol),q=units(holding.quantity);
+    if(!row||q===null)continue;
+    value+=q*row.close;prior+=q*row.previous;ownedCovered++;
+  }
+  const complete=holdings.length>0&&ownedCovered===holdings.length;
+  const indices=market.indices.flatMap(row=>{const values=parse(row);return values?[{symbol:row.symbol,...values}]:[];});
+  return {available:true,covered:rows.length,total:brief.uniqueCount,rows,indices,ownedCovered,ownedTotal:holdings.length,
+    value:complete?value:null,change:complete?value-prior:null,returnPct:complete?pct(value-prior,prior):null};
+}

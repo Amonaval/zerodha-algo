@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { createHostedAuthApp } = require('../hosted-auth/app');
 const { createWorkspaceFixture } = require('./fixtures/workspace-fixture');
-async function setup(t, brokerPreview = null, adminPreview = null) {
+async function setup(t, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const fixture = createWorkspaceFixture();
   const server = createServer();
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview, adminPreview }));
+  server.on('request',createHostedAuthApp({ origin, provider:fixture.provider, workspaceRepository:fixture.repository, brokerPreview, adminPreview, marketPreview }));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const call = (path, identity, body, extra={}, redirect='follow') => fetch(origin + path,{
     redirect,
@@ -157,4 +157,16 @@ test('admin preview is explicitly injected, subject-bound, read-only and exclude
 test('admin endpoint is absent unless explicitly injected',async t=>{
   const f=await setup(t),a=await f.login(f.users[0].email);
   assert.equal((await f.call('/api/account/admin',a)).status,404);
+});
+
+test('shared observations project only the verified workspace universe; never fetch private data from another user',async t=>{
+  const {createMarketFixture}=require('./fixtures/market-fixture');
+  const f=await setup(t,null,null,createMarketFixture()),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  await f.call(base+'/holdings/add',a,holding);
+  await f.call(base+'/watchlist/add',b,{symbol:'TCS'});
+  const alice=await (await f.call(base,a)).json(),bob=await (await f.call(base,b)).json();
+  assert.deepEqual(alice.market.stocks.map(row=>row.symbol),['INFY']);
+  assert.deepEqual(bob.market.stocks.map(row=>row.symbol),['TCS']);
+  assert.equal(alice.market.synthetic,true);
+  assert.equal((await f.call(base+'?symbol=INFY',b)).status,400);
 });

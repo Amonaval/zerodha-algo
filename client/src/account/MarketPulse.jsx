@@ -1,0 +1,23 @@
+import { Alert, Box, Stack, Typography } from '@mui/material';
+import { signedMoney,signedPct } from './marketPulse';
+import { rupees } from './portfolioSummary';
+const names={NIFTY50:'Nifty 50',NIFTYMIDCAP100:'Nifty Midcap 100',NIFTYSMALLCAP100:'Nifty Smallcap 100'};
+const tone=value=>value>0?'success.main':value<0?'error.main':'text.primary';
+export default function MarketPulse({pulse,market}){
+  if(!market)return <Alert severity="info">Market observations are unavailable. No daily change, price alerts, material events or buy/sell signals have been evaluated.</Alert>;
+  if(!pulse.available)return <Alert severity="warning">Market comparison unavailable or historical. Last supplied close: {market.session}. No daily movement inferred.</Alert>;
+  const movers=[...pulse.rows].sort((a,b)=>Math.abs(b.changePct)-Math.abs(a.changePct)||a.symbol.localeCompare(b.symbol)).slice(0,3);
+  return <Stack spacing={1.5} component="section" aria-label="Daily market and portfolio pulse">
+    <Typography fontWeight={700}>Market pulse</Typography>
+    <Typography variant="caption" color="text.secondary">{market.synthetic?'Synthetic demo · ':''}{market.source} · Close {market.session} vs {market.previousSession} · Operator-supplied sessions, not live quotes</Typography>
+    <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1}}>
+      {Object.entries(names).map(([key,name])=>{const row=pulse.indices.find(x=>x.symbol===key);return <Box key={key} sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}><Typography variant="caption">{name}</Typography><Typography fontWeight={700} color={tone(row?.changePct)}>{row?signedPct(row.changePct):'Unavailable'}</Typography></Box>;})}
+    </Box>
+    <Box sx={{border:1,borderColor:'divider',borderRadius:1,p:2}}>
+      <Typography fontWeight={600}>Your saved holdings at the supplied close</Typography>
+      {pulse.value!==null?<><Typography variant="h3" sx={{overflowWrap:'anywhere'}}>{rupees(pulse.value)}</Typography><Typography fontWeight={600} color={tone(pulse.returnPct)}>{signedMoney(pulse.change)} ({signedPct(pulse.returnPct)}) close-to-close</Typography></>:<Typography color="text.secondary">Portfolio movement unavailable — {pulse.ownedCovered}/{pulse.ownedTotal} holdings comparable.</Typography>}
+      <Typography variant="caption" color="text.secondary">Current saved quantities held constant at both closes; not actual account returns, trade history or live P&amp;L.</Typography>
+    </Box>
+    {movers.length>0&&<Stack spacing={.5}><Typography fontWeight={600}>Largest observed moves</Typography>{movers.map(row=><Stack key={row.symbol} direction="row" justifyContent="space-between"><Typography variant="body2">{row.symbol} · {row.owned?'Owned':'Watchlist'}</Typography><Typography variant="body2" color={tone(row.changePct)}>{signedPct(row.changePct)}</Typography></Stack>)}</Stack>}
+  </Stack>;
+}

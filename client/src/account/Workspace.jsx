@@ -116,19 +116,19 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         </Stack>
         <Typography variant="h1">Your research workspace</Typography>
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
-        <Alert severity="info">Development workspace. Live market observations and legacy data import are not enabled here. Multi-user broker connection remains approval-gated.</Alert>
+        <Alert severity="info">Development workspace. Market observations depend on a separately approved EOD source; legacy data import is not enabled. Multi-user broker connection remains approval-gated.</Alert>
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         <Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>
         {!data && !error && <CircularProgress size={28} aria-label="Loading workspace"/>}
         {data && <>
-          <TodayBrief holdings={data.holdings} watchlist={data.watchlist} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
+          <TodayBrief holdings={data.holdings} watchlist={data.watchlist} market={data.market} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
           <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'1fr 1fr'},gap:2}}>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Holdings</Typography><Typography variant="h3">{data.holdings.length}</Typography></Paper>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Tracked stocks</Typography><Typography variant="h3">{data.watchlist.length}</Typography></Paper>
           </Box>
           {data.adminAccess===true&&<AdminPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>}
-          <PortfolioSummary holdings={data.holdings} watchlist={data.watchlist}/>
+          <PortfolioSummary holdings={data.holdings} watchlist={data.watchlist} market={data.market}/>
           <BrokerPreview workspaceHoldings={data.holdings} api={api} session={session} onSessionLost={onSessionLost} disabled={disabled} status={data.brokerStatus} onRefresh={refresh} onStatusChange={result=>{invalidate();setData(old=>old?{...old,brokerStatus:result}:old);}}/>
           <Paper id="account-holdings" variant="outlined" sx={{p:{xs:2,sm:3}}}>
             <Stack spacing={2}>

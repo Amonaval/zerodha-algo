@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { buildToday } from './todayBrief';
+import {buildPulse} from './marketPulse';
+import MarketPulse from './MarketPulse';
 
 const filters=[['all','All stocks'],['owned','Holdings only'],['untracked','Not followed'],['watch','Watchlist only']];
 const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:'Saved holding (source unknown)',watchlist:'Saved watchlist'};
 function matches(row,filter){
   return filter==='all'||(filter==='owned'&&row.owned)||(filter==='untracked'&&row.owned&&!row.tracked)||(filter==='watch'&&!row.owned);
 }
-export default function TodayBrief({holdings,watchlist,receivedAt,disabled,onTrack}){
+export default function TodayBrief({holdings,watchlist,market,receivedAt,disabled,onTrack}){
   const [filter,setFilter]=useState('all');
   const [expanded,setExpanded]=useState(false);
   const brief=buildToday(holdings,watchlist);
+  const pulse=buildPulse(holdings,brief,market);
   const rows=brief.available?brief.rows.filter(row=>matches(row,filter)):[];
   const shown=expanded?rows:rows.slice(0,6);
   const loaded=Number.isFinite(receivedAt)?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(receivedAt):null;
@@ -22,12 +25,12 @@ export default function TodayBrief({holdings,watchlist,receivedAt,disabled,onTra
       </Stack>
       <Typography color="text.secondary">Your personal research briefing from the stocks you own and follow.</Typography>
       {loaded&&<Typography variant="caption" color="text.secondary">Workspace loaded on this device: {loaded} IST. Not a market-data timestamp.</Typography>}
-      <Alert severity="info">Market observations are unavailable. No daily change, price alerts, material events or buy/sell signals have been evaluated.</Alert>
+      <MarketPulse pulse={pulse} market={market}/>
       {!brief.available?<Alert severity="warning">Saved records need review before your briefing can be calculated.</Alert>:<>
         <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:2}}>
           <Box><Typography variant="body2" color="text.secondary">Unique stocks in your universe</Typography><Typography variant="h3">{brief.uniqueCount}</Typography><Typography variant="caption">{brief.holdingCount} owned · {brief.watchOnlyCount} watchlist only</Typography></Box>
           <Box><Typography variant="body2" color="text.secondary">Owned stocks followed</Typography><Typography variant="h3">{brief.trackedHoldingCount} / {brief.holdingCount}</Typography><Typography variant="caption">{brief.untrackedCount} owned stocks not followed</Typography></Box>
-          <Box><Typography variant="body2" color="text.secondary">Market observation coverage</Typography><Typography variant="h3">0 / {brief.uniqueCount}</Typography><Typography variant="caption">No verified price or daily signal source</Typography></Box>
+          <Box><Typography variant="body2" color="text.secondary">Market observation coverage</Typography><Typography variant="h3">{pulse.covered} / {brief.uniqueCount}</Typography><Typography variant="caption">Comparable close pairs</Typography></Box>
         </Box>
         {brief.uniqueCount===0?<Stack spacing={1}>
           <Typography fontWeight={600}>Start your personal briefing</Typography>

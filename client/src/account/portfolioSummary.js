@@ -1,6 +1,6 @@
 // Workspace acquisition-cost analytics, not live valuation or tax-lot accounting.
 // Inputs follow the server's exact decimal-string contract (four places).
-function units(value) {
+export function units(value) {
   if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(value)) return null;
   const [whole, fraction = ''] = value.split('.');
   const result = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'));

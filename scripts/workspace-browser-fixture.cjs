@@ -5,5 +5,6 @@ const { createWorkspaceFixture } = require('../backend/tests/fixtures/workspace-
 const { provider, repository } = createWorkspaceFixture();
 const { createBrokerPreview } = require('../backend/broker-preview/session');
 const {createAdminFixture}=require('../backend/tests/fixtures/admin-fixture');
+const {createMarketFixture}=require('../backend/tests/fixtures/market-fixture');
 const origin = 'http://127.0.0.1:5191';
-createHostedAuthApp({ origin, provider, workspaceRepository: repository, brokerPreview: createBrokerPreview(), adminPreview:createAdminFixture() }).listen(5191,'127.0.0.1',()=>console.info('Synthetic workspace fixture: '+origin+'/account (data resets on restart)'));
+createHostedAuthApp({ origin, provider, workspaceRepository: repository, brokerPreview: createBrokerPreview(), adminPreview:createAdminFixture(), marketPreview:createMarketFixture() }).listen(5191,'127.0.0.1',()=>console.info('Synthetic workspace fixture: '+origin+'/account (data resets on restart)'));
