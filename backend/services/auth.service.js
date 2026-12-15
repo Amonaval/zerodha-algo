@@ -81,10 +81,8 @@ class AuthService {
       return {
         success: true,
         data: {
-          access_token: response.access_token,
           user_id: response.user_id,
-          user_name: response.user_name,
-          checksum: checksum
+          user_name: response.user_name
         }
       };
 

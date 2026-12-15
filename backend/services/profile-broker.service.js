@@ -1,0 +1,98 @@
+// Isolated, read-only Kite session store. Never install a profile token into the
+// legacy global Kite instance. Enable only after a registered HTTPS callback and
+// the broker's application approval. The encryption key is not in the data volume.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { KiteConnect } = require('kiteconnect');
+const root = path.join(__dirname, '../../data/broker-sessions');
+const pending = new Map();
+const MAX_AGE = 10 * 60 * 1000;
+function settings() {
+  const apiKey = process.env.PROFILE_KITE_API_KEY;
+  const secret = process.env.PROFILE_KITE_API_SECRET;
+  const hex = process.env.BROKER_SESSION_KEY || '';
+  if (process.env.ENABLE_PROFILE_BROKER !== 'true' || !apiKey || !secret || !/^[0-9a-f]{64}$/i.test(hex)) return null;
+  try {
+    const app = new URL(process.env.PUBLIC_APP_ORIGIN);
+    if (app.username || app.password || app.pathname !== '/' || app.search || app.hash) return null;
+    const local = process.env.NODE_ENV !== 'production' && ['localhost','127.0.0.1'].includes(app.hostname);
+    if (app.protocol !== 'https:' && !(local && app.protocol === 'http:')) return null;
+    return { apiKey, secret, key: Buffer.from(hex,'hex'), origin: app.origin, secure: app.protocol === 'https:' };
+  } catch (_) { return null; }
+}
+function file(profile) {
+  if (!/^[a-z0-9_-]{1,30}$/i.test(profile)) throw new Error('Invalid profile');
+  return path.join(root, profile + '.json');
+}
+function seal(profile, value, key) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(profile));
+  const data = Buffer.concat([cipher.update(JSON.stringify(value),'utf8'),cipher.final()]);
+  return { iv: iv.toString('hex'), tag: cipher.getAuthTag().toString('hex'), data: data.toString('base64') };
+}
+function unseal(profile, envelope, key) {
+  const decipher = crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(envelope.iv,'hex'));
+  decipher.setAAD(Buffer.from(profile));
+  decipher.setAuthTag(Buffer.from(envelope.tag,'hex'));
+  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(envelope.data,'base64')),decipher.final()]).toString('utf8'));
+}
+function expiry(now = Date.now()) {
+  const ist = new Date(now + 19800000);
+  return Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate()+1,0,30);
+}
+function read(profile, cfg) {
+  try {
+    const s = unseal(profile,JSON.parse(fs.readFileSync(file(profile),'utf8')),cfg.key);
+    if (s.expiresAt <= Date.now()) { fs.rmSync(file(profile),{force:true}); return null; }
+    return s;
+  } catch (_) { return null; }
+}
+function save(profile, value, cfg) {
+  fs.mkdirSync(root,{recursive:true,mode:0o700});
+  const dest = file(profile), tmp = dest + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';
+  try { fs.writeFileSync(tmp,JSON.stringify(seal(profile,value,cfg.key)),{mode:0o600,flag:'wx'}); fs.renameSync(tmp,dest); }
+  finally { fs.rmSync(tmp,{force:true}); }
+}
+function start(profile, profileToken, cfg) {
+  for (const [key,p] of pending) if (p.expires <= Date.now() || p.profile === profile) pending.delete(key);
+  if (pending.size >= 200) throw new Error('Connection queue busy');
+  const state = crypto.randomBytes(32).toString('hex');
+  pending.set(state,{profile,profileToken,expires:Date.now()+MAX_AGE});
+  const url = new URL('https://kite.zerodha.com/connect/login');
+  url.searchParams.set('v','3'); url.searchParams.set('api_key',cfg.apiKey);
+  url.searchParams.set('redirect_params',new URLSearchParams({state}).toString());
+  return {state,url:url.toString()};
+}
+function consume(state, cookie) {
+  if (typeof state !== 'string' || !/^[0-9a-f]{64}$/.test(state) || cookie !== state) return null;
+  const p = pending.get(state);
+  pending.delete(state);
+  return p && p.expires > Date.now() ? p : null;
+}
+function client(cfg,token) {
+  const kite = new KiteConnect({api_key:cfg.apiKey,debug:false,timeout:10000});
+  if (token) kite.setAccessToken(token);
+  return kite;
+}
+async function exchange(profile, requestToken, cfg) {
+  const s = await client(cfg).generateSession(requestToken,cfg.secret);
+  if (!s?.access_token || !s.user_id) throw new Error('Invalid broker response');
+  save(profile,{token:s.access_token,userId:s.user_id,expiresAt:expiry(),connectedAt:Date.now()},cfg);
+}
+function status(profile,cfg) {
+  const s = cfg && read(profile,cfg);
+  return s ? {state:'saved',expiresAt:s.expiresAt,connectedAt:s.connectedAt} : {state:'disconnected'};
+}
+async function holdings(profile,cfg) {
+  const s = read(profile,cfg); if (!s) throw new Error('Reconnect Zerodha');
+  const rows = await client(cfg,s.token).getHoldings();
+  return rows.map(r=>({symbol:r.tradingsymbol,exchange:r.exchange,quantity:r.quantity,t1Quantity:r.t1_quantity,averagePrice:r.average_price,lastPrice:r.last_price}));
+}
+async function disconnect(profile,cfg) {
+  const s = read(profile,cfg);
+  if (s) await client(cfg,s.token).invalidateAccessToken();
+  fs.rmSync(file(profile),{force:true});
+}
+module.exports = {settings,start,consume,exchange,status,holdings,disconnect,seal,unseal,expiry};

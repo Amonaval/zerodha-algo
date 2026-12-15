@@ -28,7 +28,9 @@ exports.setMode = (req, res) => {
   // Drop every cache / feed that was built in the previous mode.
   const { tickerService, scannerService, heatmapService } = req.app.locals;
   try {
-    tickerService?.switchMode();
+    if (enabled || process.env.ENABLE_LEGACY_BROKER === 'true') tickerService?.switchMode();
+    else tickerService?.disconnect();
+    req.app.locals.applyMarketPolicy?.();
     scannerService?.switchMode();
     require('../services/opportunity.service')._cache = null;
     require('../services/evidence.service')._cache.clear();

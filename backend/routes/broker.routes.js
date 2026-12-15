@@ -1,0 +1,54 @@
+const express = require('express');
+const router = express.Router();
+const broker = require('../services/profile-broker.service');
+const profiles = require('../middleware/profile-auth');
+const {isOwner} = require('../middleware/owner-auth');
+const logger = require('../utils/logger');
+const safeError = require('../utils/safe-error');
+const cookieName = 'broker_state';
+const cookiePath = '/api/broker/callback';
+const cookieOptions = cfg => ({httpOnly:true,secure:cfg.secure,sameSite:'lax',path:cookiePath});
+router.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('Referrer-Policy','no-referrer');next();});
+function profile(req,res,next) {
+  const name = req.get('x-profile'), token = req.get('x-profile-token');
+  if (!name || !profiles.verify(name,token)) return res.status(401).json({success:false,error:'Sign in with a verified app profile first'});
+  req.brokerProfile=name;
+  next();
+}
+function allowed(req) { return Boolean(broker.settings()) && (isOwner(req) || process.env.ENABLE_MULTI_PROFILE_BROKER === 'true'); }
+router.get('/status',profile,(req,res)=>{
+  const enabled=allowed(req);
+  res.json({success:true,enabled,...(enabled?broker.status(req.brokerProfile,broker.settings()):{state:'unavailable'})});
+});
+router.post('/connect',profile,(req,res)=>{
+  if (!allowed(req)) return res.status(403).json({success:false,error:'Broker connection is not enabled for this profile'});
+  try {
+    const cfg=broker.settings(), flow=broker.start(req.brokerProfile,req.get('x-profile-token'),cfg);
+    res.cookie(cookieName,flow.state,{...cookieOptions(cfg),maxAge:600000});
+    res.json({success:true,loginUrl:flow.url});
+  } catch (_) { res.status(503).json({success:false,error:'Unable to start connection'}); }
+});
+router.get('/callback',async(req,res)=>{
+  const cfg=broker.settings();
+  if (!cfg) return res.status(503).send('Broker connection unavailable');
+  const finish = result=>res.redirect(303,cfg.origin+'/?broker='+result);
+  const cookie=(req.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+  res.clearCookie(cookieName,cookieOptions(cfg));
+  const state = typeof req.query.state==='string' ? req.query.state : typeof req.query.redirect_params==='string' ? new URLSearchParams(req.query.redirect_params).get('state') : null;
+  const flow=broker.consume(state,cookie);
+  if (!flow || !profiles.verify(flow.profile,flow.profileToken) || (process.env.ENABLE_MULTI_PROFILE_BROKER!=='true' && flow.profile!==process.env.OWNER_PROFILE)) return finish('invalid');
+  if (typeof req.query.request_token!=='string' || !req.query.request_token || req.query.request_token.length>2048) return finish('cancelled');
+  try { await broker.exchange(flow.profile,req.query.request_token,cfg); return finish('connected'); }
+  catch (error) { logger.warn('Broker exchange failed:',safeError(error)); return finish('failed'); }
+});
+router.get('/holdings',profile,async(req,res)=>{
+  if (!allowed(req)) return res.status(403).json({success:false,error:'Broker connection unavailable'});
+  try { res.json({success:true,data:await broker.holdings(req.brokerProfile,broker.settings())}); }
+  catch (_) { res.status(503).json({success:false,error:'Holdings unavailable. Check your broker connection and reconnect if needed.'}); }
+});
+router.post('/disconnect',profile,async(req,res)=>{
+  if (!allowed(req)) return res.status(403).json({success:false,error:'Broker connection unavailable'});
+  try { await broker.disconnect(req.brokerProfile,broker.settings());res.json({success:true}); }
+  catch (_) { res.status(503).json({success:false,error:'Broker did not confirm revocation. Try again or log out in Kite.'}); }
+});
+module.exports=router;

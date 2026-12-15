@@ -112,7 +112,7 @@ class MorningBriefService {
   // Scanner opportunities — used in live Kite mode
   async _buildOpportunities() {
     // No scanner, or live mode without a broker (validation environment): no scan results to show
-    if (!this.scannerService || !require('../config/kite.config').getKiteInstance()) return { topOpportunities: [], scanSummary: [], noSetup: true };
+    if (process.env.ENABLE_BRIEF_SCAN !== 'true' || !this.scannerService || !require('../config/kite.config').getKiteInstance()) return { topOpportunities: [], scanSummary: [], noSetup: true };
 
     const templates = this.scannerService.getTemplates?.() ?? [];
     const symbolMap = new Map();

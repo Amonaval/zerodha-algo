@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';
 import { track } from '../../services/usage';
+import BrokerConnection from '../Settings/BrokerConnection';
 import { PageHeader, MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
 
 // ── small shared atoms ──────────────────────────────────────────────────────
@@ -700,6 +701,7 @@ export default function IntelligenceHome() {
       <PageHeader title="Today" description={`Your daily watchlist briefing · ${dateStr} · ${timeStr} IST`}
         actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
 
+      <BrokerConnection compact />
       {error && <Alert severity="warning" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ mb: 2.5 }}>{error}</Alert>}
 
       {loading && !data && (

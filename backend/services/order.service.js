@@ -22,6 +22,8 @@ class OrderService {
    */
   async placeOrder(orderParams, strategyId = null, signalData = null, profileName = null) {
     try {
+      // Never place live orders from the new read-only profile connection.
+      if (!this.demoMode && process.env.ENABLE_LEGACY_BROKER !== 'true') return {success:false,message:'Live orders disabled'};
       // Validate order parameters
       validateOrderParams(orderParams);
       

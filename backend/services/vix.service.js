@@ -93,6 +93,7 @@ class VIXService {
         return Math.round((base + jitter) * 100) / 100;
       }
 
+      if (!require('../config/kite.config').getKiteInstance() || !require('../config/kite.config').kiteConfig.accessToken || process.env.ENABLE_BROKER_VIX !== 'true') return null;
       const kiteService = require('./kite.service');
       const quotes = await kiteService.getQuote(['NSE:INDIA VIX']);
       const q = quotes['NSE:INDIA VIX'];

@@ -115,7 +115,8 @@ class TickerService {
 
     this.ticker.on('order_update', (order) => {
       logger.info('Order update received');
-      this.io.emit('order:update', order);
+      // Legacy order data must never be broadcast to hosted profile clients.
+      if (!require('../middleware/profile-auth').enabled()) this.io.emit('order:update', order);
     });
   }
 

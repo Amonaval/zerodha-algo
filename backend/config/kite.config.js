@@ -33,6 +33,7 @@ const validateConfig = () => {
 
 // Initialize Kite Connect instance
 const getKiteInstance = () => {
+  if (process.env.ENABLE_LEGACY_BROKER !== 'true') return null;
   if (kiteConfig.demoMode) {
     logger.info('Using mock Kite service (DEMO MODE)');
     return null; // Will be handled by mock service

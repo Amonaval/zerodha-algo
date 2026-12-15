@@ -156,16 +156,26 @@ app.put('/api/market-policy', ownerAuth.ownerOnly, (req,res) => {
   try { const data = marketPolicy.update(req.body); applyMarketPolicy(); res.json({ success: true, data }); }
   catch (_) { res.status(400).json({ success: false, error: 'Invalid settings or persistence unavailable' }); }
 });
-app.use('/api/auth', authRoutes);
+// Profile connections are independent of legacy single-account automation.
+app.use('/api/broker', require('./routes/broker.routes'));
+const legacyOwner = (req,res,next) => {
+  if (process.env.NODE_ENV !== 'production' && !require('./middleware/profile-auth').enabled() && process.env.ENABLE_LEGACY_BROKER === 'true') return next();
+  if (process.env.ENABLE_LEGACY_BROKER === 'true') return ownerAuth.ownerOnly(req,res,next);
+  return res.status(403).json({success:false,error:'Legacy broker functions disabled. Use the in-app connection.'});
+};
+app.use('/api/auth', legacyOwner, authRoutes);
 app.use('/api/market', marketRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/strategies', strategyRoutes);
+app.use('/api/orders', (req,res,next) => {
+  if (isDemoMode()) return next();
+  return legacyOwner(req,res,next);
+}, orderRoutes);
+app.use('/api/strategies', (req,res,next) => isDemoMode() ? next() : legacyOwner(req,res,next), strategyRoutes);
 app.use('/api/profiles', profileRoutes);
 app.use('/api/radar', radarRoutes);
 app.use('/api/scanner', scannerRoutes);
 app.use('/api/heatmap', heatmapRoutes);
 app.use('/api/alerts', alertRoutes);
-app.use('/api/demo', demoRoutes);
+app.use('/api/demo', (req,res,next) => req.method === 'GET' || !require('./middleware/profile-auth').enabled() ? next() : ownerAuth.ownerOnly(req,res,next), demoRoutes);
 app.use('/api/backtest', backtestRoutes);
 app.use('/api/morning-brief', morningBriefRoutes);
 app.use('/api/opportunities', opportunitiesRoutes);
