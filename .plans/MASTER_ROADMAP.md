@@ -1,6 +1,6 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A/B quality/security changes and exact dependency candidates promoted; final permanent CI, financial/browser parity and image/recovery review remain open. TECH05A/B verification is next. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 through TECH04B verified in CI. TECH04C core scope passed application CI and bounded browser acceptance. TECH05A/B permanent application, dependency and container CI verified; bounded TECH05B security/runtime and profile restore passed. TECH05A extended interactive financial/browser acceptance and maintenance policy follow-up remain open before MU01B. Full recovery remains MU02/QA03. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
@@ -29,7 +29,7 @@ SOURCE = committed source changes only; PARTIAL = unfinished implementation/cove
 | QA01 | PARTIAL | 9b5c408 verification workflow, nodemon, docs. Both runs 49534318232 and 49545076916 failed at frontend npm ci; no test/build result |
 | DS11A | SOURCE + USER | b77e9e3 setup diagnostics; user reported it worked; self-service UX remains MU work |
 | QA02 | VERIFIED | 49548506209 green at 83f373f; fail-closed syntax + explicit strict build hardened and fixture tested; closure CI 49550301270 passed. See QA02_BUILD_RECOVERY.md |
-| QA02S | PARTIAL | Compatible updates verified 7576375; root prod 19/client prod 6; critical residuals open |
+| QA02S | VERIFIED (high/critical gate) | Current production high/critical findings cleared in dependency and runtime-image scans; moderate review remains. See implementation evidence. |
 | MU00 | SOURCE | Architecture contract abb2caf, target not deployed |
 | MU01A | VERIFIED | 9 mock tests, combined CI 49554165652 green; unmounted middleware, no real provider |
 | TECH00 | SOURCE | Modernization plan and architecture handbook committed; no runtime upgrade yet |
