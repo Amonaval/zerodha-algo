@@ -75,7 +75,7 @@ export default function Account({ api = accountApi }) {
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
           <Stack spacing={3} sx={{ p: { xs: 3, sm: 5 }, bgcolor: 'background.default' }}>
             <Typography color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()}</Typography>
-            <Typography variant="h1">Your stocks. Your daily briefing.</Typography>
+            <Typography variant="h1" component="p">Your stocks. Your daily briefing.</Typography>
             <Typography color="text.secondary">Research what you own, understand what changed, and make informed decisions at your own pace.</Typography>
             <Divider />
             <Stack spacing={1}>

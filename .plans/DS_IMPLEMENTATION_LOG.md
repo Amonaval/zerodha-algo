@@ -2,7 +2,7 @@
 
 ## MU01B — isolated account preview (source increment, 15 Dec 2026)
 
-Baseline d19f1509: application 49589745775, audit 49589746155 and container security 49589745824 succeeded. Added separate account-only loopback runtime and MUI entry, provider HTTP adapter (Google PKCE and existing-user email OTP), verified subject boundary, opaque in-memory session cookies and default-deny routes. Added mocked HTTP and UI tests. No dependency changes or provider/cloud calls. Actual new-commit CI, browser acceptance, current protocol review and production session/recovery design remain pending. Local runner had no repository/registry access; no local suite claimed. MU01B remains current; MU02/03 not started.
+Baseline d19f1509: application 49589745775, audit 49589746155 and container security 49589745824 succeeded. Added separate account-only loopback runtime and MUI entry, provider HTTP adapter (Google PKCE and existing-user email OTP), verified subject boundary, opaque in-memory session cookies and default-deny routes. Added mocked HTTP, UI and built-browser scenarios; expired-session cleanup allows retry. Operator acknowledgement of closed provider registration required before config enables. No dependency changes or provider/cloud calls. Actual new-commit CI, browser acceptance, current protocol review and production session/recovery design remain pending. Local runner had no repository/registry access; no local suite claimed. MU01B remains current; MU02/03 not started.
 
 ## TECH05A/B — bounded closure (15 Dec 2026)
 

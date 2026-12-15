@@ -3,7 +3,7 @@
 // Narrow Supabase Auth HTTP adapter. No privileged key, no data API.
 // Official Auth API and auth-js GoTrueClient are the protocol references.
 function createProvider(env = process.env, request = fetch) {
-  if (env.HOSTED_AUTH_ENABLED !== 'true') return null;
+  if (env.HOSTED_AUTH_ENABLED !== 'true' || env.HOSTED_AUTH_REGISTRATION_CLOSED_ACK !== 'true') return null;
   const url = env.HOSTED_AUTH_URL || '';
   const key = env.HOSTED_AUTH_PUBLISHABLE_KEY || '';
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||

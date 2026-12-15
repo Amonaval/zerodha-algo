@@ -79,7 +79,7 @@ test('unconfirmed identity never receives a session and provider errors are sani
 });
 test('provider adapter is disabled by default, rejects privileged keys and forwards only approved endpoints', async () => {
   assert.equal(createProvider({}), null);
-  const env = { HOSTED_AUTH_ENABLED: 'true', HOSTED_AUTH_URL: 'https://fixture.supabase.co', HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_publishable_fixture' };
+  const env = { HOSTED_AUTH_ENABLED: 'true', HOSTED_AUTH_REGISTRATION_CLOSED_ACK: 'true', HOSTED_AUTH_URL: 'https://fixture.supabase.co', HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_publishable_fixture' };
   assert.equal(createProvider({ ...env, HOSTED_AUTH_PUBLISHABLE_KEY: 'sb_secret_fixture' }), null);
   assert.equal(createProvider({ ...env, HOSTED_AUTH_URL: 'https://fixture.supabase.co.evil.invalid' }), null);
   const calls = [];
@@ -93,4 +93,18 @@ test('provider adapter is disabled by default, rejects privileged keys and forwa
   assert.equal(calls[0].options.redirect, 'error');
   await provider.sendEmail('fixture@example.invalid');
   assert.equal(JSON.parse(calls[1].options.body).create_user, false);
+});
+
+test('expired provider identity releases local cookie and permits fresh sign-in', async t => {
+  let expired = false;
+  const f = await fixture(t, fake({ getUser: async () => expired ? { error: { status: 401 } } : valid }));
+  const start = await f.post('/api/account/email', { email: 'fixture@example.invalid' });
+  const done = await f.post('/api/account/email/verify', { code: '123456' }, cookie(start, 'es_account_flow'));
+  const session = cookie(done, 'es_account_session');
+  assert.ok(session);
+  expired = true;
+  const denied = await f.request('/api/account/session', { headers: { cookie: session } });
+  assert.equal(denied.status, 401);
+  assert.equal(cookie(denied, 'es_account_session'), 'es_account_session=');
+  assert.equal((await f.post('/api/account/email', { email: 'fixture@example.invalid' }, session)).status, 200);
 });

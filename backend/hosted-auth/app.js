@@ -92,7 +92,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     await verify(check, sink, () => { accepted = true; });
     if (!accepted) return onFailure();
     const old = readCookie(req, SESSION);
-    if (old && sessions.has(old)) return onFailure(); // sign out before changing account
+    if (get(sessions, old)) return onFailure(); // sign out before changing account
     const maxAge = Math.min(seconds * 1000, 60 * 60_000);
     const id = put(sessions, { token, subject: check.identity.subject, expires: now() + maxAge });
     if (!id) return onFailure();
@@ -108,8 +108,26 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     const session = get(sessions, id);
     if (!session) { res.clearCookie(SESSION, COOKIE); return deny(res, 401, 'authentication_required'); }
     req.headers.authorization = 'Bearer ' + session.token;
-    return verify(req, res, () => {
-      if (req.identity.subject !== session.subject || !get(sessions, id)) return deny(res, 401, 'invalid_session');
+    // Invalid provider sessions must not leave an opaque cookie that blocks
+    // starting a fresh sign-in. Network failures remain retryable.
+    const resultSink = {
+      set: (...args) => { res.set(...args); return resultSink; },
+      status: status => {
+        if (status === 401 || status === 403) {
+          sessions.delete(id);
+          res.clearCookie(SESSION, COOKIE);
+        }
+        res.status(status);
+        return resultSink;
+      },
+      json: value => res.json(value),
+    };
+    return verify(req, resultSink, () => {
+      if (req.identity.subject !== session.subject || !get(sessions, id)) {
+        sessions.delete(id);
+        res.clearCookie(SESSION, COOKIE);
+        return deny(res, 401, 'invalid_session');
+      }
       return res.json({ verified: true, storageReady: false });
     });
   });
@@ -169,7 +187,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     sessions.delete(id);
     consumeFlow(req, res);
     res.clearCookie(SESSION, COOKIE);
-    let revoked = !session;
+    let revoked = !id;
     try { if (session) revoked = !(await provider.logout(session.token))?.error; } catch { revoked = false; }
     return res.json({ signedOut: true, revoked });
   });
