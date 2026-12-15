@@ -1,5 +1,6 @@
 import { resolvePublicEnv } from '../../build-env.mjs';
 
+const scriptUrl = ['javascript', 'alert(1)'].join(':');
 test('public API defaults use same origin without double /api',()=>{
   const v=resolvePublicEnv({});
   expect(v.__EQUITYSAAR_API_BASE__).toBe('/api');
@@ -18,10 +19,10 @@ test('modern explicit public settings override legacy; arbitrary variables stay 
   expect(v.__EQUITYSAAR_FEEDBACK_URL__).toBe('https://example.com/form');
   expect(JSON.stringify(v)).not.toContain('forbidden');
 });
-test.each(['//foreign.example/api','javascript:alert(1)','https://user:pass@example.com','https://example.com/other','https://example.com/api?token=fixture'])('rejects malformed or non-contract public API %s',api=>{
+test.each(['//foreign.example/api',scriptUrl,'https://user:pass@example.com','https://example.com/other','https://example.com/api?token=fixture'])('rejects malformed or non-contract public API %s',api=>{
   expect(()=>resolvePublicEnv({VITE_API_URL:api})).toThrow(/Invalid public API/);
 });
 test('rejects unsafe socket and feedback URLs',()=>{
-  expect(()=>resolvePublicEnv({VITE_SOCKET_URL:'javascript:alert(1)'})).toThrow();
-  expect(()=>resolvePublicEnv({VITE_FEEDBACK_URL:'javascript:alert(1)'})).toThrow();
+  expect(()=>resolvePublicEnv({VITE_SOCKET_URL:scriptUrl})).toThrow();
+  expect(()=>resolvePublicEnv({VITE_FEEDBACK_URL:scriptUrl})).toThrow();
 });

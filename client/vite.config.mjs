@@ -19,7 +19,10 @@ export default defineConfig(({mode})=>{
     plugins:[react()],
     server:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
     preview:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
-    build:{outDir:'build',emptyOutDir:true,target:'es2020',sourcemap:false},
+    build:{outDir:'build',emptyOutDir:true,target:'es2020',sourcemap:false,
+      rolldownOptions:{output:{codeSplitting:{groups:[
+        {name:'react-runtime',test:/node_modules\/(?:react|react-dom|scheduler)\//},
+      ]}}}},
     test:{globals:true,environment:'jsdom',include:['src/**/*.{test,spec}.{js,jsx}']},
   };
 });

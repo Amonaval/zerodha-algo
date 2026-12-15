@@ -1,5 +1,6 @@
 import { isTrustedApiRequest } from './apiTrust';
 
+const scriptUrl = ['javascript', 'alert(1)'].join(':');
 const own = 'https://research.example/portfolio';
 const check = (url, page = own, dev = false) =>
   isTrustedApiRequest({ url }, page, dev, config => config.url);
@@ -12,7 +13,7 @@ test.each([
   'https://other.example/api/today', '//other.example/api/read',
   'https://research.example.evil/api/read', 'http://research.example/api/read',
   'https://research.example:444/api/read', 'https://user:pass@research.example/api/read',
-  'https://other.example/?next=/api/read', 'javascript:alert(1)', '', 'http://[bad'
+  'https://other.example/?next=/api/read', scriptUrl, '', 'http://[bad'
 ])('rejects untrusted API request %s', url => expect(check(url)).toBe(false));
 
 test('only the existing loopback development API may cross origins', () => {

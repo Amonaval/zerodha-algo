@@ -17,7 +17,7 @@ export function isTrustedApiRequest(config, pageHref, allowDevLoopback, resolveU
     return !!allowDevLoopback && page.protocol === 'http:' &&
       target.protocol === 'http:' && isLoopback(page.hostname) &&
       isLoopback(target.hostname) && target.port === '5000';
-  } catch (_) {
+  } catch {
     return false;
   }
 }

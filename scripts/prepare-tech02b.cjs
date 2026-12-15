@@ -54,6 +54,8 @@ async function main() {
   const oxRules={};
   for(const [key,value] of Object.entries(rules)){
     if(!key.includes('/')||key.startsWith('react-hooks/'))continue;
+    // ESLint selectors reject legacy class and PropTypes constructs (unsupported in Oxlint).
+    if(['react/no-typos','react/forbid-foreign-prop-types'].includes(key))continue;
     if(jsxScopeRules.has(key)){console.log('Native JSX/automatic runtime replaces '+key);continue;}
     if(key.startsWith('jest/'))throw Error('Review Vitest equivalent for '+key);
     const normalize=level=>typeof level==='number'?['off','warn','error'][level]:level;
@@ -122,10 +124,23 @@ async function main() {
       if(!out.includes(old))throw Error('Review playground import');
       out=out.replace(old,"const Playground = import.meta.env.DEV ? lazy(() => import('./design-system/Playground')) : null;");
     }
+    // Automatic JSX transform only needs React in files using e.g. React.Fragment.
+    if (!out.includes('React.')) out=out.replace(/^import React from 'react';\n/, '').replace(/^import React, */, 'import ');
     const dest=renamed.get(rel)||rel;
     if(dest!==rel && fs.existsSync(at(dest)))throw Error('Rename collision '+dest);
     if(dest!==rel || out!==text)write(at(dest),out);
     if(dest!==rel)fs.unlinkSync(at(rel));
+  }
+  for (const [name, lines] of Object.entries({
+    SectorHeatmap:[49,67], MarketDataSettings:[22], StockScanner:[94], TelegramSettings:[108]
+  })) {
+    const file=at([...renamed.values()].find(file=>file.endsWith('/'+name+'.jsx')));
+    const source=read(file).split('\n');
+    for(const line of lines){
+      if(!/catch \((e|err|_)\)/.test(source[line-1]))throw Error('Check catch binding '+file);
+      source[line-1]=source[line-1].replace(/catch \(\w+\)/,'catch');
+    }
+    write(file,source.join('\n'));
   }
   console.log('Source inventory: '+files.length+' files, '+renamed.size+' JSX renames, env references '+JSON.stringify(seen));
   const html=read(path.join(client,'public/index.html'));

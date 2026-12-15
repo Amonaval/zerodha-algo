@@ -3,10 +3,12 @@ import { createServer as httpServer } from 'node:http';
 import { createServer as viteServer } from 'vite';
 import { Server } from 'socket.io';
 import { io } from 'socket.io-client';
-const backend=httpServer((req,res)=>{
+const backend=httpServer(async (req,res)=>{
   res.setHeader('Content-Type','application/json');
   if(req.url.startsWith('/health'))return res.end(JSON.stringify({healthy:true}));
-  if(req.url.startsWith('/api/fixture'))return res.end(JSON.stringify({path:req.url,method:req.method,header:req.headers['x-fixture']}));
+  let body='';
+  for await(const chunk of req) body+=chunk;
+  if(req.url.startsWith('/api/fixture'))return res.end(JSON.stringify({path:req.url,body,method:req.method,header:req.headers['x-fixture']}));
   res.statusCode=404;res.end(JSON.stringify({error:'not_found'}));
 });
 const sockets=new Server(backend,{transports:['websocket']});
@@ -19,7 +21,7 @@ try {
   const origin='http://127.0.0.1:3000';
   assert.deepEqual(await(await fetch(origin+'/health')).json(),{healthy:true});
   const result=await fetch(origin+'/api/fixture?a=1',{method:'POST',headers:{'x-fixture':'value'},body:'fixture'});
-  assert.deepEqual(await result.json(),{path:'/api/fixture?a=1',method:'POST',header:'value'});
+  assert.deepEqual(await result.json(),{path:'/api/fixture?a=1',body:'fixture',method:'POST',header:'value'});
   for(const path of ['/api','/api/missing']){
     const r=await fetch(origin+path);assert.equal(r.status,404);assert.equal((await r.json()).error,'not_found');
   }
