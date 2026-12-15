@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU02A — offline inventory source increment (15 Dec 2026)
+
+Added explicit offline-copy-only read-only profile inventory, exact-byte hashes/counts per category and mode, ordinal source IDs, no config/auth/usage contents read, unknown/unsafe/malformed/duplicate review flags, no import-ready status. Tests cover repeatability, unchanged bytes, mode separation, absent vs empty, invalid rows, symlink/hard-link refusal and unknown named lists. No actual profile data read, no database migration or cloud mutation. Targeted tests/CI evidence pending; complete semantic/financial validation, ownership mapping, normalized rows, schema/RLS, repository adapters and restore remain MU02/MU03 gates. See validation guide for command.
+
 ## Phase 1 integration baseline / documentation (15 Dec 2026)
 
 At 7db6c2dd2004f661570dbbc712db48a191858f9e, application 49599769424, dependency 49599769624 and container 49599769449 all succeeded. Branch 65 commits ahead of main and 0 behind at inspection. Real Supabase password login not user-confirmed; no cloud changes. Replaced stale README/user guide with current workflow and canonical setup, validation and knowledge-base documents; updated starter env and affected status links. No runtime/dependency changes in documentation increment; existing push CI triggers preserved. Main unchanged pending explicit approval.

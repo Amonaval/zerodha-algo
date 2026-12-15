@@ -1,0 +1,75 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { inventoryOfflineProfiles } = require('../migration/inventory');
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'es-mu02-'));
+  const dir = path.join(root, 'private-name');
+  fs.mkdirSync(dir);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const put = (name, body) => fs.writeFileSync(path.join(dir, name), body);
+  return { root, dir, put };
+}
+test('inventory preserves bytes and distinguishes shared, live, demo and absent records', t => {
+  const { root, dir, put } = fixture(t);
+  const holdings = '[{"symbol":"INFY","qty":7,"avgPrice":1234.50}]';
+  put('watchlists.json', '{"default":["INFY","TCS"]}');
+  put('holdings.json', holdings);
+  put('holdings.demo.json', '[{"symbol":"WIPRO","qty":2,"avgPrice":100}]');
+  put('trades.json', '[]');
+  put('config.json', 'not read: secret-config');
+  put('auth.json', 'not read: secret-auth');
+  const before = fs.readdirSync(dir).sort().map(n => [n, fs.readFileSync(path.join(dir, n)).toString('hex')]);
+  const report = inventoryOfflineProfiles(root);
+  assert.deepEqual(report, inventoryOfflineProfiles(root));
+  assert.equal(report.importReady, false);
+  assert.equal(report.inventoryOnly, true);
+  const profile = report.profiles[0];
+  assert.equal(profile.restrictedFiles, 2);
+  assert.equal(profile.sourceId, 'source-1');
+  const find = (category, mode) => profile.files.find(f => f.category === category && f.mode === mode);
+  assert.equal(find('watchlist', 'shared').count, 2);
+  assert.equal(find('holdings', 'live').sha256, createHash('sha256').update(holdings).digest('hex'));
+  assert.equal(find('holdings', 'demo').count, 1);
+  assert.equal(find('trades', 'live').count, 0);
+  assert.equal(find('trades', 'demo').status, 'absent');
+  const out = JSON.stringify(report);
+  for (const secret of ['private-name', 'secret-config', 'secret-auth', 'INFY', 'WIPRO', root]) assert.ok(!out.includes(secret));
+  assert.deepEqual(fs.readdirSync(dir).sort().map(n => [n, fs.readFileSync(path.join(dir, n)).toString('hex')]), before);
+});
+test('malformed, duplicates, invalid numeric rows and unknown files are not silently repaired', t => {
+  const { root, put } = fixture(t);
+  put('watchlists.json', '{"default":["INFY","INFY","bad symbol"]}');
+  put('holdings.json', '[{"symbol":"INFY","qty":"7","avgPrice":1234}]');
+  put('holdings.demo.json', 'broken-json');
+  put('journal.json', '{}');
+  put('unknown-secret-file.json', 'never read');
+  const p = inventoryOfflineProfiles(root).profiles[0];
+  assert.equal(p.unknownFiles, 1);
+  const w = p.files.find(f => f.category === 'watchlist');
+  assert.equal(w.duplicateRows, 1);
+  assert.equal(w.invalidRows, 1);
+  assert.equal(w.status, 'needs_review');
+  assert.equal(p.files.find(f => f.category === 'holdings' && f.mode === 'live').invalidRows, 1);
+  assert.equal(p.files.find(f => f.category === 'holdings' && f.mode === 'demo').status, 'invalid_json');
+  assert.equal(p.files.find(f => f.category === 'journal').status, 'invalid_shape');
+});
+test('symlinks and hard links are not followed; root must be outside repository', t => {
+  const { root, dir, put } = fixture(t);
+  put('config.json', 'secret');
+  fs.linkSync(path.join(dir, 'config.json'), path.join(dir, 'holdings.json'));
+  if (process.platform !== 'win32') fs.symlinkSync(path.join(dir, 'config.json'), path.join(dir, 'trades.json'));
+  const p = inventoryOfflineProfiles(root).profiles[0];
+  assert.equal(p.files.find(f => f.category === 'holdings' && f.mode === 'live').status, 'unsafe_file');
+  if (process.platform !== 'win32') assert.equal(p.files.find(f => f.category === 'trades' && f.mode === 'live').status, 'unsafe_file');
+  assert.throws(() => inventoryOfflineProfiles(path.resolve(__dirname, '../..')), /outside the repository/);
+});
+test('extra named watchlists require review rather than dropping records', t => {
+  const { root, put } = fixture(t);
+  put('watchlists.json', '{"default":[],"other":["TCS"]}');
+  assert.equal(inventoryOfflineProfiles(root).profiles[0].files[0].status, 'unsupported_lists');
+});

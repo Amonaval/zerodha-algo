@@ -44,3 +44,12 @@ Playwright fixtures use separate loopback ports 5189 (legacy demo) and 5190 (acc
 
 ## Release gates (not yet met)
 Real password login acceptance; MU02 migrations/restore and count/hash/financial reconciliation; MU03 two-user API/RLS and socket/default-deny isolation; supported onboarding; provider terms/approved connection; production TLS/session recovery, data export/deletion; actual backup and restore across stores; browser and load acceptance; explicit release approval. Source merge does not equal deployment.
+
+## MU02A offline inventory (source)
+Run only against a disposable offline copy of the profiles directory, outside the repository and live persistent roots:
+
+```sh
+node scripts/mu02-inventory.cjs --offline-copy /absolute/path/to/copied-profiles
+```
+
+No database writes, profile mutations or provider calls. Report includes opaque ordinal source IDs, categories, mode, counts, exact-byte hashes and review flags. Absent files are not assumed empty. Restricted config/auth/usage files are counted but never read. Unknown/unsafe entries, malformed JSON, invalid rows and duplicates require review. A zero exit code does NOT establish import readiness; source ownership proof, precise financial reconciliation, complete inventory, migration schema/RLS and restore remain open. Keep reports private (hashes are sensitive reconciliation evidence); do not commit them. Never run against live data. Targeted tests: node --test backend/tests/mu02-inventory.test.js.
