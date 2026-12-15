@@ -1,11 +1,5 @@
 # User guide — EquitySaar
 
-TECH02B boundary checkpoint at 216d304 (15 Dec 2026): trusted Axios URI validation and scoped profile_auth sign-out, extracted static-client routing with JSON API 404 and missing asset/non-HTML fallback tests. [CI 49560973280](https://github.com/Amonaval/zerodha-algo/actions/runs/49560973280) Node26.15.0 and 24.24.0 both PASS: engine-strict frozen installs, backend 24/24, frontend 24/24 (3 suites), strict CRA builds, input integrity. Container build still in progress at evidence capture; recheck same run before next work. Audit 49560973657 completed successfully; no dependency versions changed. Explicit external API origins no longer receive profile credentials; use same-origin proxy (existing loopback dev exception only). Browser/actual app startup and socket integration remain unverified. TECH02B remains open: next implement verified Vite/React plugin/Vitest/standalone lint dependency and source migration; no fabricated locks. Fresh session recommended for this architectural transition. No main merge, deployment, data or cloud mutation.
-
-TECH02A source inventory complete (15 Dec 2026): [.plans/TECH02A_CRA_PARITY.md](https://github.com/Amonaval/zerodha-algo/blob/ds01-ds06-ui-transformation/.plans/TECH02A_CRA_PARITY.md) records all 16 production routes + dev playground, CRA entry/JSX/public env, API/WS proxy and static serving, test/lint/lock contract, browser fixture plan and baseline defects (cross-origin token attachment, exact /api and missing asset fallback). Browser/screenshot baseline unexecuted; must be verified in TECH02B/TECH05A. No source runtime changes in this inventory. Next TECH02B (High); preserve React18/MUI5/Router6, root commands and client/build. TECH01 verified on c616aaf; see evidence above/below.
-
-TECH01 CLOSED (15 Dec 2026): candidate [49558885053](https://github.com/Amonaval/zerodha-algo/actions/runs/49558885053) at `424f2f7` and promotion [49559698889](https://github.com/Amonaval/zerodha-algo/actions/runs/49559698889) at `c616aaf` passed on Node26.15.0 and 24.24.0, npm11.21.3, engine-strict frozen root/client installs, backend 21/21, frontend 4/4 (2 suites), strict CRA build and lock integrity. Docker build and isolated artifact/runtime/syntax check passed on Node26.15.0/npm11.21.3, without app startup, publish or deploy. [Audit 49559697258](https://github.com/Amonaval/zerodha-algo/actions/runs/49559697258) root full 21/prod 19 (3 critical,9 high prod); client full 97/prod 6 (0 critical,3 high prod), unchanged. Targeted update candidate 49559697654 green; no further lock changes promoted. Node26 primary, Node24 fallback, npm11 retained; only root engine metadata changed in locks. Browser/host/app startup/restore/real broker acceptance pending; critical production findings remain release blockers. TECH02A inventory complete; next TECH02B.
-
 **Current entry:** [Developer guide](../DEVELOPER_GUIDE.md), [architecture](../ARCHITECTURE.md), [broker setup](../.plans/DS09_BROKER_SETUP.md). Current daily research entry Today (/), My Stocks (/my-stocks), portfolio (/portfolio), Discover/opportunities; advanced legacy screens remain secondary. Broker optional. Explicit sample mode DEMO_MODE=true; daily brokerless mode supported. Sign in with current legacy profile; no Google/email Supabase flow yet. No real orders. Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.
 Modernization is planned, no UI change yet. TECH00 approved plan: Node26 primary/24 fallback, CRA-to-Vite, Express5, supported React/MUI/router, TanStack Query and modern verification before MU01B. TECH01 runtime verified; TECH02B next. See .plans/TECH_MODERNIZATION.md.
 
@@ -423,7 +417,6 @@ When a trade fires, the backend log shows:
 ### Demo mode
 The mock service exposes `getOHLCHistory(symbol)` which derives deterministic OHLC from the scenario price histories, so ATR can be computed without a real Kite connection. Strategy evaluation is skipped in demo mode (no live ticker feed), so ATR stop-loss activates once a live API key is configured.
 
-
 ---
 
 ## Morning Brief (Mission 1)
@@ -705,8 +698,6 @@ POST /api/changes/snapshot  → { snapshotAt, symbolCount }   (resets baseline)
 }
 ```
 
-
-
 ---
 
 ## 14. Backtesting — Historical vs Synthetic Data (Mission 5)
@@ -915,7 +906,6 @@ Response: {
 }
 ```
 
-
 ## 17. Performance Attribution
 
 **What it does:** Answers "does Algo-X intelligence actually help?" by comparing trades sourced from the intelligence flow (Opportunity → Evidence → Paper Trade) against manually placed trades.
@@ -947,7 +937,6 @@ Response: {
 4. The comparison section shows Intel Trades outperforming Manual Trades (illustrative)
 
 **Important:** With fewer than 20 trades per group, treat all numbers as directional only. The goal is to accumulate 50+ intelligence-sourced paper trades over 30 market sessions before drawing conclusions.
-
 
 ## 18. Outcome Analysis (P2) — Attribution page, below the score-band table
 

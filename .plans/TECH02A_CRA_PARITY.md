@@ -1,6 +1,7 @@
 # TECH02A — CRA to Vite migration parity inventory
 
-TECH02B boundary checkpoint at 216d304 (15 Dec 2026): trusted Axios URI validation and scoped profile_auth sign-out, extracted static-client routing with JSON API 404 and missing asset/non-HTML fallback tests. [CI 49560973280](https://github.com/Amonaval/zerodha-algo/actions/runs/49560973280) Node26.15.0 and 24.24.0 both PASS: engine-strict frozen installs, backend 24/24, frontend 24/24 (3 suites), strict CRA builds, input integrity. Container build still in progress at evidence capture; recheck same run before next work. Audit 49560973657 completed successfully; no dependency versions changed. Explicit external API origins no longer receive profile credentials; use same-origin proxy (existing loopback dev exception only). Browser/actual app startup and socket integration remain unverified. TECH02B remains open: next implement verified Vite/React plugin/Vitest/standalone lint dependency and source migration; no fabricated locks. Fresh session recommended for this architectural transition. No main merge, deployment, data or cloud mutation.
+Boundary fixes have since been implemented; see [TECH02B verification](DS_IMPLEMENTATION_LOG.md). This inventory preserves the pre-migration contracts.
+
 Date: 15 Dec 2026. Source baseline: c616aaf46868d90258600769b1e53ecc90b34139 (same application source as 424f2f7; Node promotion only). Source inventory and test design; not a browser or runtime acceptance report. Preserve financial domain logic, data files, existing local profile tokens and route capabilities. TECH02B must not start promotion before TECH01 CI is verified.
 
 ## Application and entry contracts
