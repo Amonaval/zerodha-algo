@@ -14,7 +14,6 @@ import {
   ListItemButton,
   CssBaseline,
   ThemeProvider,
-  createTheme,
   Chip,
   Tooltip,
   Divider,
@@ -64,26 +63,12 @@ import SignIn from './components/Access/SignIn';
 import { getActiveProfile, clearActiveProfile } from './services/activeProfile';
 import { track, FEEDBACK_URL } from './services/usage';
 import apiService from './services/api.service';
+import { createAlgoTheme } from './design-system/theme';
+import Playground from './design-system/Playground';
 
 const drawerWidth = 240;
 
-const theme = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: {
-      main: '#1976d2',
-    },
-    secondary: {
-      main: '#dc004e',
-    },
-    success: {
-      main: '#4caf50',
-    },
-    error: {
-      main: '#f44336',
-    },
-  },
-});
+const theme = createAlgoTheme();
 
 function App() {
   const activeProfile = getActiveProfile();
@@ -356,6 +341,7 @@ function App() {
                 <Route path="/opportunities" element={<OpportunityRanking />} />
                 <Route path="/portfolio" element={<PortfolioIntelligence />} />
                 <Route path="/attribution" element={<Attribution />} />
+                {process.env.NODE_ENV !== "production" && <Route path="/design-system" element={<Playground />} />}
               </Routes>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Free-feed data may be ~15 minutes delayed.
