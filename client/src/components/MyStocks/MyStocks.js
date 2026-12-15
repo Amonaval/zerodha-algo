@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
-  TableBody, IconButton, Collapse, CircularProgress, Paper,
+  TableBody, IconButton, Collapse, CircularProgress,
 } from '@mui/material';
 import { Delete, ExpandMore, ExpandLess } from '@mui/icons-material';
 import axios from 'axios';
 import { getActiveProfile } from '../../services/activeProfile';
 import { track } from '../../services/usage';
+import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
 const API = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
 
@@ -27,7 +28,7 @@ function Row({ item, onRemove }) {
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
         <TableCell colSpan={4}><Typography variant="body2" color="text.secondary">Waiting for data — will appear after the next update.</Typography></TableCell>
-        <TableCell align="right"><IconButton size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
+        <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
   }
@@ -35,19 +36,17 @@ function Row({ item, onRemove }) {
   return (
     <>
       <TableRow hover>
-        <TableCell><b>{item.symbol}</b>{item.sector && <Typography variant="caption" display="block" color="text.secondary">{item.sector}</Typography>}</TableCell>
-        <TableCell align="right">₹{item.price?.toLocaleString('en-IN')}</TableCell>
-        <TableCell align="right" sx={{ color: item.changePct >= 0 ? 'success.main' : 'error.main' }}>
-          {item.changePct >= 0 ? '+' : ''}{item.changePct}%
-        </TableCell>
+        <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} /></TableCell>
+        <TableCell align="right"><PriceDisplay value={item.price} /></TableCell>
+        <TableCell align="right"><PercentChange value={item.changePct} /></TableCell>
         <TableCell>
           <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
           <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
         </TableCell>
-        <TableCell><Typography variant="caption" color="text.secondary">Close of {item.candleDate}</Typography></TableCell>
+        <TableCell><Typography variant="caption" color="text.secondary">{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography></TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-          <Button size="small" endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
-          <IconButton size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
+          <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
+          <IconButton aria-label={`Remove ${item.symbol}`} size="small" onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
         </TableCell>
       </TableRow>
       <TableRow>
@@ -80,7 +79,7 @@ export default function MyStocks() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    try { setData((await axios.get(`${API}/profiles/${profile}/watchlist`)).data); }
+    try { setError(null); setData((await axios.get(`${API}/profiles/${profile}/watchlist`)).data); }
     catch (e) { setError(e.response?.data?.error || 'Could not load your stocks'); }
   }, [profile]);
 
@@ -103,29 +102,25 @@ export default function MyStocks() {
 
   return (
     <Box>
-      <Typography variant="h5" gutterBottom>My Stocks</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        The stocks you follow, with where each one stands today.
-        {data && ` ${data.symbols.length} of ${data.cap} used.`}
-      </Typography>
+      <PageHeader title="My Stocks" description={`Your personal research watchlist.${data ? ` ${data.symbols.length} of ${data.cap} symbols used.` : ''}`} />
 
-      <Box component="form" onSubmit={add} sx={{ display: 'flex', gap: 1, mb: 2 }}>
+      <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
           onChange={(e) => setInput(e.target.value.toUpperCase())} inputProps={{ maxLength: 20 }} />
-        <Button type="submit" variant="contained" disabled={busy || !input.trim()}>
+        <Button type="submit" variant="contained" disabled={busy || !input.trim() || (data && data.symbols.length >= data.cap)}>
           {busy ? <CircularProgress size={20} /> : 'Add'}
         </Button>
       </Box>
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
-      {!data && !error && <CircularProgress />}
+      {!data && !error && <StatePanel kind="loading" title="Loading your watchlist" />}
 
       {data && data.symbols.length === 0 && (
-        <Alert severity="info">Add the stocks you follow — try INFY, DIXON or CDSL.</Alert>
+        <StatePanel title="Build your watchlist" detail="Add the NSE symbols you already own or follow. For example, INFY, DIXON or CDSL." />
       )}
 
       {data && data.symbols.length > 0 && (
-        <Paper variant="outlined">
+        <FinancialTable>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -136,7 +131,7 @@ export default function MyStocks() {
             </TableHead>
             <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} />)}</TableBody>
           </Table>
-        </Paper>
+        </FinancialTable>
       )}
     </Box>
   );
