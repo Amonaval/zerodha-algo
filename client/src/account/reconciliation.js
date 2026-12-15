@@ -13,6 +13,9 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     symbol: row?.symbol, exchange: synthetic ? 'NSE' : row?.exchange,
     quantity: row?.quantity, t1Quantity: synthetic ? '0' : row?.t1Quantity,
     averagePrice: synthetic ? row?.avgPrice : row?.averagePrice,
+    isin: row?.isin, instrumentToken: row?.instrumentToken, product: row?.product,
+    usedQuantity: row?.usedQuantity, collateralQuantity: row?.collateralQuantity,
+    realisedQuantity: row?.realisedQuantity, mtfQuantity: row?.mtfQuantity, discrepancy: row?.discrepancy,
   }));
   const counts = new Map();
   for (const row of rows) {
@@ -33,7 +36,16 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     else if (!existing) status = 'broker_only';
     else if (quantity === decimalKey(existing.quantity) && cost === decimalKey(existing.avgPrice)) status = 'matching';
     else status = 'different';
-    return { ...row, existing, status };
+    const sameIsin = typeof row.isin === 'string' && rows.some(other=>other!==row && other.isin===row.isin);
+    let importReview = 'not_new';
+    if (synthetic) importReview = 'synthetic';
+    else if (status === 'broker_only') {
+      if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin || '') || !Number.isSafeInteger(row.instrumentToken) || row.instrumentToken <= 0 || sameIsin) importReview = 'identity';
+      else if (row.product !== 'CNC' || row.usedQuantity !== 0 || row.collateralQuantity !== 0 || row.mtfQuantity !== 0 || row.discrepancy !== false ||
+        !Number.isSafeInteger(row.realisedQuantity) || decimalKey(row.realisedQuantity) !== quantity || !Number.isSafeInteger(row.quantity)) importReview = 'position';
+      else importReview = 'schema_gate';
+    } else if (!existing) importReview = 'review';
+    return { ...row, existing, status, importReview };
   });
-  return [...compared, ...workspace.filter(row => !seen.has(row.symbol)).map(existing => ({ symbol: existing.symbol, exchange: 'NSE', existing, status: 'workspace_only' }))];
+  return [...compared, ...workspace.filter(row => !seen.has(row.symbol)).map(existing => ({ symbol: existing.symbol, exchange: 'NSE', existing, status: 'workspace_only', importReview: 'not_new' }))];
 }

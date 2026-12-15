@@ -54,6 +54,14 @@ function createKiteReadOnlyAdapter({ apiKey, apiSecret, request = fetch }) {
         quantity:typeof row?.quantity==='number'&&Number.isFinite(row.quantity)?row.quantity:null,
         t1Quantity:typeof row?.t1_quantity==='number'&&Number.isFinite(row.t1_quantity)?row.t1_quantity:null,
         averagePrice:typeof row?.average_price==='number'&&Number.isFinite(row.average_price)?row.average_price:null,
+        isin:typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null,
+        instrumentToken:Number.isSafeInteger(row?.instrument_token)&&row.instrument_token>0?row.instrument_token:null,
+        usedQuantity:Number.isSafeInteger(row?.used_quantity)?row.used_quantity:null,
+        collateralQuantity:Number.isSafeInteger(row?.collateral_quantity)?row.collateral_quantity:null,
+        realisedQuantity:Number.isSafeInteger(row?.realised_quantity)?row.realised_quantity:null,
+        mtfQuantity:Number.isSafeInteger(row?.mtf?.quantity)?row.mtf.quantity:null,
+        discrepancy:typeof row?.discrepancy==='boolean'?row.discrepancy:null,
+        product:row?.product==='CNC'?'CNC':null,
       }));
     },
     async revoke(token) {

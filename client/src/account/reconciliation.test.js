@@ -30,3 +30,20 @@ describe('read-only broker reconciliation',()=>{
     expect(status([{symbol:'INFY',quantity:'7',avgPrice:'1234.50'}])).toEqual(['unsupported','workspace_only']);
   });
 });
+
+describe('advisory import review',()=>{
+  const clean={...broker,isin:'INE009A01021',instrumentToken:408065,product:'CNC',usedQuantity:0,collateralQuantity:0,mtfQuantity:0,realisedQuantity:7,discrepancy:false};
+  const review=(rows)=>reconcileHoldings(rows,[])[0].importReview;
+  it('never approves a real import, even when reported fields look clean',()=>{
+    expect(review([clean])).toBe('schema_gate');
+    expect(review([{...clean,isin:null}])).toBe('identity');
+    expect(review([clean,{...clean,exchange:'BSE'}])).toBe('identity');
+  });
+  it('requires explicit zero unsettled, sold, pledged and financed quantities and no discrepancy',()=>{
+    for(const change of [{usedQuantity:1},{collateralQuantity:1},{mtfQuantity:1},{mtfQuantity:null},{discrepancy:true},{discrepancy:null},{realisedQuantity:6},{product:null}]){
+      expect(review([{...clean,...change}])).toBe('position');
+    }
+    expect(review([{...clean,t1Quantity:1}])).toBe('review');
+    expect(review([{...clean,averagePrice:801.78125}])).toBe('review');
+  });
+});

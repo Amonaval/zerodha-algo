@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## MU05 safe import review — source only
+Reconciliation baseline 9d2fcf8 verified green: application 49633988738, dependency 49633988729, container 49633989233. Preserve allowlisted ISIN, instrument token, realised/used/collateral/MTF quantities, discrepancy and product in existing private holdings projection; show advisory import review in reconciliation. Missing/ambiguous/unsupported fields never qualify for persistence. Added adapter, comparison and browser assertions; new CI pending. See [safe import design](MU05_SAFE_IMPORT.md) for transactional provenance/identity gates. No import write path or schema/cloud mutation; real statement semantics and protected persistence remain open.
+
 ## MU05 reconciliation preview — source increment
 Baseline 30bcbd43: application 49632989978, dependency 49632987928, container 49632987865 all successful. Client-only read-only reconciliation of last fetched owner-scoped broker snapshot against NSE workspace records; exact bounded decimal comparison, separate T1, duplicate/unsupported/incomplete/unmatched states, explicit synthetic and no-write labels. Existing broker and workspace routes unchanged. Ten isolated Node 22 assertions passed on the exact comparison helper; Vitest and component tests added, full supported-toolchain CI/browser acceptance pending. Local GitHub DNS unavailable; no clone/frozen installs or full local verification. Current schema supports only manual/csv provenance and NSE symbol keys, so no broker import until reviewed identity, quantity/cost semantics, transactional provenance and migration; no P&L or ISIN equivalence claims. No cloud/provider mutation.
 

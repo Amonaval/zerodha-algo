@@ -94,6 +94,7 @@ test('synthetic broker connection callback, read-only holdings, and sign-out iso
   await expect(page.getByText('Demo broker connected',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Preview demo holdings'}).click();
   await expect(page.getByRole('table',{name:'Demo broker holdings'}).getByText('INFY',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Portfolio reconciliation'}).getByText('Sample only')).toBeVisible();
   await page.getByRole('button',{name:'Sign out'}).click();
   await login('bob@example.invalid');
   await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);

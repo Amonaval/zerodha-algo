@@ -31,7 +31,7 @@ test('Kite protocol candidate only allows login, token exchange, holdings and re
   const adapter=createKiteReadOnlyAdapter({apiKey:'fixture_key',apiSecret:'fixture_secret',request:async(url,options)=>{
     calls.push({url:new URL(url),options});
     const data=options.method==='POST'?{access_token:'fixture_access',user_id:'AB1234',api_key:'fixture_key',email:'private@example.invalid'}:
-      options.method==='DELETE'?true:[{exchange:'NSE',tradingsymbol:'INFY',quantity:7,t1_quantity:2,average_price:1234.5,private:'hidden'}];
+      options.method==='DELETE'?true:[{exchange:'NSE',tradingsymbol:'INFY',quantity:7,t1_quantity:2,average_price:1234.5,isin:'INE009A01021',instrument_token:408065,used_quantity:0,collateral_quantity:0,realised_quantity:7,mtf:{quantity:0},discrepancy:false,product:'CNC',private:'hidden'}];
     return new Response(JSON.stringify({status:'success',data}));
   }});
   const state='a'.repeat(43),login=new URL(adapter.loginUrl(state));
@@ -40,7 +40,7 @@ test('Kite protocol candidate only allows login, token exchange, holdings and re
   assert.deepEqual(await adapter.exchange('fixture_request'),{accessToken:'fixture_access',brokerUserId:'AB1234'});
   const body=new URLSearchParams(calls[0].options.body);
   assert.equal(body.get('checksum'),createHash('sha256').update('fixture_keyfixture_requestfixture_secret').digest('hex'));
-  assert.deepEqual(await adapter.holdings('fixture_access'),[{exchange:'NSE',symbol:'INFY',quantity:7,t1Quantity:2,averagePrice:1234.5}]);
+  assert.deepEqual(await adapter.holdings('fixture_access'),[{exchange:'NSE',symbol:'INFY',quantity:7,t1Quantity:2,averagePrice:1234.5,isin:'INE009A01021',instrumentToken:408065,usedQuantity:0,collateralQuantity:0,realisedQuantity:7,mtfQuantity:0,discrepancy:false,product:'CNC'}]);
   assert.equal(await adapter.revoke('fixture_access'),true);
   assert.deepEqual(calls.map(x=>[x.options.method,x.url.pathname]),[['POST','/session/token'],['GET','/portfolio/holdings'],['DELETE','/session/token']]);
   assert.equal(calls[1].options.headers.Authorization,'token fixture_key:fixture_access');
