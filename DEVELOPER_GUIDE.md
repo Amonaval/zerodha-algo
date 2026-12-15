@@ -24,7 +24,7 @@ Leave TRUSTED_PROXY_CIDRS unset on direct listeners. Behind a proxy, configure o
 
 Only public browser inputs belong in client/.env or the build environment. VITE_API_URL, VITE_SOCKET_URL, VITE_APP_NAME and VITE_FEEDBACK_URL take precedence over REACT_APP_API_URL, REACT_APP_SOCKET_URL, REACT_APP_NAME and REACT_APP_FEEDBACK_URL respectively. Leave API and socket blank for same-origin access. API accepts /api or an HTTP(S) origin with optional /api. Use a same-origin proxy for authenticated requests. Keep all secrets server-side.
 
-Docker entrypoint uses configured persistent disk; do not remove volumes.
+Docker entrypoint uses configured persistent disk; do not remove volumes. The production image runs Node directly: npm/npx are build-only and not available in the runtime filesystem. Run install, typecheck and other npm commands in a local checkout/build stage. CI starts an isolated offline demo image; never mount live data for verification.
 ## Repository map
 | Location | Purpose |
 |---|---|

@@ -48,6 +48,7 @@ jobs:
           const counts={};
           for(const r of report.Results)for(const v of r.Vulnerabilities||[])counts[v.Severity]=(counts[v.Severity]||0)+1;
           console.log('Image vulnerability counts:',JSON.stringify(counts));
+          for(const r of report.Results)for(const v of r.Vulnerabilities||[])if(['HIGH','CRITICAL'].includes(v.Severity))console.log(JSON.stringify({id:v.VulnerabilityID,package:v.PkgName,version:v.InstalledVersion,fixed:v.FixedVersion,path:v.PkgPath}));
           if(counts.HIGH||counts.CRITICAL)throw Error('High/critical image findings require review');
           NODE
       - name: Retain image security reports

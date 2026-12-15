@@ -18,6 +18,10 @@ Added browser fixture and source tests for the TECH04C acceptance gate, plus a r
 
 Source review found a cross-mode write risk: paper open/close awaited provider work and then resolved a mode-dependent path; queued edits/removals could begin after a mode change. Holdings upsert had the same boundary and treated corrupt input as empty; the 50-row cap was checked before async work. Added monotonic data-mode epochs checked at queue entry and after awaits; stale operations reject with 409, even after a round-trip switch. Holdings commits enforce the cap after the awaited validation and fail closed on corrupt JSON; confirmed mutation responses return the committed list. Isolated fixture uses the actual mode configuration and service sources, with fake provider and disabled broker. Added mid-flight and queued switching, file-byte preservation, corrupt data and concurrent cap regressions. No live data changed. Full CI pending.
 
+## TECH05B — runtime image supply chain
+
+Promoted application [49584416825](https://github.com/Amonaval/zerodha-algo/actions/runs/49584416825) and dependency/SBOM [49584416870](https://github.com/Amonaval/zerodha-algo/actions/runs/49584416870) passed at 8c4dfdc. Container [49584417004](https://github.com/Amonaval/zerodha-algo/actions/runs/49584417004) correctly blocked: scan executed, 22 HIGH, nine MEDIUM, zero CRITICAL. Inspected retained artifact 16899973278: all 22 high findings are in bundled global npm tar 7.5.22 under usr/local/lib/node_modules/npm, not application packages; no Alpine findings. Split Docker build/runtime, retain Node 26.15.0, production dependencies and built SPA, remove npm/npx from final filesystem, verify image contents and start isolated network-none demo for health and static serving. No suppression or provider/deployment action. Re-scan and runtime acceptance required.
+
 ## TECH04B — declarative navigation
 
 TECH04A b9b1cee8b1bdcd8fac2da369bb66fcaf5dbb6bf7 passed [verify 49574598088](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598088) and [audit 49574598193](https://github.com/Amonaval/zerodha-algo/actions/runs/49574598193).

@@ -45,9 +45,28 @@ jobs:
           persist-credentials: false
       - name: Build local image (no publish or deployment)
         run: docker build --tag equitysaar-ci .
-      - name: Check image runtime and artifact without starting application
+      - name: Check minimal image runtime and artifact
         run: |
-          docker run --rm --network none --entrypoint sh equitysaar-ci -ec 'node --version; npm --version; test "$(node --version)" = "v26.15.0"; test -s client/build/index.html; node --check backend/server.js'
+          docker run --rm --network none --entrypoint sh equitysaar-ci -ec 'node --version; test "$(node --version)" = "v26.15.0"; ! command -v npm; ! command -v npx; test ! -d /usr/local/lib/node_modules/npm; test ! -d client/node_modules; test -s client/build/index.html; node --check backend/server.js'
+      - name: Start isolated offline demo container and verify health and SPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=equitysaar-offline-ci
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --network none \
+            -e APP_AUTH_MODE=legacy -e DEMO_MODE=true -e DEMO_MODE_DB=true \
+            -e LOCK_DEMO_MODE=true -e ENABLE_LEGACY_BROKER=false \
+            -e ENABLE_PROFILE_BROKER=false -e ENABLE_AUTO_TRADING=false \
+            -e ENABLE_STRATEGY_ENGINE=false -e ENABLE_TELEGRAM_BRIEF=false equitysaar-ci
+          for i in $(seq 1 30); do
+            if docker exec "$name" node -e 'fetch("http://127.0.0.1:5000/health").then(r=>r.json()).then(h=>{if(h.status!=="OK"||h.mode!=="demo")process.exit(1)}).catch(()=>process.exit(1))'; then
+              docker exec "$name" node -e 'fetch("http://127.0.0.1:5000/").then(async r=>{if(!r.ok||!(await r.text()).includes("type=\"module\""))process.exit(1)}).catch(()=>process.exit(1))'
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
 
   browser:
     runs-on: ubuntu-latest
