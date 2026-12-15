@@ -264,11 +264,10 @@ server.listen(PORT, () => {
     // Daily backup of profiles/ -> data/backups/YYYY-MM-DD (keep 7) - 2:00 AM IST
     cron.schedule('0 2 * * *', () => {
       try {
-        const fs = require('fs'); const path = require('path');
-        const root = path.join(__dirname, '../data/backups');
-        fs.mkdirSync(root, { recursive: true });
-        fs.cpSync(fs.realpathSync(path.join(__dirname, '../profiles')), path.join(root, new Date().toISOString().slice(0, 10)), { recursive: true });
-        fs.readdirSync(root).sort().slice(0, -7).forEach(d => fs.rmSync(path.join(root, d), { recursive: true, force: true }));
+        const path = require('path');
+        require('./utils/profile-backup').backupProfiles(
+          path.join(__dirname, '../profiles'), path.join(__dirname, '../data/backups')
+        );
         logger.info('[Backup] profiles backed up');
       } catch (err) { logger.error('[Backup] failed:', err.message); }
     }, { timezone: 'Asia/Kolkata' });

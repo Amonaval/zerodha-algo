@@ -1,0 +1,70 @@
+name: TECH05 isolated dependency and typecheck preflight
+on:
+  push:
+    branches: [ds01-ds06-ui-transformation]
+    paths: ['.github/workflows/tech05-quality-preflight.yml', 'client/tsconfig.incremental.json', 'client/src/services/apiTrust.js']
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Review registry metadata
+        run: |
+          npm view serialize-javascript@7.1.3 version engines dependencies --json
+          npm view typescript@latest version engines --json
+          npm view kiteconnect@latest version engines dependencies --json
+      - name: Generate scoped security and incremental compiler candidates
+        run: |
+          npm pkg set 'overrides.kiteconnect.mocha.serialize-javascript=7.1.3'
+          npm install --package-lock-only --ignore-scripts --engine-strict
+          npm install --prefix client --package-lock-only --ignore-scripts --engine-strict --save-dev --save-exact typescript@latest
+          npm pkg set --prefix client 'scripts.typecheck=tsc -p tsconfig.incremental.json'
+          git diff --check
+          git diff -- package.json package-lock.json client/package.json client/package-lock.json
+          git hash-object package.json package-lock.json client/package.json client/package-lock.json
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix client --engine-strict
+      - name: Confirm offline Kite SDK construction and read-only method surface
+        run: |
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const {KiteConnect}=require('kiteconnect');
+          const kite=new KiteConnect({api_key:'fixture',debug:false});
+          const login=new URL(kite.getLoginURL());
+          assert.equal(login.searchParams.get('api_key'),'fixture');
+          kite.setAccessToken('fixture-token');
+          for(const method of ['generateSession','getHoldings','getQuote','getInstruments','invalidateAccessToken'])
+            assert.equal(typeof kite[method],'function',method);
+          NODE
+      - run: npm ls kiteconnect mocha serialize-javascript --all
+      - run: npm run typecheck --prefix client
+      - run: npm run verify:local
+      - name: Verify candidate production audits and generate SBOM
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/tech05"
+          for scope in root client; do
+            dir=.; if [ "$scope" = client ]; then dir=client; fi
+            (cd "$dir" && npm audit --omit=dev --json) > "$RUNNER_TEMP/tech05/$scope-audit.json" || test "$?" -eq 1
+            node -e 'const a=require(process.argv[1]);const v=a.metadata?.vulnerabilities;console.log(v);if(a.error || !v || v.high!==0 || v.critical!==0)process.exit(1)' "$RUNNER_TEMP/tech05/$scope-audit.json"
+            (cd "$dir" && npm sbom --omit=dev --sbom-format=cyclonedx) > "$RUNNER_TEMP/tech05/$scope-sbom.json"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tech05-quality-candidates
+          path: |
+            package.json
+            package-lock.json
+            client/package.json
+            client/package-lock.json
+            ${{ runner.temp }}/tech05/*.json
+          retention-days: 7

@@ -1,7 +1,15 @@
 // Compare the final Axios URI against the browser's actual origin. The only
 // cross-origin exception is the existing local development API on port 5000.
+/** @param {string} hostname */
 const isLoopback = hostname => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 
+/**
+ * @param {{url?: unknown} | null | undefined} config
+ * @param {string} pageHref
+ * @param {boolean} allowDevLoopback
+ * @param {(config: {url?: unknown}) => unknown} resolveUri
+ * @returns {boolean}
+ */
 export function isTrustedApiRequest(config, pageHref, allowDevLoopback, resolveUri) {
   try {
     if (!config || typeof config.url !== 'string' || !config.url.trim()) return false;
