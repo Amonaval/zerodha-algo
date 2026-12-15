@@ -1,5 +1,9 @@
 # UI transformation implementation log
 
+## MU02–04 real development acceptance preparation
+
+Baseline 6775b212b58a23e1353e8fda29dd49bf0aa105e9 application 49608013941, audit 49608014061, container 49608013979 all green; user confirmed Alice/Bob synthetic scenarios. Added read-only schema inspection SQL and operator-run real Supabase acceptance: explicit dev project reference, two empty confirmed accounts, user-token REST/RLS probes, owner CRUD/revision/relogin and exact synthetic cleanup; fixture value restoration is not database disaster recovery. Mock network regression tests only in CI. No project access, cloud mutation or real provider test performed. Current official RLS/API/password docs reviewed; changelog markdown unavailable. Bootstrap SQL stays version-controlled, official CLI migration generation/registration remains pending. Real provider acceptance required before enabling workspace flags. See setup/validation guides.
+
 MU02–04 integration follow-up: 145d030 browser job 152766905523 passed all 11 scenarios, including workspace onboarding. The 6836211 PostgreSQL fixture 152768463884 detected malformed SQL in the slot constraint edit; corrected the entire candidate file before any schema was applied. Final CI pending.
 
 ## MU02–04 integration hardening

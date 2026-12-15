@@ -10,7 +10,8 @@ India-first personal equity research: understand what changed in your stocks, wh
 | Local daily research | Same legacy workspace with daily market data where available | Internet/provider availability; broker optional |
 | Account preview | Verified Supabase email/password login, refresh, sign-out | Separate development Supabase project; confirmed test account |
 | Synthetic workspace demo | Manual holdings, watchlist, CSV preview and import | Built UI; separate fixture on :5191; synthetic data only |
-| Hosted multi-user workspace | Private portfolios, imports and onboarding planned for actual database | MU02/MU03 storage/isolation gates; not enabled |
+| Persistent development workspace | Same manual/CSV workspace backed by Supabase | [Explicit development acceptance](docs/SETUP_AND_CONFIGURATION.md#persistent-development-workspace); off by default |
+| Hosted multi-user workspace | Public/private pilot accounts | Full release gates; not enabled |
 
 ## Quick start
 
