@@ -14,7 +14,8 @@ test.beforeEach(async ({ context }) => {
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.continue();
-    if (url.pathname === '/api/access/guest' || url.pathname === '/api/events' ||
+    if (/^\/api\/paper\/trades(?:\/paper-[a-f0-9]+|\/paper_[a-f0-9]+)?(?:\/close)?$/.test(url.pathname) ||
+        url.pathname === '/api/access/guest' || url.pathname === '/api/events' ||
         /^\/api\/profiles\/guest-[a-f0-9]+\/watchlist(?:\/[^/]+)?$/.test(url.pathname) ||
         /^\/api\/portfolio\/holdings(?:\/[^/]+)?$/.test(url.pathname)) return route.continue();
     return route.abort();
@@ -110,4 +111,64 @@ test('sign-out in another tab invalidates the existing session', async ({ page, 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(guestButton(second)).toBeVisible();
   await expect(second.getByRole('heading', { name: 'My Stocks', exact: true })).toHaveCount(0);
+});
+
+test('paper journal buys, edits, closes and removes an isolated virtual trade', async ({ page }) => {
+  await guest(page);
+  await page.goto('/journal');
+  await expect(page.getByRole('heading', { name: 'Trade journal' })).toBeVisible();
+  await page.getByRole('button', { name: 'New paper trade' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('NSE symbol (e.g. INFY)').fill('INFY');
+  await dialog.getByLabel('Quantity').fill('3');
+  await dialog.getByLabel('Price (leave blank for current market price)').fill('101.25');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  const journalRow = () => page.getByRole('row').filter({ has: page.getByText('INFY', { exact: true }) }).filter({ hasText: /Manual paper trade/ });
+  await expect(journalRow()).toContainText('OPEN');
+  await page.reload();
+  await expect(journalRow()).toContainText('101.25');
+  await journalRow().getByRole('button', { name: 'Edit', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Quantity').fill('4');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(journalRow().getByRole('cell', { name: '4', exact: true })).toBeVisible();
+  await journalRow().getByRole('button', { name: 'Sell / close', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Sell price (leave blank for current market price)').fill('104.75');
+  await dialog.getByRole('button', { name: 'Sell', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(journalRow()).toContainText('COMPLETE');
+  await expect(journalRow()).toContainText('₹14.00');
+  await page.reload();
+  await expect(journalRow()).toContainText('₹14.00');
+  page.once('dialog', prompt => prompt.accept());
+  await journalRow().getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(journalRow()).toHaveCount(0);
+  await expect(page.getByText('No open paper positions.', { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(journalRow()).toHaveCount(0);
+});
+
+test('ambiguous mode switch fails closed without contacting a live provider', async ({ page }) => {
+  await guest(page);
+  let switches = 0;
+  // Simulate only the mode endpoint; the real isolated backend remains demo-locked.
+  await page.route('**/api/demo/mode', route => {
+    if (route.request().method() === 'POST') {
+      switches++;
+      return route.fulfill({ status: 200, json: { success: true } });
+    }
+    return route.fulfill({ status: 200, json: { success: true, enabled: true, locked: false } });
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+  page.once('dialog', prompt => prompt.accept());
+  await page.getByRole('button', { name: 'Demo', exact: true }).click();
+  await expect(page.getByText(/Could not confirm the server data mode/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toHaveCount(0);
+  expect(switches).toBe(1);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 });
