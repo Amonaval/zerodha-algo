@@ -211,10 +211,7 @@ app.get('/health', (req, res) => {
 
 // Production: serve the built React client from the same origin (SPA fallback for non-API paths)
 const clientBuild = require('path').join(__dirname, '../client/build');
-if (require('fs').existsSync(clientBuild)) {
-  app.use(express.static(clientBuild));
-  app.get(/^\/(?!api\/|health|socket\.io).*/, (req, res) => res.sendFile(require('path').join(clientBuild, 'index.html')));
-}
+require('./middleware/static-client').mountClientRoutes(app, clientBuild);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

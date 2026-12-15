@@ -1,4 +1,6 @@
 # TECH02A — CRA to Vite migration parity inventory
+
+TECH02B boundary checkpoint: implemented trusted Axios URI validation (same-origin /api exact/path and loopback port5000 dev-only), restricted profile_auth 401 sign-out to trusted requests, extracted static-client mount with JSON API 404 and missing asset/non-HTML navigation fallback protection. Added URL boundary and isolated HTTP fixture regressions. CRA, package locks, routes and data unchanged. CI pending; Vite dependency/entry/proxy/lint migration and browser acceptance remain open. Explicit external API origins no longer receive profile credentials; use same-origin proxy. No hosted change.
 Date: 15 Dec 2026. Source baseline: c616aaf46868d90258600769b1e53ecc90b34139 (same application source as 424f2f7; Node promotion only). Source inventory and test design; not a browser or runtime acceptance report. Preserve financial domain logic, data files, existing local profile tokens and route capabilities. TECH02B must not start promotion before TECH01 CI is verified.
 
 ## Application and entry contracts

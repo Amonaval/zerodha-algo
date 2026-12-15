@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isTrustedApiRequest } from './apiTrust';
 
 // Active profile for this browser (localStorage).
 // Dev builds fall back to 'amol' until you sign out; production builds always require sign-in.
@@ -22,10 +23,12 @@ export const clearActiveProfile = () => {
 };
 
 // Attach the token to our own API calls only; sign out if the server says the token is no longer valid.
+const trustedRequest = config => isTrustedApiRequest(
+  config, window.location.href, process.env.NODE_ENV !== 'production', request => axios.getUri(request)
+);
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('profileToken');
-  const url = String(config.url || '');
-  if (token && (url.startsWith('/api') || url.includes('/api/'))) {
+  if (token && trustedRequest(config)) {
     config.headers = config.headers || {};
     config.headers['X-Profile-Token'] = token;
     config.headers['X-Profile'] = localStorage.getItem('activeProfile') || '';
@@ -33,7 +36,7 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 axios.interceptors.response.use(r => r, (err) => {
-  if (err.response?.status === 401 && err.response?.data?.code === 'profile_auth' && localStorage.getItem('activeProfile')) {
+  if (err.response?.status === 401 && err.response?.data?.code === 'profile_auth' && trustedRequest(err.config) && localStorage.getItem('activeProfile')) {
     clearActiveProfile();
     window.location.assign('/');
   }
