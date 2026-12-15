@@ -6,7 +6,7 @@ Read the linked handover, architecture, developer guide, modernization and CRA p
 
 ## Resume the existing candidate
 
-- Candidate branch: `tech02b-vite-candidate`, checkpoint `508bc695400d9f8a687f8e509ace2e9fe2c1a281`, [CI 49565176022](https://github.com/Amonaval/zerodha-algo/actions/runs/49565176022). Inspect generation and both matrix/container jobs; do not start a redundant new candidate. Review any missing lint rules or source errors rather than bypassing checks.
+- Candidate branch: `tech02b-vite-candidate`. Resolve its actual remote HEAD and latest push CI; see the implementation log for historical run evidence. Inspect generation and both matrix/container jobs; do not start a redundant new candidate. Review any missing lint rules or source errors rather than bypassing checks.
 - Candidate workflow generates the real npm lock and a staged patch. The generate job emits `MIGRATION_FILE`, `MIGRATION_COPY`, `MIGRATION_DELETE` and `MIGRATION_COUNT` records in job logs; reconstruct only complete files, verify exact Git blob hashes, review the delta and file modes, and promote atomically against the current development HEAD only after acceptance. Do not promote the candidate-only preparation scripts or workflow. If extraction cannot be verified, use a registry-enabled Codex checkout instead.
 - Reconcile the standalone ESLint 10 + Oxlint split with the captured CRA lint rule inventory (see implementation log); no deprecated ESLint 9 or forced peers. Browser and actual host acceptance remain distinct gates. TECH03 starts only after TECH02B passes.
 
