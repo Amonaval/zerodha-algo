@@ -1,8 +1,8 @@
 # Module index — current entry points
 
-TECH02B boundary modules: trusted Axios URI validation and static client routing; see the [parity inventory](../.plans/TECH02A_CRA_PARITY.md) for contracts.
+Client entry points are client/index.html, client/src/index.jsx and client/src/App.jsx. See client/vite.config.mjs, client/build-env.mjs and client/scripts/verify-proxy.mjs for bundling, public inputs and proxy checks. JSX screens use .jsx. Trusted requests use client/src/services/apiTrust.js and static fallback lives in backend/middleware/static-client.js.
 
-Latest modules: .plans/MASTER_ROADMAP.md canonical; .plans/MULTI_USER_TRANSFORMATION.md target; .plans/QA02_BUILD_RECOVERY.md closed; MU00_ARCHITECTURE.md is the new design contract; .product/03_NEXT_MISSION.md points to TECH01–05 then MU01B. Existing profile-broker.service.js, broker.routes.js and BrokerConnection.js provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
+Existing profile-broker.service.js, broker.routes.js and BrokerConnection.jsx provide opt-in read-only connection + reason-coded setup states; scripts/broker-check.js preflight; activeProfile.js legacy identity; market-policy.js/quote-coordinator.js; today-coverage.js; serial-queue.js; scripts/verify-local.sh and .github/workflows/verify.yml. public/auth.html retired; old auth global disabled. Docker entrypoint fails closed with missing configured disk. No MU schema/auth adapters yet. Historical module descriptions below may be stale; inspect current code before editing.
 
 ---
 ## Historical reference (prior sections; current summary above and master roadmap take precedence)

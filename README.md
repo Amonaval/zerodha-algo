@@ -4,10 +4,6 @@
 
 **Start here:** [Architecture](ARCHITECTURE.md) · [Developer guide](DEVELOPER_GUIDE.md) · [Roadmap](.plans/MASTER_ROADMAP.md) · [Next mission](.product/03_NEXT_MISSION.md) · [Modernization plan](.plans/TECH_MODERNIZATION.md) · [Security and reliability](docs/SECURITY_AND_RELIABILITY.md) · [User guide](docs/USER_GUIDE.md)
 
-Verified baseline 7576375: CI 49554165652 passed Node22.23.5/npm10.9.9, backend 21/21, frontend 4/4, strict CRA build. Audit 49554165775 root full 21/prod 19 (3 critical,9 high); client full 97/prod 6 (0 critical,3 high). Runtime/host/browser acceptance remains pending.
-
-TECH00 approved plan: Node26 primary/24 fallback, CRA-to-Vite, Express5, supported React/MUI/router, TanStack Query and modern verification before MU01B. TECH01 Node26 runtime verified; TECH02B next. See .plans/TECH_MODERNIZATION.md. The product is a daily equity research tool; live orders and public multi-user hosting are not enabled or authorized.
-
 Personal equity research and daily watchlist intelligence. Previously Algo-X. The repository and persistent storage identifiers are unchanged. Working name pending trademark and domain clearance.
 
 ## Legacy reference

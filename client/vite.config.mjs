@@ -1,0 +1,28 @@
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+import { PUBLIC_ENV_KEYS, resolvePublicEnv } from './build-env.mjs';
+
+const root=fileURLToPath(new URL('.',import.meta.url));
+const target='http://127.0.0.1:5000';
+const proxy={
+  '^/api(?:/|\\?|$)':{target,changeOrigin:true},
+  '^/health(?:\\?|$)':{target,changeOrigin:true},
+  '^/socket\\.io(?:/|\\?|$)':{target,changeOrigin:true,ws:true},
+};
+
+export default defineConfig(({mode})=>{
+  const publicValues=resolvePublicEnv(loadEnv(mode,root,PUBLIC_ENV_KEYS));
+  const define=Object.fromEntries(Object.entries(publicValues).map(([key,value])=>[key,JSON.stringify(value)]));
+  return {
+    root, envDir:root, envPrefix:[], define,
+    plugins:[react()],
+    server:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
+    preview:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
+    build:{outDir:'build',emptyOutDir:true,target:'es2020',sourcemap:false,
+      rolldownOptions:{output:{codeSplitting:{groups:[
+        {name:'react-runtime',test:/node_modules\/(?:react|react-dom|scheduler)\//},
+      ]}}}},
+    test:{globals:true,environment:'jsdom',include:['src/**/*.{test,spec}.{js,jsx}']},
+  };
+});

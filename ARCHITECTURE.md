@@ -5,23 +5,23 @@ For verification and release blockers, see the [implementation log](.plans/DS_IM
 Updated 15 December 2026. **Canonical overview.** Current implementation and target are intentionally separated. Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation. Resolve live HEAD before changes. Product: India-first direct-equity research, daily intelligence, manual review and virtual paper ledger; no real orders, no provider redistribution without approval. Historical architecture at [7576375](https://github.com/Amonaval/zerodha-algo/blob/757637547abbd5ecb5fd925c5509c692234df31b/ARCHITECTURE.md) is reference only.
 
 ## 1. Status and technical choices
-Verified baseline 7576375: GitHub Actions [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652), Node 22.23.5/npm 10.9.9, both npm ci, syntax, backend 21/21, frontend 4/4 (2 suites), strict CRA build passed. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775): root full 21 (4 critical,10 high), prod 19 (3 critical,9 high); client full 97 (4 critical,36 high), prod 6 (0 critical,3 high). No browser, app-startup, host, live broker or hosted isolation acceptance (see TECH01 for container artifact evidence).
+
 | Layer | Current | Target (planned) |
 |---|---|---|
 | Runtime | Node 26.15.0 CI/Docker/.nvmrc; npm 11.21.3 | Node 24.24.0 compatibility matrix; periodic supported patch updates |
-| Client | React 18 / CRA 5 / MUI 5 / React Router 6 | Vite, supported React 19 and MUI major, compatible supported router |
-| Client data | Axios, component hooks, socket singleton | TanStack Query + typed API boundary; selective Table/Virtual |
+| Client | React 18 / Vite / MUI 5 / React Router 6 | React 19 and supported MUI and router versions |
+| Client data | Axios, component hooks, socket singleton | TanStack Query + typed API boundary, selective Table/Virtual |
 | Server | Express 4, Socket.IO, CommonJS | Express 5, bounded requests/jobs, incremental TypeScript |
 | Identity | legacy profile token, owner header; MU01A unmounted verified identity | Supabase Auth verified UUID, isolated hosted entry point, no legacy fallback |
 | Storage | JSON profiles, optional MongoDB, snapshots | PostgreSQL, user-scoped repositories/RLS, shared market records, private encrypted broker vault |
-| Tests | node:test, CRA Jest, strict build | retain backend tests; Vitest, Testing Library, Playwright, security/container/restore gates |
+| Tests | node:test, Vitest, ESLint and Oxlint, strict build | retain backend tests, Testing Library, Playwright, security/container/restore gates |
 | Charts | existing chart libraries | retain initially; evaluate ECharts after parity |
 No Next.js, TanStack Start or framework rewrite in this phase. TanStack Router vs staged React Router upgrade is a timeboxed TECH04 decision; never run both for the same application. Versions are targets, not installed assertions. See [.plans/TECH_MODERNIZATION.md](.plans/TECH_MODERNIZATION.md).
 
 ## 2. Current runtime (source inventory)
 ```mermaid
 flowchart TB
-  U[Browser] --> W[React CRA MUI SPA]
+  U[Browser] --> W[React Vite MUI SPA]
   W -->|REST Axios| E[Express API]
   W <-->|Socket.IO| E
   E --> L[Legacy profile auth and owner checks]
@@ -174,4 +174,4 @@ flowchart LR
 Never call missing coverage a quiet market. Distinguish demo, live, delayed, stale, unavailable. Use approved trading calendar/IST and provenance. Limit quote budget per provider, backoff, jitter, bounded concurrency, health metrics. Job lease/idempotency per task/subject/session; authenticated socket rooms, expiry/disconnect and subscription quotas. Do not share private broker-derived data.
 
 ## 9. Module map, boundaries and verification
-Current route inventory, including unsupported legacy global endpoints, is in [MU00](.plans/MU00_ARCHITECTURE.md); [module index](.engineering/MODULE_INDEX.md) maps existing code. App.js currently lazy-loads Today, My Stocks, Dashboard, Filter, Strategies, Settings, Trades, Radar, Scanner, Heatmap, Alerts, Journal, Backtest, Opportunities, Portfolio, Attribution and dev-only design-system. Preserve deep links and navigation. See [developer guide](DEVELOPER_GUIDE.md), [API contract](API_REFERENCE.md), [security and reliability](docs/SECURITY_AND_RELIABILITY.md), [modernization](.plans/TECH_MODERNIZATION.md), [master roadmap](.plans/MASTER_ROADMAP.md). Mermaid diagrams are source-controlled design diagrams; not runtime proof.
+Current route inventory, including unsupported legacy global endpoints, is in [MU00](.plans/MU00_ARCHITECTURE.md); [module index](.engineering/MODULE_INDEX.md) maps existing code. App.jsx currently lazy-loads Today, My Stocks, Dashboard, Filter, Strategies, Settings, Trades, Radar, Scanner, Heatmap, Alerts, Journal, Backtest, Opportunities, Portfolio, Attribution and dev-only design-system. Preserve deep links and navigation. See [developer guide](DEVELOPER_GUIDE.md), [API contract](API_REFERENCE.md), [security and reliability](docs/SECURITY_AND_RELIABILITY.md), [modernization](.plans/TECH_MODERNIZATION.md), [master roadmap](.plans/MASTER_ROADMAP.md). Mermaid diagrams are source-controlled design diagrams; not runtime proof.

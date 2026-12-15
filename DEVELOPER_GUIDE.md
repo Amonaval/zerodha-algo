@@ -2,7 +2,7 @@
 
 For exact CI runs and unresolved acceptance checks, see the [implementation log](.plans/DS_IMPLEMENTATION_LOG.md).
 
-Updated 15 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md). Current code still CRA and Express 4; Node26 verified; Vite/Express5 planned.
+Updated 15 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md).
 ## Setup (verified baseline)
 ```sh
 git clone https://github.com/Amonaval/zerodha-algo.git
@@ -18,7 +18,11 @@ npm run verify:local
 npm run dev:all
 ```
 Use `nvm use` (26.15.0) or Node 24.24.0; npm 11.21.3 verified on both candidates. Configure .env from .env.example only if absent; preserve existing local secrets/data. Daily brokerless mode is supported, sample mode explicit DEMO_MODE=true; no MongoDB required for file-backed profiles. Keep APP_AUTH_MODE=legacy, ENABLE_LEGACY_BROKER=false, ENABLE_AUTO_TRADING=false, ENABLE_STRATEGY_ENGINE=false, ENABLE_TELEGRAM_BRIEF=false unless separately authorized test design. Never connect real accounts or send alerts in tests.
-Web http://localhost:3000, health http://localhost:5000/health. npm run dev (API), npm run client (client), npm run broker:check (redacted diagnostics). Current build is client/build; Vite target output must preserve server/Docker compatibility or change all references atomically. Docker entrypoint uses configured persistent disk; do not remove volumes.
+Web http://localhost:3000, health http://localhost:5000/health. npm run dev (API), npm run client (client), npm run broker:check (redacted diagnostics). Vite listens on 127.0.0.1 with strict port 3000 and proxies /api, /health and /socket.io to loopback port 5000. Express serves client/build in production. Use DEMO_MODE=true and DEMO_MODE_DB=true together for isolated demos.
+
+Only public browser inputs belong in client/.env or the build environment. VITE_API_URL, VITE_SOCKET_URL, VITE_APP_NAME and VITE_FEEDBACK_URL take precedence over REACT_APP_API_URL, REACT_APP_SOCKET_URL, REACT_APP_NAME and REACT_APP_FEEDBACK_URL respectively. Leave API and socket blank for same-origin access. API accepts /api or an HTTP(S) origin with optional /api. Use a same-origin proxy for authenticated requests. Keep all secrets server-side.
+
+Docker entrypoint uses configured persistent disk; do not remove volumes.
 ## Repository map
 | Location | Purpose |
 |---|---|
@@ -27,7 +31,7 @@ Web http://localhost:3000, health http://localhost:5000/health. npm run dev (API
 | backend/services | Business logic, quote/provider adapters, paper ledger, snapshots |
 | backend/config, middleware, utils | Runtime flags, legacy and unmounted verified identity, paths, safety |
 | backend/tests | node:test regression suite |
-| client/src/App.js, index.js | App shell and lazy route tree |
+| client/src/App.jsx, index.jsx | App shell and lazy route tree |
 | client/src/components, pages | Feature screens |
 | client/src/design-system | Theme, branding, components/playground |
 | client/src/services | API, profile, socket, usage |
@@ -40,11 +44,13 @@ Prefer feature-oriented modules with explicit dependencies. Keep controllers thi
 ## Verification loop
 ```sh
 npm run test:backend
-CI=true npm test --prefix client -- --watchAll=false
+npm run lint --prefix client
+npm test --prefix client
+npm run test:proxy --prefix client  # requires free loopback ports 3000 and 5000
 npm run verify:local
 ```
-Current last known gate: Verified baseline 7576375: GitHub Actions [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652), Node 22.23.5/npm 10.9.9, both npm ci, syntax, backend 21/21, frontend 4/4 (2 suites), strict CRA build passed. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775): root full 21 (4 critical,10 high), prod 19 (3 critical,9 high); client full 97 (4 critical,36 high), prod 6 (0 critical,3 high). No browser, app-startup, host, live broker or hosted isolation acceptance (see TECH01 for container artifact evidence).
-Candidate upgrades: generate with npm in registry-enabled runner, inspect manifest, engines, peer dependencies, lock delta, advisories and exact hashes; rerun npm ci, tests and strict build. No forced audit fixes, no fabricated lock integrity. Use official migration guides and pinned versions. If tool access is limited to GitHub connector, do not claim local install/browser/host acceptance. Record actual CI run, SHA, pass/fail counts and blocked checks. Target adds standalone lint/typecheck, Vitest and Playwright; commands to be documented when implemented.
+
+Candidate upgrades: generate with npm in registry-enabled runner, inspect manifest, engines, peer dependencies, lock delta, advisories and exact hashes; rerun npm ci, tests and strict build. No forced audit fixes, no fabricated lock integrity. Use official migration guides and pinned versions. If tool access is limited to GitHub connector, do not claim local install/browser/host acceptance. Record actual CI run, SHA, pass/fail counts and blocked checks.
 ## Browser acceptance checklist (target)
 Use isolated fixture and no outbound broker/Telegram. Start app, test no console errors/network leaks; routes and direct refresh, responsive 390/768/1440 and both themes, keyboard focus and accessible names. Today coverage, watchlist add/remove, holdings CRUD, virtual ledger create/edit/close/delete and totals, charts, demo/live switching, unavailable broker, retry/offline; signed-out and A/B account isolation after MU01–03. Test build artifact served by Express, API 404 JSON not SPA, socket path, and persistent disk restart/restore. Never call real order endpoints.
 ## Mission workflow

@@ -1,5 +1,13 @@
 # UI transformation implementation log
 
+## TECH02B — Vite promotion
+
+Development 2126c446707740b3aa7e94d98e531cd14b9f3537 passed verification 49565884506 and audit 49565884369. Candidate d21006e failed both verification jobs and Docker on 38 ESLint warnings. [Candidate 49571375480](https://github.com/Amonaval/zerodha-algo/actions/runs/49571375480) at f5a880227c2d627c257e6c39c44ff5bfd7d99057 passed generation, Node 26.15.0 and 24.24.0 frozen installs, 24 backend and 35 frontend tests, lint, synthetic public/private sentinels, playground exclusion, HTTP body/header/query and WebSocket proxy, Docker build and offline artifact check. Local npm 11.21.3 generation matched all 83 paths, Git blob IDs, modes and deletions including lock 8296f815f223689101915d9a53c1dd88d3011122. Used complete local files because Actions masked two test strings. No runtime dependency versions changed directly. Only the generated application delta was promoted. Revert the promotion before dependent work to restore CRA without data changes.
+
+31 JSX renames, explicit public constants, 16 lazy routes and dev playground. Vite 8.4.4, plugin-react 6.3.1, Vitest 5.1.2, jsdom 31.3.0, ESLint 10.17.0, globals 17.15.0, hooks 7.1.1, Oxlint 1.98.0. Reviewed 113 CRA rules. Native JSX references and automatic runtime replace two scope rules. ESLint selectors reject legacy component classes, PropTypes access and mis-cased statics where Oxlint lacks no-typos and forbid-foreign-prop-types. Retained core, hooks, remaining React, import and accessibility rules at zero warnings. Full/production audit root unchanged 21/19 (3 production critical), client 97/6 → 9/5 (1 full critical, 0 production critical). Release blocked.
+
+Local Chromium with copied server/build, empty temporary storage, demo + demo DB, outbound server connections denied and order reads, legacy listing and default journal mocked. All 96 direct loads (16 × dark/light × 390/768/1440) rendered without production console warnings, page errors or body overflow. Guest entry, back/forward, sign-out, socket frames, health, retired notice, asset and JSON 404 checked. Vite dev playground rendered with Router 6 future warnings. DEMO_MODE alone attempted Mongo for strategies, so use both flags for the fixture. No external host, persistence/restore, full financial CRUD or hosted isolation acceptance.
+
 ## TECH02B candidate preparation — 15 Dec 2026
 
 Documentation ownership cleanup at [42877ea](https://github.com/Amonaval/zerodha-algo/commit/42877ea900a5de5cea474f8e50e96d25da30bf9d); [CI 49563706568](https://github.com/Amonaval/zerodha-algo/actions/runs/49563706568) and [audit 49563706649](https://github.com/Amonaval/zerodha-algo/actions/runs/49563706649) passed. No runtime changes on the development branch.

@@ -8,7 +8,7 @@ import { isTrustedApiRequest } from './apiTrust';
 export const getActiveProfile = () => {
   const stored = localStorage.getItem('activeProfile');
   if (stored) return stored;
-  if (process.env.NODE_ENV !== 'production' && !localStorage.getItem('signedOut')) return 'amol';
+  if (!import.meta.env.PROD && !localStorage.getItem('signedOut')) return 'amol';
   return null;
 };
 export const setActiveProfile = (name, token) => {
@@ -24,7 +24,7 @@ export const clearActiveProfile = () => {
 
 // Attach the token to our own API calls only; sign out if the server says the token is no longer valid.
 const trustedRequest = config => isTrustedApiRequest(
-  config, window.location.href, process.env.NODE_ENV !== 'production', request => axios.getUri(request)
+  config, window.location.href, !import.meta.env.PROD, request => axios.getUri(request)
 );
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('profileToken');

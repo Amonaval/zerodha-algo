@@ -8,7 +8,8 @@ find backend scripts -name '*.js' -type f -exec sh -c '
   done
 ' sh {} +
 npm run test:backend
-CI=true npm test --prefix client -- --watchAll=false --runInBand
+CI=true npm run lint --prefix client
+CI=true npm test --prefix client
 CI=true npm run build
 sh -n scripts/docker-entrypoint.sh
-echo "Static syntax, backend unit tests, frontend unit tests and build completed."
+echo "Static syntax, backend unit tests, frontend lint, unit tests and build completed."

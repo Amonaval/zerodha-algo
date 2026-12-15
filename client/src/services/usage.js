@@ -2,7 +2,7 @@
 import axios from 'axios';
 import { getActiveProfile } from './activeProfile';
 
-const BASE = process.env.REACT_APP_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api');
+const BASE = __EQUITYSAAR_API_BASE__;
 
 export function track(event, meta) {
   const profile = getActiveProfile();
@@ -11,4 +11,4 @@ export function track(event, meta) {
 }
 
 // Optional in-app feedback form (e.g. a Google Form). Set REACT_APP_FEEDBACK_URL at build time.
-export const FEEDBACK_URL = process.env.REACT_APP_FEEDBACK_URL || '';
+export const FEEDBACK_URL = __EQUITYSAAR_FEEDBACK_URL__ || '';

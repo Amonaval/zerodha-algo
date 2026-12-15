@@ -32,6 +32,7 @@ test('verification forces strict frontend tests and production build', t => {
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^false:run test:backend$/m);
-  assert.match(result.stdout, /^true:test --prefix client -- --watchAll=false --runInBand$/m);
+  assert.match(result.stdout, /^true:run lint --prefix client$/m);
+  assert.match(result.stdout, /^true:test --prefix client$/m);
   assert.match(result.stdout, /^true:run build$/m);
 });

@@ -1,8 +1,8 @@
 # Security and reliability engineering
 
-Implemented boundary: legacy profile headers and profile_auth sign-out are restricted to trusted API requests. Foreign origins must use a same-origin proxy. API 404s and missing assets are not SPA navigation. See [implementation evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
+Implemented boundary: legacy profile headers and profile_auth sign-out are restricted to trusted API requests. Only explicitly mapped public build inputs may enter the SPA. Foreign origins must use a same-origin proxy. API 404s and missing assets are not SPA navigation. See [implementation evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
 
-Updated 15 Dec 2026. Policy/target controls; implementation status in [roadmap](../.plans/MASTER_ROADMAP.md). Verified baseline 7576375: GitHub Actions [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652), Node 22.23.5/npm 10.9.9, both npm ci, syntax, backend 21/21, frontend 4/4 (2 suites), strict CRA build passed. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775): root full 21 (4 critical,10 high), prod 19 (3 critical,9 high); client full 97 (4 critical,36 high), prod 6 (0 critical,3 high). No browser, app-startup, host, live broker or hosted isolation acceptance (see TECH01 for container artifact evidence).
+Updated 15 Dec 2026. Policy/target controls; implementation status in [roadmap](../.plans/MASTER_ROADMAP.md).
 ## Threat and control matrix
 | Threat | Required control | Acceptance |
 |---|---|---|

@@ -1,12 +1,12 @@
 # EquitySaar — canonical execution roadmap
 
-TECH01 and TECH02A closed; TECH02B boundary fixes verified, Vite migration still open. TECH03 remains gated on TECH02B acceptance. See [implementation evidence](DS_IMPLEMENTATION_LOG.md).
+TECH01 and TECH02A/B verified. [Implementation evidence](DS_IMPLEMENTATION_LOG.md).
 
 Updated 15 Dec 2026. Repo Amonaval/zerodha-algo. Active feature branch ds01-ds06-ui-transformation. main remains migration baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve actual branch HEAD from Git before work; never trust a historical SHA as latest.
 This document and .product/03_NEXT_MISSION.md supersede earlier roadmap priorities, not historical implementation evidence. Product: India-first daily direct-equity intelligence, not algorithmic trading. Core loop: sign in → connect/import/add stocks → Today → Why → explicit review → repeat on market sessions. 20–50 trusted pilot users for 30 days; design for 100+ self-service users, then scale if evidence warrants. ₹199/mo remains a hypothesis; no payments yet.
 
 ## Current authoritative priority (15 Dec 2026)
-Baseline 7576375: CI [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652) green on Node22.23.5/npm10.9.9; both npm ci, syntax, backend 21/21, frontend 4/4, strict CRA build. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775) root full 21/prod 19 (3 critical,9 high prod); client full 97/prod 6 (0 critical,3 high prod). No browser/host/container acceptance.
+
 TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite.
 MU00 design completed, MU01A verified, QA02S partially remediated; residuals continue with modernization. Read root ARCHITECTURE.md and DEVELOPER_GUIDE.md. Earlier chronological evidence below is preserved, not active instructions.
 
@@ -69,24 +69,5 @@ MU00–MU07 design: .plans/MULTI_USER_TRANSFORMATION.md. DS11–15 previously di
 - No real money trading, F&O, payments, native mobile app, leaderboard, prediction chatbot or feature bloat. Responsive web first; keep advanced capability secondary.
 - Closure: implementation, unit/integration tests, docs/guide, demo/playground where applicable, launch/feature flags, status and handover, independent runtime evidence. Never confuse commit with validation.
 
-## QA02 evidence update (15 Dec 2026)
-CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.
-
 ### Additional integrity gates from QA02 source review
 Before pilot, replace Settings legacy mock paper dashboard with actual per-profile ledger (or clearly hide unsupported view); no fabricated live P&L. Replace legacy profile selector global listing with verified self-account. These are MU03/QA03 acceptance cases, not closed by lint cleanup.
-
-## QA02 closure evidence (15 Dec 2026)
-CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548506209) at `83f373fba05f92a266724d0c4f41ad381b5da021` succeeded on Node 20.20.2 / npm 10.8.2: root and client npm ci, verify:local, backend tests 10/10, frontend Jest 4/4 (2 suites), CRA optimized build compiled successfully. The earlier YAML and ESLint failures are resolved on that revision. The previous syntax scan could fail open; this closure changes it to propagate failures and explicitly sets CI=true for the build. Two isolated regression tests passed locally on Node 22.16.0 (stub npm, real node --check). Full CI on the closure commit must be checked before MU00; no browser, host, live broker, or independent full local validation performed (GitHub DNS unavailable in container).
-
-Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
-
-## MU00 design checkpoint
-QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/runs/49550301270) at 575b4729aa8afca4f818ffef94ab464bc294e9f1, Node 20.20.2/npm 10.8.2, both frozen installs passed, fail-closed syntax passed, backend 12/12 (including two harness tests), frontend 4/4, strict optimized CRA build passed. No browser or host acceptance. Root 28/client 100 advisories still require QA02S.
-MU00 architecture contract written in MU00_ARCHITECTURE.md; design decisions and high-risk path inventory reviewed, exhaustive call-site isolation audit deferred to MU03. QA02S evidence collection and SDK/changelog check still required before MU01 dependency work. No cloud project selected. Next: QA02S then MU01 gated.
-
-## QA02S and runtime compatibility checkpoint
-Audit evidence reviewed and dependency paths prioritised in QA02S_DEPENDENCY_TRIAGE.md. Candidate workflow .github/workflows/dependency-candidate.yml generates targeted in-range lock updates and verifies them; promotion only after review. Node 22 CI/Docker target replaces EOL Node 20; verify new CI, container runtime still pending. MU01A mock-only identity foundation may proceed without dependency changes; actual SDK pin/install waits on candidate review, Node 22 verification and provider config approval.
-
-MU01A source foundation implemented: see MU01_AUTH_FOUNDATION.md. Legacy mode unchanged by default; hosted startup explicitly blocked. Nine local isolated mock cases passed, full CI pending. MU01 remains partial; actual Google/email UI, SDK/project and integration not done. QA02S remediation candidate and Node22 gate remain open.
-
-QA02S compatible update candidate passed and promoted subject to exact Git blob hash verification: root production 26→19, client 10→6; critical residuals unresolved. Node22 baseline CI 49553549904 passed. Keep remediation open, no public release. MU01B actual SDK integration remains gated.

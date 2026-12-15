@@ -1,9 +1,8 @@
 # Current state — EquitySaar (15 Dec 2026)
 
-Current runtime: Node26 primary / Node24 compatibility, React18/CRA5, MUI5, Router6, Express4. Trusted API credential boundary and static routing fixes are implemented; Vite is not yet promoted. [Verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
+Current runtime: Node26 primary / Node24 compatibility, React18/Vite, MUI5, Router6, Express4. The API and socket default to the browser origin. Vite bundles only explicitly mapped public settings. [Verification evidence](../.plans/DS_IMPLEMENTATION_LOG.md).
 
-Baseline 7576375: CI [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652) green on Node22.23.5/npm10.9.9; both npm ci, syntax, backend 21/21, frontend 4/4, strict CRA build. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775) root full 21/prod 19 (3 critical,9 high prod); client full 97/prod 6 (0 critical,3 high prod). No browser/host/container acceptance.
-Current source: responsive MUI, lazy screens, brokerless daily mode, opt-in encrypted profile broker, conservative Today, scoped file writes and paper ledger. Local broker connection user-reported; broader acceptance pending. MU00 design complete; MU01A mock identity guard verified but unmounted, hosted disabled. QA02S residuals open. TECH00 documentation/plan; TECH01 closed; TECH02B next. TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite.
+Current source: responsive MUI, lazy screens, brokerless daily mode, opt-in encrypted profile broker, conservative Today, scoped file writes and paper ledger. Local broker connection user-reported; broader acceptance pending. MU00 design complete; MU01A mock identity guard verified but unmounted, hosted disabled. QA02S residuals open.
 
 ---
 ## Historical reference (prior sections; current summary above and master roadmap take precedence)
