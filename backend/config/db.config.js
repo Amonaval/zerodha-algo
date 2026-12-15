@@ -15,8 +15,6 @@ const connectDB = async () => {
     if (!mongoURI) { logger.info('MongoDB not configured; database-dependent functions unavailable. File-backed profiles remain available.'); return; }
 
     await mongoose.connect(mongoURI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 5000, // fail fast — don't hang for 30s
     });
