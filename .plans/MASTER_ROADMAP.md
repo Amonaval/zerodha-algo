@@ -20,13 +20,14 @@ SOURCE = committed source changes only; PARTIAL = unfinished implementation/cove
 | AX05 | PARTIAL | 496888d explicit review event and mature cohort report; no real pilot metrics, validate activation instrumentation and calendar |
 | QA01 | PARTIAL | 9b5c408 verification workflow, nodemon, docs. Both runs 49534318232 and 49545076916 failed at frontend npm ci; no test/build result |
 | DS11A | SOURCE + USER | b77e9e3 setup diagnostics; user reported it worked; self-service UX remains MU work |
-| QA02 | ACTIVE | 9918030 targeted missing YAML peer candidate; inspect actual CI; no passing result yet. See QA02_BUILD_RECOVERY.md |
+| QA02 | VERIFIED baseline; closure CI pending | 49548506209 green at 83f373f; fail-closed syntax + explicit strict build hardened and fixture tested; confirm closure CI. See QA02_BUILD_RECOVERY.md |
+| QA02S | OPEN | Dependency advisory triage during MU00; applicable high/critical findings must be resolved or explicitly reviewed before public pilot |
 
 ## Execution order — no parallel migration before gate
 | Order | ID | Effort | Deliverable / acceptance |
 |---:|---|---|---|
-| 1 | QA02 | High | clean npm ci both packages; backend syntax/tests; Jest and production build; fix real defects, retain lockfiles; record exact results |
-| 2 | MU00 | Medium | architecture/migration spike, inventory every profile-scoped path, authentication/storage design & rollback, obtain explicit project/config before cloud mutation |
+| 1 | QA02 | High | baseline green; confirm closure-commit CI before proceeding |
+| 2 | MU00 | Medium | architecture/migration spike, inventory every profile-scoped path, authentication/storage design & rollback, obtain explicit project/config before cloud mutation; QA02S advisory triage |
 | 3 | MU01 | High | Supabase Auth Google/email verified sign-in, sign-out, session restoration, recovery; local/test fixtures; app account UUID; no invite code required for public mode; pilot optional invites managed in DB |
 | 4 | MU02 | High | PostgreSQL user-owned schema, migrations and repository adapters; dry-run import legacy JSON with counts/checksums/mode separation, no overwrite; reconcile backup/rollback |
 | 5 | MU03 | High | enforce verified subject on every API; RLS ownership tests and role separation; protect sockets and legacy global endpoints; disable unsupported advanced tools rather than leak or fake data |
@@ -54,3 +55,8 @@ CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax P
 
 ### Additional integrity gates from QA02 source review
 Before pilot, replace Settings legacy mock paper dashboard with actual per-profile ledger (or clearly hide unsupported view); no fabricated live P&L. Replace legacy profile selector global listing with verified self-account. These are MU03/QA03 acceptance cases, not closed by lint cleanup.
+
+## QA02 closure evidence (15 Dec 2026)
+CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548506209) at `83f373fba05f92a266724d0c4f41ad381b5da021` succeeded on Node 20.20.2 / npm 10.8.2: root and client npm ci, verify:local, backend tests 10/10, frontend Jest 4/4 (2 suites), CRA optimized build compiled successfully. The earlier YAML and ESLint failures are resolved on that revision. The previous syntax scan could fail open; this closure changes it to propagate failures and explicitly sets CI=true for the build. Two isolated regression tests passed locally on Node 22.16.0 (stub npm, real node --check). Full CI on the closure commit must be checked before MU00; no browser, host, live broker, or independent full local validation performed (GitHub DNS unavailable in container).
+
+Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.

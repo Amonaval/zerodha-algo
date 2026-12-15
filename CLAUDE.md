@@ -1,6 +1,6 @@
 # EquitySaar — AI instructions
 
-**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 active; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
+**Current authority:** read AGENTS.md, .plans/HANDOVER_NEXT_SESSION.md, .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md first. QA02 baseline build verified; closure CI must be green before MU00. QA02S dependency triage remains open; multi-user Supabase Auth/PostgreSQL target is planned, not implemented. Earlier instructions to go live, use personal keys, or avoid multi-user support are superseded. Historical sections below are reference only. No real orders, no production deploy or main merge.
 
 ## Project Summary
 
@@ -90,7 +90,7 @@ The backend is a single Express server (`backend/server.js`) that initializes 9 
 
 ## Navigation Structure (Updated Dec 2026 — V1 Step 1)
 
-App is titled **Algo-X**. Navigation (`navSections` in `client/src/App.js`):
+Historical nav reference: app is now provisionally titled **EquitySaar**. Navigation (`navSections` in `client/src/App.js`):
 
 | Section | Items |
 |---------|-------|
@@ -205,3 +205,10 @@ MUI theme and shared primitives are now under `client/src/design-system/`, with 
 
 ## Current handover / runtime plan
 Working display name EquitySaar (not cleared). Active branch `ds01-ds06-ui-transformation`. See `.plans/DS_IMPLEMENTATION_LOG.md`, `.plans/DS09_BROKER_SETUP.md`, `.plans/QA01_RUNTIME_ACCEPTANCE.md`. Run independent High-effort verification; no actual broker connection, order execution, Telegram delivery or deployment without explicit approval. Keep one commit per coherent mission. No merge before gates.
+
+## QA02 closure and next mission
+CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548506209) at `83f373fba05f92a266724d0c4f41ad381b5da021` succeeded on Node 20.20.2 / npm 10.8.2: root and client npm ci, verify:local, backend tests 10/10, frontend Jest 4/4 (2 suites), CRA optimized build compiled successfully. The earlier YAML and ESLint failures are resolved on that revision. The previous syntax scan could fail open; this closure changes it to propagate failures and explicitly sets CI=true for the build. Two isolated regression tests passed locally on Node 22.16.0 (stub npm, real node --check). Full CI on the closure commit must be checked before MU00; no browser, host, live broker, or independent full local validation performed (GitHub DNS unavailable in container).
+
+Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
+
+MU00 (Medium) — architecture/migration spike; start only after confirming closure-commit CI is green. Inventory profile-scoped files, routes, cron, socket and caches; plan verified UUID ownership, migration manifest/counts/checksums, recovery and rollback; review current official Supabase guidance and security skill, no cloud mutations or live data transfer. QA02S audit triage is a companion task; MU01 follows only after MU00 design and explicit configuration approval where needed.

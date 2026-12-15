@@ -118,3 +118,6 @@ Key architectural decisions, their rationale, and trade-offs.
 **Trade-off:** A crash in one service (uncaught exception) can take down the whole server. Services don't have isolated failure domains.
 
 **When to revisit:** If the instrument universe grows to 500+ symbols, or if strategy evaluation logic becomes CPU-intensive (e.g., backtesting).
+
+## D17 — QA02 verification and dependency risk
+Strict CI=true build locally and in CI; propagate syntax errors from find. No application dependencies changed by closure. Advisory counts must be triaged by dependency path and actual exposure; no broad forced upgrade or unverified release. QA02S tracked in MASTER_ROADMAP; browser, host, isolation and restore gates remain independent.

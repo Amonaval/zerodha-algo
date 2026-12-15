@@ -1069,3 +1069,6 @@ Settings → Market data preferences: choose heatmap display refresh, manual def
 
 ## Current connection and planned self-service onboarding
 The user reported local read-only Zerodha connection working after setup diagnostics. Currently administrator configures application credentials and owner profile; use `npm run broker:check` and Today/Settings → Check again / Connect Zerodha. Do not use old auth.html. Google/email, public self-service accounts, holdings CSV/Excel import, approved multi-user connection and admin controls are planned in MASTER_ROADMAP, not yet available. Manual watchlist works independently. No actual trading.
+
+## Developer verification (QA02)
+Run `npm ci`, `npm ci --prefix client`, and `npm run verify:local` from the repository root. The verification script stops on JavaScript parse failures and uses strict frontend test/build settings. Baseline GitHub Actions run 49548506209 succeeded; confirm the latest branch CI, then follow `.plans/QA01_RUNTIME_ACCEPTANCE.md` for manual browser and runtime checks. These tests do not require real broker credentials or deployment. Self-service onboarding remains planned, not released.

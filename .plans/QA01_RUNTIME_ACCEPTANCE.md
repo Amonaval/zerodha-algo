@@ -13,3 +13,9 @@ Build/tests and browser signoff, no P0 correctness/security/data-loss issues, ho
 
 ## Current blocker and sequence
 CI 49534318232 / 49545076916 failed at npm ci --prefix client (missing yaml@2.9.1), QA02 candidate 9918030. Resolve clean build first. User-reported individual connection works after DS11A, no independent runtime test. MU07/QA03 must exercise target multi-user architecture, not just legacy profiles. MASTER_ROADMAP governs sequencing.
+
+## Updated build gate (15 Dec 2026)
+CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548506209) at `83f373fba05f92a266724d0c4f41ad381b5da021` succeeded on Node 20.20.2 / npm 10.8.2: root and client npm ci, verify:local, backend tests 10/10, frontend Jest 4/4 (2 suites), CRA optimized build compiled successfully. The earlier YAML and ESLint failures are resolved on that revision. The previous syntax scan could fail open; this closure changes it to propagate failures and explicitly sets CI=true for the build. Two isolated regression tests passed locally on Node 22.16.0 (stub npm, real node --check). Full CI on the closure commit must be checked before MU00; no browser, host, live broker, or independent full local validation performed (GitHub DNS unavailable in container).
+
+Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
+All manual checks above remain open; no release approval.

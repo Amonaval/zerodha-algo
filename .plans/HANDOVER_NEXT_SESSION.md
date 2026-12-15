@@ -1,20 +1,24 @@
 # EquitySaar — current handover (15 Dec 2026)
-Repository Amonaval/zerodha-algo; active branch ds01-ds06-ui-transformation; main baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Last functional fix before QA02 b77e9e3. QA02 candidate 9918030. Resolve HEAD and compare main before edits; this handover is not a fixed branch tip.
-## Read order
-1. AGENTS.md / CLAUDE.md (rules)
-2. .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md (current plan and gates)
-3. .product/01_STATE.md and .plans/DS_IMPLEMENTATION_LOG.md (actual status)
-4. .engineering/MODULE_INDEX.md, ARCHITECTURE.md, DECISIONS.md as needed
-5. .plans/QA02_BUILD_RECOVERY.md and QA01_RUNTIME_ACCEPTANCE.md now; .plans/MULTI_USER_TRANSFORMATION.md when starting MU00.
-## Current evidence and blocker
-DS00–DS11A + AX01–05 source/partial fixes committed. User reported local Zerodha connection worked after diagnostics; do not treat it as verified multi-user/production flow. Current architecture file-based profiles and separate encrypted broker sessions, owner opt-in; no Supabase integration yet. User explicitly rejects individual env configuration for 100s of profiles. Target Google/email, PostgreSQL, UI onboarding and admin policies; provider platform approval is external prerequisite.
-CI runs 49534318232 and 49545076916 failed during client npm ci: missing yaml@2.9.1. QA02 candidate added; verify current CI before any new dependency/auth work. Container DNS prevented full clone/registry install and browser tests. No deployment/production credentials used. Main untouched. No claims of passing builds, runtime performance or production acceptance.
-## Continue
-QA02 High: inspect actual CI, repair/fix, run npm ci both, npm run verify:local, strict build. Then MU00 Medium, MU01 High. Follow master order, preserve existing data and capabilities; no new framework. Test read-only paths with mocks, no live order or Telegram sends. Keep secrets private; no per-user env. Use one coherent commit per mission, batch related small changes. Update all affected docs and acceptance evidence, no automatic merge/deploy.
-## Local
-Existing .env: do not overwrite. npm ci; npm ci --prefix client; npm run dev:all. Web :3000, API :5000/health, production built SPA same origin. npm run broker:check prints no secrets. See DS09_BROKER_SETUP.md. Do not sign out/delete auth record of a valid user merely to troubleshoot; recovery is a migration requirement. No broker required for daily mode. Use existing QA01 checklist for browser/host.
-## Short prompt
-See .product/HANDOVER.md. Future agent should only need repo, branch and these docs, not a prior chat transcript.
+Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation; main baseline 9f691a04a74be79cff9b3c69cb87132e9f0d1c9e. Resolve latest remote HEAD; do not rely on historical SHA. Before closure, branch was 22 commits ahead and 0 behind main.
 
-## QA02 evidence update (15 Dec 2026)
-CI 49547688101 (9918030): root npm ci PASS, client npm ci PASS, backend syntax PASS, backend node:test 10/10 PASS, frontend Jest 4/4 PASS (2 suites). Strict CRA production build FAIL on ESLint warnings, not dependency resolution. QA02 follow-up 8fc24f9 removes identified unused imports/dead locals, stabilizes hook dependencies and names socket singleton; no lint rule suppression. New CI required; browser/regression acceptance pending.
+## Read order
+1. AGENTS.md / CLAUDE.md
+2. .product/03_NEXT_MISSION.md and .plans/MASTER_ROADMAP.md
+3. .product/01_STATE.md and .plans/DS_IMPLEMENTATION_LOG.md
+4. .engineering/MODULE_INDEX.md, ARCHITECTURE.md, DECISIONS.md
+5. .plans/QA02_BUILD_RECOVERY.md, QA01_RUNTIME_ACCEPTANCE.md and MULTI_USER_TRANSFORMATION.md
+
+## Current evidence
+CI run [49548506209](https://github.com/Amonaval/zerodha-algo/actions/runs/49548506209) at `83f373fba05f92a266724d0c4f41ad381b5da021` succeeded on Node 20.20.2 / npm 10.8.2: root and client npm ci, verify:local, backend tests 10/10, frontend Jest 4/4 (2 suites), CRA optimized build compiled successfully. The earlier YAML and ESLint failures are resolved on that revision. The previous syntax scan could fail open; this closure changes it to propagate failures and explicitly sets CI=true for the build. Two isolated regression tests passed locally on Node 22.16.0 (stub npm, real node --check). Full CI on the closure commit must be checked before MU00; no browser, host, live broker, or independent full local validation performed (GitHub DNS unavailable in container).
+
+Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and client 100 (5 low, 54 moderate, 37 high, 4 critical). Counts are not exploitability findings. Track QA02S: obtain npm audit --json and npm audit --omit=dev --json for both packages, classify shipped/runtime/build-only dependency paths, verify applicability, fix or document residual risks with evidence; no blind audit fix --force. Triage during MU00 before dependency changes; resolve or explicitly review applicable high/critical risks before public pilot. Browserslist staleness and Actions Node 20 deprecation remain maintenance items.
+
+DS00–DS11A and AX01–05 remain source/partial except specific verified gates. User reported individual local Zerodha connection worked after diagnostics. File-based profiles and encrypted per-profile broker sessions remain; Supabase Auth/PostgreSQL, self-service import/admin and approved platform connection not implemented. No per-user .env. No real orders, sends, cloud mutations, deployment, or merge.
+
+## Continue
+MU00 (Medium) — architecture/migration spike; start only after confirming closure-commit CI is green. Inventory profile-scoped files, routes, cron, socket and caches; plan verified UUID ownership, migration manifest/counts/checksums, recovery and rollback; review current official Supabase guidance and security skill, no cloud mutations or live data transfer. QA02S audit triage is a companion task; MU01 follows only after MU00 design and explicit configuration approval where needed.
+
+## Local
+Keep existing .env intact. npm ci; npm ci --prefix client; npm run verify:local; npm run dev:all. Web :3000, API :5000/health. npm run broker:check prints no secrets. See DS09_BROKER_SETUP.md. Do not delete valid profile auth for troubleshooting. No broker needed for daily mode. Browser/host/restore acceptance remains required. No pilot signoff from build results.
+
+Short prompt: .product/HANDOVER.md.
