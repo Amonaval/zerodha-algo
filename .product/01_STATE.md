@@ -297,3 +297,5 @@ Install logs report root 28 advisories (9 moderate, 15 high, 4 critical) and cli
 ## Latest QA02/MU00 checkpoint
 QA02 CLOSED: CI [49550301270](https://github.com/Amonaval/zerodha-algo/actions/runs/49550301270) at 575b4729aa8afca4f818ffef94ab464bc294e9f1, Node 20.20.2/npm 10.8.2, both frozen installs passed, fail-closed syntax passed, backend 12/12 (including two harness tests), frontend 4/4, strict optimized CRA build passed. No browser or host acceptance. Root 28/client 100 advisories still require QA02S.
 MU00 source design contract recorded in .plans/MU00_ARCHITECTURE.md. Supabase not configured, no runtime changes. QA02S and MU01 next; no production acceptance.
+
+QA02S evidence reviewed, no dependency versions changed; candidate generation and Node 22 runtime target prepared. MU01A foundation next; actual hosted auth remains unavailable.

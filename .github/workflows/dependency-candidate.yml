@@ -1,0 +1,62 @@
+name: Targeted dependency update candidate
+on:
+  push:
+    branches: [ds01-ds06-ui-transformation]
+    paths:
+      - '.github/workflows/dependency-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate candidate within declared dependency ranges
+        run: |
+          npm update axios compression express socket.io ws mongoose --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm update --prefix client axios react-router-dom socket.io-client --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json client/package.json
+          git diff --stat -- package-lock.json client/package-lock.json
+      - name: Record machine-readable candidate delta
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+          for (const file of ['package-lock.json','client/package-lock.json']) {
+            const before = JSON.parse(execFileSync('git',['show','HEAD:'+file],{encoding:'utf8',maxBuffer:20*1024*1024}));
+            const after = JSON.parse(fs.readFileSync(file,'utf8'));
+            const top = {...after}; delete top.packages;
+            console.log('LOCK_TOP '+JSON.stringify({file,top,hash:execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim()}));
+            for (const key of new Set([...Object.keys(before.packages),...Object.keys(after.packages)])) {
+              if (JSON.stringify(before.packages[key]) !== JSON.stringify(after.packages[key])) {
+                console.log('LOCK_ENTRY '+JSON.stringify({file,key,value:after.packages[key]??null}));
+              }
+            }
+            console.log('LOCK_ORDER '+JSON.stringify({file,keys:Object.keys(after.packages)}));
+          }
+          NODE
+      - name: Verify candidate
+        run: |
+          npm ci
+          npm ci --prefix client
+          npm run verify:local
+      - name: Candidate production audit
+        if: always()
+        run: |
+          for dir in . client; do
+            (cd "$dir" && npm audit --package-lock-only --omit=dev --json) || true
+          done
+      - name: Retain candidate locks for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-lockfiles
+          path: |
+            package-lock.json
+            client/package-lock.json
+          retention-days: 14

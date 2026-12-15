@@ -210,3 +210,5 @@ Each profile has these files:
 
 ## MU00 / QA02S
 .plans/MU00_ARCHITECTURE.md — source-reviewed ownership, route/storage and migration contract; .github/workflows/dependency-audit.yml — branch-only full and production-only lockfile audit evidence; .plans/QA02S_DEPENDENCY_TRIAGE.md — triage instructions. No auth runtime modules added.
+
+.github/workflows/dependency-candidate.yml — generates review-only in-range dependency updates, records machine-readable delta and verifies candidate, never writes remote branch. QA02S triage records actual frozen dependency paths. CI/Docker use Node 22 target.

@@ -1,5 +1,5 @@
 # Single always-on Node host: Express API + built React client (same origin).
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
