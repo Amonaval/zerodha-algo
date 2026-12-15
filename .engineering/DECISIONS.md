@@ -1,6 +1,6 @@
 # Engineering decisions — current overrides
 
-D13: Restrict legacy profile credentials and profile_auth sign-out to the trusted API boundary (same origin, explicit loopback port 5000 in development only); foreign origins must use a same-origin proxy. Static routing distinguishes API and asset failures from UI navigation.
+API boundary decision: Restrict legacy profile credentials and profile_auth sign-out to the trusted API boundary (same origin, explicit loopback port 5000 in development only); foreign origins must use a same-origin proxy. Static routing distinguishes API and asset failures from UI navigation.
 
 D10: daily equity research + secondary paper tools, no real orders. D11: retain MUI/React/Node; no framework migration. D12: Supabase Auth/PostgreSQL target for self-service, supersedes file-based decision for hosted scale; migration not built, JSON remains source until reconciled. D13: single approved application broker key + separate encrypted per-user session; no personal per-user env, public broker off until approval. D14: daily shared data, separate display vs server cadence. D15: QA02 frozen clean install and test gate before auth migration. D16: no main merge/deploy without acceptance; source status not verification.
 
