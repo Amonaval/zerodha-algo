@@ -75,13 +75,14 @@ The canonical starter is [.env.example](../.env.example). These are app-level se
 Do not use wildcard env exposure. See client/build-env.mjs for the exact allowlist.
 
 ## Optional Zerodha
+For the separate account workspace see [multi-user broker guide](BROKER_MULTI_USER.md). The actual broker remains disabled pending approval; the synthetic fixture has a demo.
 Use only the approved existing local owner connector, not the retired global auth page. See [broker setup](../.plans/DS09_BROKER_SETUP.md) for exact configuration and callback registration. Run npm run broker:check for redacted diagnostics. Never enable multi-profile broker or global trading without approval. No broker is needed for manual watchlist or portfolio development.
 
 ## Production is not authorized
 HTTPS, durable sessions, verified user-owned storage, RLS, independent isolation, backup/restore, provider approvals, account recovery, registration controls and data licensing are release gates. The development preview must not be exposed via tunnels or reverse proxies.
 
 ## Synthetic workspace demo
-No Supabase or database configuration needed. After frozen installs and `npm run build --prefix client`, run `node scripts/workspace-browser-fixture.cjs` and open http://127.0.0.1:5191/account. Use alice@example.invalid or bob@example.invalid with the synthetic password fixture-password. This is a loopback-only in-memory test fixture: never enter real credentials or financial data; restart clears all records. The actual Supabase account preview on port 5000 remains auth-only until its storage and isolation gates are approved. No additional env flags or database setup for the synthetic fixture. For actual persistence follow the next section. The separate real entry now has opt-in source wiring: HOSTED_WORKSPACE_ENABLED and HOSTED_WORKSPACE_SCHEMA_READY_ACK both default false. Do not set either to true until the schema is generated/applied in an approved development environment and actual Supabase RLS/Data API acceptance passes. No real schema has been applied; the candidate SQL is not a migration.
+No Supabase or database configuration needed. After frozen installs and `npm run build --prefix client`, run `node scripts/workspace-browser-fixture.cjs` and open http://127.0.0.1:5191/account. Use alice@example.invalid or bob@example.invalid with the synthetic password fixture-password. This is a loopback-only in-memory test fixture: never enter real credentials or financial data; restart clears all records. The actual Supabase account preview on port 5000 remains auth-only until its storage and isolation gates are approved. No additional env flags or database setup for the synthetic fixture. For actual persistence follow the next section. The separate real entry now has opt-in source wiring: HOSTED_WORKSPACE_ENABLED and HOSTED_WORKSPACE_SCHEMA_READY_ACK both default false. Do not set either to true until the schema is generated/applied in an approved development environment and actual Supabase RLS/Data API acceptance passes. The development bootstrap was applied and accepted by the operator; the candidate SQL is not a registered migration. Do not reapply it to the accepted project.
 
 ## Persistent development workspace
 **Only for a separate, explicitly approved development Supabase project.** No valuable data, no public signup, no production project. Keep HOSTED_WORKSPACE_ENABLED and HOSTED_WORKSPACE_SCHEMA_READY_ACK false until the checks below pass.
@@ -127,3 +128,23 @@ npm run start:account-preview
 ```
 
 7. Open http://127.0.0.1:5000/account with disposable users. Add a holding, track it, sign out and switch users, restart backend and sign in again. Confirm persistence and separation. Do not import existing financial data until migration/restore gates are complete. Disable both flags to return to auth-only (does not delete database records). No hosted production use.
+
+### Repeatable startup and troubleshooting (Windows)
+Keep the permanent app config outside the repo, separate from the temporary acceptance file. In an already accepted development project, the application file contains:
+```dotenv
+APP_AUTH_MODE=supabase
+HOSTED_AUTH_ENABLED=true
+HOSTED_AUTH_REGISTRATION_CLOSED_ACK=true
+HOSTED_AUTH_URL=https://PROJECT.supabase.co
+HOSTED_AUTH_PUBLISHABLE_KEY=sb_publishable_REPLACE
+HOSTED_AUTH_PASSWORD=true
+HOSTED_AUTH_EMAIL=false
+HOSTED_AUTH_GOOGLE=false
+HOSTED_WORKSPACE_ENABLED=true
+HOSTED_WORKSPACE_SCHEMA_READY_ACK=true
+```
+After updating the checked-out development branch, stop the running preview, build with `npm run build --prefix client`, and start with `node --env-file="D:/path/to/account.env" backend/hosted-auth-server.js`. Use your actual private file path. Open http://127.0.0.1:5000/account and Ctrl+F5 after rebuilding. No repeated SQL bootstrap or acceptance credentials are needed for routine startup.
+
+If acceptance reports invalid configuration: exact HTTPS project origin (no slash), publishable key, project reference only (not full URL), both acknowledgements true, different valid confirmed emails/passwords; quote passwords containing # or spaces. Use fresh terminal because OS variables override the env file. If stage empty_disposable_accounts fails: confirm the two tables exist, Data API public schema exposed, authenticated CRUD and RLS policies match inspection SQL, anon grant absent and both disposable accounts have no holdings/watchlist records. Do not delete real data. Use fresh disposable accounts, not existing portfolios. The user has already verified the initial real development acceptance; repeat only for relevant schema/auth changes with empty disposable accounts.
+
+CSV file: select a UTF-8 .csv of at most 48 KB and 100 rows with headers symbol,quantity,avgPrice. Loaded filename appears, then Preview import and Confirm import; duplicates block the batch. If file loading fails, use inline error or paste text. See [validation](VALIDATION_GUIDE.md). Preserve data; no destructive reset or repeated create-table SQL.

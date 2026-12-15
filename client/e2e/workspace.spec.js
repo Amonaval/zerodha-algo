@@ -75,3 +75,28 @@ test('native CSV picker survives focus refresh, handles invalid files and import
   await expect(page.getByRole('table',{name:'Holdings',exact:true}).getByText('HDFCBANK',{exact:true})).toBeVisible();
   await expect(page.getByText('Imported 2 holdings.')).toBeVisible();
 });
+
+test('synthetic broker connection callback, read-only holdings, and sign-out isolation',async({page,context})=>{
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const login=async email=>{
+    await page.getByLabel(/Email address/).fill(email);
+    await page.getByLabel(/Password/).fill('fixture-password');
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Connect demo broker'})).toBeEnabled();
+  };
+  await page.goto(origin+'/account');
+  await login('alice@example.invalid');
+  await page.getByRole('button',{name:'Connect demo broker'}).click();
+  await expect(page.getByText('Demo broker connected',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Preview demo holdings'}).click();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'}).getByText('INFY',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await login('bob@example.invalid');
+  await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Connect demo broker'}).click();
+  await page.getByRole('button',{name:'Preview demo holdings'}).click();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'}).getByText('TCS',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Disconnect demo broker'}).click();
+  await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
+});

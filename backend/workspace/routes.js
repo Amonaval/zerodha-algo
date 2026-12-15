@@ -1,11 +1,18 @@
 'use strict';
 const { exactObject, holding, symbol, revision, fail } = require('./contract');
 const { previewCsv } = require('./csv');
-function mountWorkspaceRoutes(app, authorized) {
+function mountWorkspaceRoutes(app, authorized, brokerPreview = null) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
   const post = (suffix, action) => app.post(prefix + suffix, (req,res) => authorized(req,res,action));
   get('', repo => repo.read());
+  get('/broker/status', (repo,body,session) => brokerPreview
+    ? brokerPreview.status(session) : {available:false,synthetic:false,state:'approval_required'});
+  if (brokerPreview) {
+    post('/broker/start', (repo,body,session) => { exactObject(body,[]); return brokerPreview.start(session); });
+    post('/broker/holdings', (repo,body,session) => { exactObject(body,[]); return brokerPreview.holdings(session); });
+    post('/broker/disconnect', (repo,body,session) => { exactObject(body,[]); return brokerPreview.disconnect(session); });
+  }
   post('/holdings/add', async (repo, body) => {
     const row = holding(body);
     await repo.addHoldings([row], 'manual');

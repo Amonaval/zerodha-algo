@@ -17,6 +17,7 @@ EquitySaar is India-first direct-equity research, not an execution platform. The
 | What comes next? | [Roadmap](../.plans/MASTER_ROADMAP.md), [Next mission](../.product/03_NEXT_MISSION.md) |
 | What decisions were made? | [Engineering decisions](../.engineering/DECISIONS.md), [Multi-user plan](../.plans/MULTI_USER_TRANSFORMATION.md) |
 | What passed/failed, exact commits and CI? | [Implementation log](../.plans/DS_IMPLEMENTATION_LOG.md) |
+| Multi-user broker setup and approval? | [Broker guide](BROKER_MULTI_USER.md) |
 | Security, recovery, release policy? | [Security and reliability](SECURITY_AND_RELIABILITY.md) |
 | How to resume development? | [Agent rules](../AGENTS.md), [Handover](../.plans/HANDOVER_NEXT_SESSION.md) |
 
@@ -32,7 +33,9 @@ Legacy client: React/MUI/Vite → Express REST and Socket.IO → profile JSON/sn
 | Password rejected | Correct test project/user, confirmed email, password enabled; no SMTP needed |
 | OTP missing | Deferred delivery configuration; use Phase 1 password |
 | Session lost | Expired/restarted in-memory preview; login again |
-| No dashboard after account login | Intentional until MU02/03; legacy mode is separate |
+| No dashboard after account login | Check workspace flags and approved database acceptance in setup; legacy mode is separate |
+| CSV selection or preview disabled | Confirm latest build, UTF-8 .csv, filename status, row validation; see setup troubleshooting |
+| Real acceptance refused or empty-account stage fails | Check private env file, project reference, Data API and empty test accounts in setup |
 | Broker unavailable | broker:check, owner profile, profile token, connector flag, callback; no auth.html |
 | Missing quotes | Mode, source, date, coverage, provider availability; do not invent values |
 | Missing/incorrect holdings | Stop writes, preserve files, inspect mode and source, reconcile offline; never reset data |

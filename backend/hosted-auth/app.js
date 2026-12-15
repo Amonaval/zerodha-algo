@@ -14,7 +14,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -144,18 +144,23 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       }
       try {
         const scoped = workspaceRepository.forIdentity({ subject: req.identity.subject, token: session.token });
-        const result = await action(scoped, req.body);
+        const result = await action(scoped, req.body, session);
         if (!get(sessions, id)) return deny(res, 401, 'invalid_session');
         return res.json(result);
       } catch (error) {
         const statuses = new Set([400, 401, 409, 503]);
         const codes = new Set(['invalid_input','invalid_symbol','invalid_decimal','invalid_revision','invalid_rows',
           'duplicate_symbol','capacity','capacity_review_required','conflict','authentication_required','storage_unavailable',
-          'invalid_csv','preview_conflict','preview_changed']);
+          'invalid_csv','preview_conflict','preview_changed','broker_not_connected','broker_callback_invalid','broker_approval_required']);
         return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
           codes.has(error?.code) ? error.code : 'storage_unavailable');
       }
-    })));
+    })), brokerPreview);
+  if (workspaceRepository && brokerPreview) app.get('/account/broker-preview/callback', available, (req,res) =>
+    withSession(req,res,session => {
+      try { brokerPreview.complete(session,req.query); return res.redirect(303,'/account'); }
+      catch { return res.redirect(303,'/account?broker=failed'); }
+    }));
   app.post('/api/account/google', available, limit, (req, res) => {
     if (!provider.google) return deny(res, 403, 'method_disabled');
     if (get(sessions, readCookie(req, SESSION))) return deny(res, 409, 'sign_out_first');
@@ -228,6 +233,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     const id = readCookie(req, SESSION);
     const session = get(sessions, id);
     sessions.delete(id);
+    brokerPreview?.endSession(session);
     consumeFlow(req, res);
     res.clearCookie(SESSION, COOKIE);
     let revoked = !id;

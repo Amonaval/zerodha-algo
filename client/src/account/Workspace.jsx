@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { APP_NAME } from '../design-system/brand';
+import BrokerPreview from './BrokerPreview';
 
 const emptyHolding = { symbol:'', quantity:'', avgPrice:'' };
 const issueText = {
@@ -112,7 +113,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         </Stack>
         <Typography variant="h1">Your research workspace</Typography>
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
-        <Alert severity="info">Development workspace. Daily market intelligence, broker connection and legacy data import are not enabled here.</Alert>
+        <Alert severity="info">Development workspace. Daily market intelligence and legacy data import are not enabled here. Real broker connection remains approval-gated.</Alert>
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         <Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>
@@ -122,6 +123,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Holdings</Typography><Typography variant="h3">{data.holdings.length}</Typography></Paper>
             <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Tracked stocks</Typography><Typography variant="h3">{data.watchlist.length}</Typography></Paper>
           </Box>
+          <BrokerPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>
           <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}>
             <Stack spacing={2}>
               <Typography variant="h2">Holdings</Typography>

@@ -41,5 +41,8 @@ The real Account verified screen remains locked by default. After the [persisten
 ## Development workspace (synthetic preview)
 Follow [setup](SETUP_AND_CONFIGURATION.md#synthetic-workspace-demo). Sign in as Alice, add a holding (NSE symbol, quantity and average buy price), edit or remove explicitly, and Track to add to My Stocks. The manual holding is a position record, not an order or tax lot. For import choose a CSV file (look for the loaded filename or an inline error), or paste exact columns `symbol,quantity,avgPrice`; use sample CSV if desired. Preview shows valid-format rows and issues; confirm only if there are no issues. Existing symbols or duplicates block the entire batch. Excel can export UTF-8 CSV; direct XLSX is not available yet. Reload and switch to Bob to see separate synthetic data. Restarting the fixture clears it. No current prices, returns, broker or Today intelligence are fabricated.
 
+## Optional broker connection in the account workspace
+The actual development workspace displays provider approval required; manual/CSV remains available. Try the explicitly synthetic Connect demo broker flow in the separate fixture, then Preview demo holdings and Disconnect. No real broker records are imported. See [multi-user broker guide](BROKER_MULTI_USER.md).
+
 ## What's new and what's next
 Modernization improved the runtime, build, shell, query caching, and automated regression/security controls; not every mission changed UI. Password sign-in is now implemented, with mock CI verified. Real login remains user acceptance. Hosted account storage, data isolation, import/onboarding, approved multi-user broker, richer daily intelligence and visual polish follow the [roadmap](../.plans/MASTER_ROADMAP.md). No production launch is implied.
