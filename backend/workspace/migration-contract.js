@@ -2,6 +2,7 @@
 const {createHash}=require('node:crypto');
 const {exactObject,holding,symbol,revision,fail,MAX_HOLDINGS,MAX_WATCHLIST}=require('./contract');
 const {profile,paperRow,MAX_PAPER}=require('./personal-contract');
+const {validateRules}=require('./rules-contract');
 const {virtualPortfolio,MAX_VIRTUAL}=require('./virtual-contract');
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exact=(value,keys)=>{
@@ -16,10 +17,11 @@ function rows(value,max,decode,key){
   return result.sort((a,b)=>a[key].localeCompare(b[key]));
 }
 function parseBackup(value){
-  if(!value||typeof value!=='object'||!([1,2,3].includes(value.version))||Buffer.byteLength(JSON.stringify(value))>128*1024)throw fail('invalid_input');
+  if(!value||typeof value!=='object'||!([1,2,3,4].includes(value.version))||Buffer.byteLength(JSON.stringify(value))>128*1024)throw fail('invalid_input');
   const keys=['version','name','watchlist','holdings'];
   if(value.version>=2)keys.push('preferences','paper');
-  if(value.version===3)keys.push('virtual');
+  if(value.version>=3)keys.push('virtual');
+  if(value.version===4)keys.push('rules');
   exact(value,keys);
   if(!nameValid(value.name))throw fail('invalid_input');
   const watchlist=rows(value.watchlist,MAX_WATCHLIST,row=>{exact(row,['symbol']);return {symbol:symbol(row.symbol)};},'symbol');
@@ -32,11 +34,14 @@ function parseBackup(value){
     return clean;
   },'id');
   const virtual=rows(value.version<3?[]:value.virtual,MAX_VIRTUAL,virtualPortfolio,'id');
+  const rules=value.version===4?validateRules(value.rules):[];
   const payload={version:3,name:value.name,watchlist,holdings,preferences,paper,virtual};
+  if(rules.length){payload.version=4;payload.rules=rules;}
   const units=value=>{const [a,b='']=value.split('.');return BigInt(a)*10000n+BigInt(b.padEnd(4,'0'));};
   const cost=holdings.reduce((sum,row)=>sum+units(row.quantity)*units(row.avgPrice),0n);
   const summary={holdings:holdings.length,watchlist:watchlist.length,preferences:preferences?1:0,paper:paper.length,virtual:virtual.length,acquisitionCost:(cost/100000000n)+'.'+String(cost%100000000n).padStart(8,'0')};
-  if(![summary.holdings,summary.watchlist,summary.preferences,summary.paper,summary.virtual].some(Boolean))throw fail('invalid_rows');
+  if(rules.length)summary.rules=rules.length;
+  if(![summary.holdings,summary.watchlist,summary.preferences,summary.paper,summary.virtual,rules.length].some(Boolean))throw fail('invalid_rows');
   return {payload,digest:hash(payload),summary};
 }
 function confirmationDigest(digest,session){return hash([digest,session.subject,session.viewId]);}

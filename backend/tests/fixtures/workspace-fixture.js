@@ -29,7 +29,7 @@ function createWorkspaceFixture() {
     if (!users.some(u => u.id === subject && u.token === token)) throw fail('authentication_required', 401);
     if (!state.has(subject)) state.set(subject, { holdings: [], watchlist: [] });
     const data = state.get(subject);
-    if(!personal.has(subject))personal.set(subject,{profile:null,paper:[],virtual:[]});
+    if(!personal.has(subject))personal.set(subject,{profile:null,paper:[],virtual:[],rules:[]});
     const saved=personal.get(subject);
     const match = (list,symbol,revision) => {
       const index = list.findIndex(x => x.symbol === symbol && x.revision === revision);
@@ -40,7 +40,7 @@ function createWorkspaceFixture() {
       read: async () => structuredClone(data),
       importGuest:async(payload,digest,confirm)=>{
         if(imports.has(subject))return imports.get(subject)===digest?'already_imported':'conflict';
-        if(data.holdings.length||data.watchlist.length||saved.profile||saved.paper.length||saved.virtual.length)return 'conflict';
+        if(data.holdings.length||data.watchlist.length||saved.profile||saved.paper.length||saved.virtual.length||saved.rules.length)return 'conflict';
         if(!confirm)return 'ready';
         const copy=row=>({...structuredClone(row),revision:randomUUID()});
         data.holdings=payload.holdings.map(row=>({...copy(row),source:'manual'}));
@@ -48,9 +48,23 @@ function createWorkspaceFixture() {
         saved.profile=payload.preferences?copy(payload.preferences):null;
         saved.paper=payload.paper.map(copy);
         saved.virtual=payload.virtual.map(copy);
+        saved.rules=(payload.rules||[]).map(copy);
         imports.set(subject,digest);
         return 'imported';
       },
+      readRules:async()=>structuredClone(saved.rules),
+      saveRule:async(value,old)=>{
+        const index=saved.rules.findIndex(row=>row.id===value.id);
+        if(old===null){
+          if(index!==-1)throw fail('conflict',409);
+          if(saved.rules.filter(row=>row.kind===value.kind).length>=20)throw fail('capacity',409);
+          saved.rules.push({...value,revision:randomUUID()});
+        }else{
+          if(index===-1||saved.rules[index].revision!==old||saved.rules[index].kind!==value.kind)throw fail('conflict',409);
+          saved.rules[index]={...value,revision:randomUUID()};
+        }
+      },
+      removeRule:async(id,old)=>{const index=saved.rules.findIndex(row=>row.id===id&&row.revision===old);if(index===-1)throw fail('conflict',409);saved.rules.splice(index,1);},
       readVirtual:async()=>structuredClone(saved.virtual),
       saveVirtual:async(value,old)=>{const index=saved.virtual.findIndex(row=>row.id===value.id);if(old===null){if(index!==-1)throw fail('conflict',409);if(saved.virtual.length>=10)throw fail('capacity',409);saved.virtual.push({...value,revision:randomUUID()});}else{if(index===-1||saved.virtual[index].revision!==old)throw fail('conflict',409);saved.virtual[index]={...value,revision:randomUUID()};}},
       removeVirtual:async(id,old)=>{const index=saved.virtual.findIndex(row=>row.id===id&&row.revision===old);if(index===-1)throw fail('conflict',409);saved.virtual.splice(index,1);},

@@ -1,14 +1,19 @@
+import {validateRules} from './rulesContract';
 import { accountApi } from '../account/api';
 import { ensureCurrent } from './privateQuery';
 import { readBrowserProfile,changeBrowserPersonal } from './browserWorkspace';
 
 export async function readPersonal(feature,{subject,signal,mode}){
-  if(!['preferences','paper','virtual'].includes(feature)||!['browser','account'].includes(mode))throw new Error('Invalid personal scope');
+  if(!['preferences','paper','virtual','rules'].includes(feature)||!['browser','account'].includes(mode))throw new Error('Invalid personal scope');
   if(mode==='browser'){
     const data=await readBrowserProfile(subject);
     return feature==='preferences'?{profile:data.preferences}:{rows:data[feature]};
   }
   const data=await accountApi[feature](subject,signal);
+  if(feature==='rules'){
+    if(!Array.isArray(data.rows))throw new Error('Rules unavailable');
+    validateRules(data.rows.map(({revision,...row})=>{if(typeof revision!=='string'||!revision.match(/^[0-9a-f-]{36}$/))throw new Error('Rule revision unavailable');return row;}));
+  }
   if(feature==='paper'&&(!Array.isArray(data.rows)||data.rows.length>100))throw new Error('Paper records unavailable');
   if(feature==='virtual'&&(!Array.isArray(data.rows)||data.rows.length>10))throw new Error('Virtual portfolios unavailable');
   if(feature==='preferences'&&!Object.hasOwn(data,'profile'))throw new Error('Preferences unavailable');

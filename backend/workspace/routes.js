@@ -3,6 +3,7 @@ const { exactObject, holding, symbol, revision, fail, MAX_WATCHLIST } = require(
 const { previewCsv } = require('./csv');
 const {profile,paperEntry,paperClose}=require('./personal-contract');
 const {virtualPortfolio}=require('./virtual-contract');
+const {validateRule}=require('./rules-contract');
 const {parseBackup,confirmationDigest}=require('./migration-contract');
 function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const prefix = '/api/account/workspace';
@@ -37,6 +38,17 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     const state=await repo.importGuest(payload,digest,true);
     if(state==='conflict')throw fail('preview_conflict',409);
     return {state,summary};
+  });
+  get('/rules',async repo=>({rows:await repo.readRules()}));
+  post('/rules/save',async(repo,body)=>{
+    exactObject(body,['rule','revision']);
+    await repo.saveRule(validateRule(body.rule),body.revision===null?null:revision(body.revision));
+    return {saved:true};
+  });
+  post('/rules/remove',async(repo,body)=>{
+    exactObject(body,['id','revision']);
+    await repo.removeRule(revision(body.id),revision(body.revision));
+    return {saved:true};
   });
   get('/virtual',async repo=>({rows:await repo.readVirtual()}));
   post('/virtual/save',async(repo,body)=>{

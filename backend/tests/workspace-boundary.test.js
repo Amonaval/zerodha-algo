@@ -240,3 +240,25 @@ test('guest transfer previews, binds confirmation to session, preserves dates an
   assert.equal((await (await f.call(url+'preview',b,{backup})).json()).state,'conflict');
   assert.equal((await (await f.call(base,b)).json()).holdings.length,1);
 });
+
+test('saved rule definitions are revision-bound and isolated, with no execution controls',async t=>{
+  const f=await setup(t),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const rule={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',kind:'alert',name:'Price review',symbol:'INFY',exchange:'NSE',condition:'price_above',threshold:'1200',enabled:true};
+  const url=base+'/rules';
+  assert.equal((await f.call(url+'/save',a,{rule,revision:null})).status,200);
+  assert.equal((await f.call(url+'/save',a,{rule,revision:null})).status,409);
+  const row=(await (await f.call(url,a)).json()).rows[0];
+  assert.deepEqual(await (await f.call(url,b)).json(),{rows:[]});
+  assert.equal((await f.call(url+'/remove',b,{id:row.id,revision:row.revision})).status,409);
+  assert.equal((await f.call(url+'/save',a,{rule:{...rule,threshold:'-1'},revision:row.revision})).status,400);
+  assert.equal((await f.call(url+'/save',a,{rule:{...rule,autoTrade:true},revision:row.revision})).status,400);
+  assert.equal((await f.call(url+'/save',a,{rule:{...rule,enabled:false},revision:row.revision})).status,200);
+  assert.equal((await f.call(url+'/remove',a,{id:row.id,revision:row.revision})).status,409);
+  const current=(await (await f.call(url,a)).json()).rows[0];
+  assert.equal(current.enabled,false);
+  assert.equal((await f.call(url+'/remove',a,{id:row.id,revision:current.revision})).status,200);
+  assert.deepEqual(await (await f.call(url,a)).json(),{rows:[]});
+  const strategy={id:rule.id,kind:'strategy',name:'Learning rule',symbol:'INFY',exchange:'NSE',condition:'rsi_below',threshold:'30',quantity:'2',stopLoss:'2',takeProfit:'5'};
+  assert.equal((await f.call(url+'/save',a,{rule:strategy,revision:null})).status,200);
+  assert.equal((await f.call(url+'/save',a,{rule:{...strategy,id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',threshold:'101'},revision:null})).status,400);
+});

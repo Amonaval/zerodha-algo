@@ -46,7 +46,7 @@ const Settings = ({browser=false,verified=false}) => {
 
       {!verified&&<BrowserProfiles active={browser} />}
       {verified&&<GuestImport/>}
-      {(browser||verified)&&<><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Strategy library, notifications and broker integration for this identity are pending scoped parity.</Alert></>}
+      {(browser||verified)&&<><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Saved alert definitions and strategy drafts are available in their original pages. Automated notifications, execution and broker integration remain pending.</Alert></>}
       {!browser&&!verified&&<><BrokerConnection />
       <MarketDataSettings />
       {/* Profile Selector at the top */}

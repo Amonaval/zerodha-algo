@@ -354,14 +354,14 @@ function AppShell({ identity }) {
                 <Route path="/my-stocks" element={scoped ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
                 <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
-                <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
+                <Route path="/strategies" element={scoped&&identity.storageReady?<StrategyBuilder scoped />:safeRoute("Strategy builder", <StrategyBuilder />)} />
                 <Route path="/settings" element={browser?<Settings browser />:verified&&identity.storageReady?<Settings verified />:safeRoute("Profile & settings", <Settings />)} />
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
                 <Route path="/trades" element={scoped&&identity.storageReady?<TradeHistory scoped />:safeRoute("Trade history", <TradeHistory />)} />
                 <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />
                 <Route path="/scanner" element={scoped&&identity.storageReady?<StockScanner scoped />:safeRoute("Market scanner", <StockScanner />)} />
                 <Route path="/heatmap" element={safeRoute("Sector heatmap", <SectorHeatmap />)} />
-                <Route path="/alerts" element={safeRoute("Alerts", <AlertManager />)} />
+                <Route path="/alerts" element={scoped&&identity.storageReady?<AlertManager scoped />:safeRoute("Alerts", <AlertManager />)} />
                 <Route path="/journal" element={scoped&&identity.storageReady?<TradeJournal scoped />:safeRoute("Trade journal", <TradeJournal />)} />
                 <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
                 <Route path="/opportunities" element={scoped&&identity.storageReady?<OpportunityRanking scoped />:safeRoute("Research priority", <OpportunityRanking />)} />

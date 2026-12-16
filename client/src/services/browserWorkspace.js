@@ -1,3 +1,4 @@
+import {validateRule,validateRules,RULE_CAP} from './rulesContract';
 // Browser-owned profiles. No token, legacy profile mapping or network access.
 export const BROWSER_SELECTION='es.browser.profile';
 const DB='equitysaar-browser-v1',STORE='profiles';
@@ -29,6 +30,11 @@ export function validateVirtual(value){
   return {...value,positions:value.positions.map(row=>({...row})).sort((a,b)=>a.symbol.localeCompare(b.symbol)),observations:value.observations.map(row=>({...row})).sort((a,b)=>a.date.localeCompare(b.date))};
 }
 export function validatePortable(value){
+  if(value?.version===4){
+    if(!exact(value,['version','name','watchlist','holdings','preferences','paper','virtual','rules']))throw new Error('Invalid browser workspace');
+    const {rules,...base}=value;
+    return {...validatePortable({...base,version:3}),version:4,rules:validateRules(rules)};
+  }
   if(value?.version===3){
     if(!exact(value,['version','name','watchlist','holdings','preferences','paper','virtual'])||!Array.isArray(value.virtual)||value.virtual.length>10)throw new Error('Invalid browser workspace');
     const base=validatePortable({version:2,name:value.name,watchlist:value.watchlist,holdings:value.holdings,preferences:value.preferences,paper:value.paper});
@@ -55,12 +61,17 @@ export function parsePortable(text){
 }
 export function portableWorkspace(profile){
   const strip=({revision,...row})=>row;
-  return validatePortable({version:3,name:profile.name,watchlist:profile.watchlist.map(({symbol})=>({symbol})),holdings:profile.holdings.map(({symbol,quantity,avgPrice})=>({symbol,quantity,avgPrice})),preferences:profile.preferences?strip(profile.preferences):null,paper:(profile.paper||[]).map(strip),virtual:(profile.virtual||[]).map(strip)});
+  const base={version:3,name:profile.name,watchlist:profile.watchlist.map(({symbol})=>({symbol})),holdings:profile.holdings.map(({symbol,quantity,avgPrice})=>({symbol,quantity,avgPrice})),preferences:profile.preferences?strip(profile.preferences):null,paper:(profile.paper||[]).map(strip),virtual:(profile.virtual||[]).map(strip)};
+  const rules=(profile.rules||[]).map(strip);
+  return validatePortable(rules.length?{...base,version:4,rules}:base);
 }
 function validateRecord(value){
   if(value?.version===1&&exact(value,['id','version','name','watchlist','holdings']))value={...value,version:2,preferences:null,paper:[]};
   if(value?.version===2&&exact(value,['id','version','name','watchlist','holdings','preferences','paper']))value={...value,version:3,virtual:[]};
-  if(!exact(value,['id','version','name','watchlist','holdings','preferences','paper','virtual'])||value.version!==3||!ID.test(value.id)||!Array.isArray(value.watchlist)||!Array.isArray(value.holdings)||!Array.isArray(value.paper)||!Array.isArray(value.virtual))throw new Error('Invalid stored profile');
+  if(value?.version===3&&exact(value,['id','version','name','watchlist','holdings','preferences','paper','virtual']))value={...value,version:4,rules:[]};
+  if(!exact(value,['id','version','name','watchlist','holdings','preferences','paper','virtual','rules'])||value.version!==4||!ID.test(value.id)||!Array.isArray(value.watchlist)||!Array.isArray(value.holdings)||!Array.isArray(value.paper)||!Array.isArray(value.virtual))throw new Error('Invalid stored profile');
+  if(!Array.isArray(value.rules))throw new Error('Invalid saved rules');
+  for(const row of value.rules){const {revision,...definition}=row;if(!ID.test(revision))throw new Error('Invalid rule revision');validateRule(definition);}
   for(const row of value.virtual)if(!exact(row,['id','name','positions','observations','revision'])||!ID.test(row.revision))throw new Error('Invalid stored virtual portfolio');
   if(value.preferences!==null&&(!exact(value.preferences,['displayName','riskLevel','capital','revision'])||!ID.test(value.preferences.revision)))throw new Error('Invalid preferences');
   for(const row of value.paper)if(!exact(row,['id','symbol','quantity','entryPrice','exitPrice','openedAt','closedAt','revision'])||!ID.test(row.revision))throw new Error('Invalid stored paper row');
@@ -103,7 +114,7 @@ export async function readBrowserProfile(id){
 }
 export async function importBrowserProfile(value){
   const clean=validatePortable(value);
-  const row={...clean,version:3,id:crypto.randomUUID(),watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()})),virtual:(clean.virtual||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
+  const row={...clean,version:4,id:crypto.randomUUID(),watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()})),virtual:(clean.virtual||[]).map(item=>({...item,revision:crypto.randomUUID()})),rules:(clean.rules||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
   return tx('readwrite',(store,done,abort)=>{
     const count=store.count();
     count.onsuccess=()=>{if(count.result>=20){abort(new Error('Profile capacity reached'));return;}store.add(row);done(row);};
@@ -132,7 +143,7 @@ export async function changeBrowserProfile(id,feature,action,body){
 }
 
 export async function changeBrowserPersonal(id,feature,action,body){
-  if(!ID.test(id||'')||!['preferences','paper','virtual'].includes(feature))throw new Error('Invalid change');
+  if(!ID.test(id||'')||!['preferences','paper','virtual','rules'].includes(feature))throw new Error('Invalid change');
   return tx('readwrite',(store,done,abort)=>{
     const req=store.get(id);
     req.onsuccess=()=>{
@@ -150,6 +161,21 @@ export async function changeBrowserPersonal(id,feature,action,body){
           const row=profile.paper.find(item=>item.id===body.id&&item.revision===body.revision&&item.closedAt===null);
           if(!row)throw new Error('conflict');
           Object.assign(row,{exitPrice:body.exitPrice,closedAt:new Date().toISOString(),revision:crypto.randomUUID()});
+        }else if(feature==='rules'&&action==='save'){
+          const rule=validateRule(body.rule);
+          const index=profile.rules.findIndex(row=>row.id===rule.id);
+          if(body.revision===null){
+            if(index!==-1)throw new Error('conflict');
+            if(profile.rules.filter(row=>row.kind===rule.kind).length>=RULE_CAP)throw new Error('capacity');
+            profile.rules.push({...rule,revision:crypto.randomUUID()});
+          }else{
+            if(index===-1||profile.rules[index].revision!==body.revision||profile.rules[index].kind!==rule.kind)throw new Error('conflict');
+            profile.rules[index]={...rule,revision:crypto.randomUUID()};
+          }
+        }else if(feature==='rules'&&action==='remove'){
+          const index=profile.rules.findIndex(row=>row.id===body.id&&row.revision===body.revision);
+          if(index===-1)throw new Error('conflict');
+          profile.rules.splice(index,1);
         }else if(feature==='virtual'&&action==='save'){
           const value=validateVirtual(body.portfolio);
           const index=profile.virtual.findIndex(row=>row.id===value.id);

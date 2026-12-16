@@ -103,6 +103,20 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByRole('heading',{name:'Performance attribution',exact:true})).toBeVisible();
   await expect(page.getByText('100%',{exact:true})).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true})).toBeVisible();
+  await page.goto(origin+'/alerts');
+  await page.getByLabel('Alert name').fill('Account price review');
+  await page.getByLabel('Rule symbol').fill('INFY');
+  await page.getByLabel('Rule threshold').fill('1200');
+  await page.getByRole('button',{name:'Save alert definition'}).click();
+  await expect(page.getByRole('button',{name:'Edit Account price review'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Edit Account price review'})).toBeVisible();
+  await page.goto(origin+'/strategies');
+  await page.getByLabel('Strategy name').fill('Account draft');
+  await page.getByLabel('Rule symbol').fill('INFY');
+  await page.getByLabel('Rule threshold').fill('1200');
+  await page.getByRole('button',{name:'Save strategy draft'}).click();
+  await expect(page.getByRole('button',{name:'Edit Account draft'})).toBeVisible();
   await page.goto(origin+'/scanner');
   await expect(page.getByText('Personal research universe: 2 distinct stocks')).toBeVisible();
   await expect(page.getByText('Evaluated 2 / 2 saved stocks for this rule.')).toBeVisible();
@@ -156,6 +170,11 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByText('Personal research universe: 0 distinct stocks')).toBeVisible();
   await expect(page.getByText('No threshold matches confirmed; evaluation is incomplete.')).toBeVisible();
   await expect(page.getByRole('table',{name:'Observed scanner matches'})).toHaveCount(0);
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/alerts');
+  await expect(page.getByText('No saved alerts yet.')).toBeVisible();
+  await page.goto(origin+'/strategies');
+  await expect(page.getByText('No saved strategies yet.')).toBeVisible();
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);
@@ -250,6 +269,13 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await page.getByLabel('Exit price for INFY').fill('110.25');
   await page.getByRole('button',{name:'Close trade'}).click();
   await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  await page.goto(origin+'/alerts');
+  await page.getByLabel('Alert name').fill('Browser review');
+  await page.getByLabel('Rule symbol').fill('TCS');
+  await page.getByLabel('Rule threshold').fill('1200');
+  await page.getByRole('button',{name:'Save alert definition'}).click();
+  await expect(page.getByRole('button',{name:'Edit Browser review'})).toBeVisible();
+  await page.goto(origin+'/settings');
   const download=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export browser backup'}).click();
   const file=await (await download).path();
@@ -272,6 +298,8 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await page.goto(origin+'/settings');
   await expect(page.getByText('Saved profile: Local family')).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  await page.goto(origin+'/alerts');
+  await expect(page.getByRole('button',{name:'Edit Browser review'})).toBeVisible();
   await page.goto(origin+'/journal');
   await expect(page.getByText('Showing 1 of 1 paper trades. Summary above covers all trades.')).toBeVisible();
   await page.goto(origin+'/attribution');

@@ -31,6 +31,7 @@ export const accountApi = {
   admin: session => call('/admin', undefined, session),
   workspace: (session,signal) => call('/workspace', undefined, session,signal),
   preferences: (session,signal) => call('/workspace/preferences',undefined,session,signal),
+  rules: (session,signal) => call('/workspace/rules',undefined,session,signal),
   virtual: (session,signal) => call('/workspace/virtual',undefined,session,signal),
   paper: (session,signal) => call('/workspace/paper',undefined,session,signal),
   holdings: (session,signal) => call('/workspace/holdings',undefined,session,signal),

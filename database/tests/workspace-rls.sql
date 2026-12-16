@@ -19,6 +19,7 @@ insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('222222
 \ir ../schema/m2_personal.sql
 \ir ../schema/m2_virtual.sql
 \ir ../schema/m2_guest_import.sql
+\ir ../schema/m2_rules.sql
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
@@ -222,5 +223,28 @@ set local role anon;
 do $$ begin
   begin perform public.es_guest_import('{}',repeat('a',64),false);raise exception 'anon execute grant';
   exception when insufficient_privilege then null;end;
+end $$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+insert into public.es_saved_rules(user_id,id,kind,slot,definition) values(auth.uid(),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','alert',1,'{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","kind":"alert","name":"Price review","symbol":"INFY","exchange":"NSE","condition":"price_above","threshold":"1200","enabled":true}');
+do $$ begin
+  if (select count(*) from public.es_saved_rules)<>1 then raise exception 'own rules unavailable'; end if;
+  begin
+    update public.es_saved_rules set definition=definition||'{"token":"unexpected"}';
+    raise exception 'invalid field accepted';
+  exception when check_violation then null; end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
+do $$ begin
+  if exists(select 1 from public.es_saved_rules) then raise exception 'cross account rule read'; end if;
+  delete from public.es_saved_rules;
+  if found then raise exception 'cross account delete'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":true}',true);
+do $$ begin
+  if exists(select 1 from public.es_saved_rules) then raise exception 'anonymous rule read'; end if;
 end $$;
 rollback;

@@ -13,7 +13,7 @@ export default function BrowserProfiles({active=false}){
   async function run(action){if(busy)return;setBusy(true);setError('');try{await action();}catch(e){setError(e.message||'Could not complete browser profile action');}finally{setBusy(false);}}
   async function download(){
     const profile=portableWorkspace(await readBrowserProfile(selectedBrowserProfile()));
-    const url=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));
+    const url=URL.createObjectURL(new Blob([JSON.stringify(profile)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='equitysaar-browser-backup.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <Paper variant="outlined" sx={{p:2,my:2}}><Stack spacing={1.5}>
@@ -28,10 +28,10 @@ export default function BrowserProfiles({active=false}){
     <Button component="label" disabled={busy}>Import browser backup<input hidden type="file" accept=".json,application/json" onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';setPreview(null);if(file)run(async()=>{if(file.size>128*1024)throw new Error('Backup too large');setPreview(parsePortable(await file.text()));});
     }}/></Button>
-    {preview&&<Alert severity="info">Import as a new profile: {preview.name} · {preview.watchlist.length} tracked stocks · {preview.holdings.length} holdings · {preview.paper?.length||0} paper trades · {preview.virtual?.length||0} virtual portfolios. No existing profile will be overwritten.
+    {preview&&<Alert severity="info">Import as a new profile: {preview.name} · {preview.watchlist.length} tracked stocks · {preview.holdings.length} holdings · {preview.paper?.length||0} paper trades · {preview.virtual?.length||0} virtual portfolios · {preview.rules?.length||0} saved rules. No existing profile will be overwritten.
       <Button disabled={busy} onClick={()=>run(async()=>enter((await importBrowserProfile(preview)).id))}>Confirm import</Button><Button onClick={()=>setPreview(null)}>Cancel</Button>
     </Alert>}
     {active&&<><Button disabled={busy} onClick={()=>run(download)}>Export browser backup</Button><Button disabled={busy} onClick={()=>{leaveBrowserProfile();window.location.assign('/');}}>Return to existing local access</Button></>}
-    <Typography variant="caption" color="text.secondary">Version 3 backup includes watchlist, holdings, profile preferences, manual paper trades and named virtual portfolios with dated observations. Versions 1 and 2 remain importable.</Typography>
+    <Typography variant="caption" color="text.secondary">Backups include watchlist, holdings, preferences, paper trades and virtual portfolios. Version 4 also preserves saved alert definitions and strategy drafts; versions 1–3 remain importable.</Typography>
   </Stack></Paper>;
 }

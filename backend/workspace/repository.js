@@ -2,6 +2,7 @@
 const { randomUUID } = require('node:crypto');
 const { UUID, MAX_HOLDINGS, MAX_WATCHLIST, fail, symbol, decimal, revision } = require('./contract');
 const { personalRepository } = require('./personal-repository');
+const {rulesRepository}=require('./rules-repository');
 const HOLDINGS = 'es_holdings';
 const WATCHLIST = 'es_watchlist';
 const fields = table => table === HOLDINGS
@@ -73,6 +74,7 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
       };
       return Object.freeze({
         ...personalRepository({url,key,request,subject,token}),
+        ...rulesRepository({url,key,request,subject,token}),
         async importGuest(payload,digest,confirm) {
           let response;
           try {

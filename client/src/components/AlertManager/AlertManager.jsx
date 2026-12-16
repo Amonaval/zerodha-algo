@@ -34,6 +34,7 @@ import {
 } from '@mui/icons-material';
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
+import ScopedRules from './ScopedRules';
 
 const ALERT_TYPES = [
   { value: 'price_above', label: 'Price crosses above ₹' },
@@ -42,7 +43,9 @@ const ALERT_TYPES = [
   { value: 'buyer_imbalance', label: 'Buyer imbalance exceeds %' }
 ];
 
-export default function AlertManager() {
+export default function AlertManager({scoped=false}){return scoped?<ScopedRules kind="alert"/>:<LegacyAlertManager/>;}
+
+function LegacyAlertManager() {
   const [alerts, setAlerts] = useState([]);
   const [form, setForm] = useState({
     symbol: '',

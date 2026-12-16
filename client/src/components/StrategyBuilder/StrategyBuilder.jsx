@@ -35,8 +35,11 @@ import {
   Pause
 } from '@mui/icons-material';
 import apiService from '../../services/api.service';
+import ScopedRules from '../AlertManager/ScopedRules';
 
-function StrategyBuilder() {
+function StrategyBuilder({scoped=false}){return scoped?<ScopedRules kind="strategy"/>:<LegacyStrategyBuilder/>;}
+
+function LegacyStrategyBuilder() {
   const [strategies, setStrategies] = useState([]);
   const [openDialog, setOpenDialog] = useState(false);
   const [editingStrategy, setEditingStrategy] = useState(null);

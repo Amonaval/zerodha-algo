@@ -19,3 +19,11 @@ test('v3 virtual basket backup preserves dates, decimal strings and rejects inva
   expect(parsePortable(JSON.stringify(value))).toEqual(value);
   for(const bad of [{...row,observations:[{date:'2026-02-30',value:'1'}]},{...row,positions:[...row.positions,...row.positions]},{...row,observations:[{date:'2026-12-15',value:1}]}])expect(()=>validatePortable({...value,virtual:[bad]})).toThrow();
 });
+
+test('v4 backs up alert definitions and strategy drafts, rejects unsupported fields and duplicate IDs',()=>{
+  const alert={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',kind:'alert',name:'Price review',symbol:'INFY',exchange:'NSE',condition:'price_above',threshold:'1200',enabled:true};
+  const strategy={id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',kind:'strategy',name:'Learning draft',symbol:'TCS',exchange:'NSE',condition:'rsi_below',threshold:'30',quantity:'2',stopLoss:'2',takeProfit:'5'};
+  const value={...base,version:4,preferences:null,paper:[],virtual:[],rules:[alert,strategy]};
+  expect(parsePortable(JSON.stringify(value))).toEqual(value);
+  for(const rules of [[alert,alert],[{...alert,threshold:'0'}],[{...strategy,threshold:'101'}],[{...strategy,enabled:true}]])expect(()=>validatePortable({...value,rules})).toThrow();
+});
