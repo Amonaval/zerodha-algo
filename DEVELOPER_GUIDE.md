@@ -2,7 +2,7 @@
 
 For exact CI runs and unresolved acceptance checks, see the [implementation log](.plans/DS_IMPLEMENTATION_LOG.md).
 
-Updated 15 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md).
+Updated 16 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md).
 ## Setup (verified baseline)
 For user-facing workflows, environment reference and verification see [user guide](docs/USER_GUIDE.md), [setup](docs/SETUP_AND_CONFIGURATION.md) and [validation](docs/VALIDATION_GUIDE.md).
 ```sh
@@ -32,7 +32,7 @@ Docker entrypoint uses configured persistent disk; do not remove volumes. The pr
 | backend/server.js | Current legacy startup, mounts, jobs, Socket.IO; guard before service load |
 | backend/routes, controllers | HTTP boundaries; authorization before data access |
 | backend/services | Business logic, quote/provider adapters, paper ledger, snapshots |
-| backend/config, middleware, utils | Runtime flags, legacy and unmounted verified identity, paths, safety |
+| backend/config, middleware, utils | Runtime flags, legacy and isolated account-section verified identity, paths, safety |
 | backend/tests | node:test regression suite |
 | client/src/App.jsx, index.jsx | App shell and lazy route tree |
 | client/src/components, pages | Feature screens |
@@ -79,9 +79,9 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 ## Browser quality gate (TECH05A)
 After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.
 
-## Normal local development (original dashboard plus optional account)
+## Current transitional local development (not final product architecture)
 
-Stop old processes on 3000/5000. From repository root run `npm run dev:all` (or `npm run dev:account`, now an alias). Open http://127.0.0.1:3000/ or http://localhost:3000/ for the original dashboard. Guest/profile access requires no Supabase or broker configuration. My account in the sidebar, or the verified-account link on sign-in, opens /account. If account settings are in a separate existing private file, PowerShell:
+Stop old processes on 3000/5000. From repository root run `npm run dev:all` (or `npm run dev:account`, now an alias). Open http://127.0.0.1:3000/ or http://localhost:3000/ for the original dashboard. Guest/profile access requires no Supabase or broker configuration. My account in the sidebar, or the verified-account link on sign-in, currently opens /account. This is a transitional harness; M1.1 will land verified users in the original dashboard, not this separate workspace. See the master roadmap. If account settings are in a separate existing private file, PowerShell:
 
 ```powershell
 $env:DOTENV_CONFIG_PATH = "D:/path/to/account.env"

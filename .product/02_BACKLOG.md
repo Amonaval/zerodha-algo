@@ -1,4 +1,2 @@
-# Prioritized backlog (current)
-Source of truth: [.plans/MASTER_ROADMAP.md](../.plans/MASTER_ROADMAP.md), including all completed/partial DS/AX missions and acceptance gates. Do not use historical Nov 2026 priority orders.
-Active: TECH01 Node26/24 → TECH02A/B CRA-to-Vite → TECH03 Express5 → TECH04A/B/C React/MUI, router decision, TanStack Query → TECH05A/B quality/security → MU01B–MU07 and existing DS/REL sequence. TECH06 selective Table/Virtual, incremental TS and chart parity later with DS14. Detailed .plans/TECH_MODERNIZATION.md; current stack unchanged until implementation. No Next.js/Start rewrite. Supabase multi-user target remains planned. Payments and social features out of scope.
-Backlog after pilot evidence: evaluate pricing hypothesis, historical evidence improvements, additional data-provider integrations, ECharts migration only after verified parity if not already completed, user feedback-based UX improvements. No real trades/options/ML prediction/native mobile/leaderboard/payment implementation before explicit product decision.
+# Backlog
+The [master roadmap](../.plans/MASTER_ROADMAP.md) owns all active missions and evidence-led extensions. No separate queue. Historical backlog in Git.

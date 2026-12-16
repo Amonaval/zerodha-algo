@@ -3,7 +3,7 @@
 This is the entry point to the living project knowledge base. It links to the canonical owner of each subject rather than copying mission reports.
 
 ## Product model
-EquitySaar is India-first direct-equity research, not an execution platform. The target daily loop is sign in → connect/import/add stocks → Today → Why → review. Legacy local features are retained; the multi-user account entry intentionally cannot access those global services. Pilot hypothesis is 20–50 trusted users for 30 days; no payments or public launch yet.
+EquitySaar is India-first direct-equity research, not an execution platform. Target: one original application for guests and verified accounts, optional Zerodha, meaningful daily review. See [vision](../.product/00_VISION.md) and [roadmap](../.plans/MASTER_ROADMAP.md). Current /account section is transitional, not final UX.
 
 ## Where to find everything
 | Question | Canonical document |
@@ -22,7 +22,7 @@ EquitySaar is India-first direct-equity research, not an execution platform. The
 | How to resume development? | [Agent rules](../AGENTS.md), [Handover](../.plans/HANDOVER_NEXT_SESSION.md) |
 
 ## Mental model
-Legacy client: React/MUI/Vite → Express REST and Socket.IO → profile JSON/snapshots, optional Mongo and providers. Account preview: separate React entry → loopback Express account endpoints → trusted Supabase Auth project; opaque HttpOnly session in memory, verified UUID; no legacy file/API/socket access. Target: request-scoped authenticated PostgreSQL operations with RLS; shared licensed market observations separated from private data; server-only broker vault. Never trust a display name, supplied owner ID or editable user metadata as authorization.
+Legacy client: React/MUI/Vite → Express REST and Socket.IO → profile JSON/snapshots, optional Mongo and providers. Transitional account fixture: separate React entry → loopback Express account endpoints → trusted Supabase Auth project; opaque HttpOnly session in memory, verified UUID; no legacy file/API/socket access. Target: request-scoped authenticated PostgreSQL operations with RLS; shared licensed market observations separated from private data; server-only broker vault. Never trust a display name, supplied owner ID or editable user metadata as authorization.
 
 ## Troubleshooting
 | Symptom | What to inspect |
@@ -33,7 +33,7 @@ Legacy client: React/MUI/Vite → Express REST and Socket.IO → profile JSON/sn
 | Password rejected | Correct test project/user, confirmed email, password enabled; no SMTP needed |
 | OTP missing | Deferred delivery configuration; use Phase 1 password |
 | Session lost | Expired/restarted in-memory preview; login again |
-| No dashboard after account login | Check workspace flags and approved database acceptance in setup; legacy mode is separate |
+| No dashboard after account login | Check workspace flags and approved database acceptance in setup; current account section is transitional; see next mission |
 | CSV selection or preview disabled | Confirm latest build, UTF-8 .csv, filename status, row validation; see setup troubleshooting |
 | Real acceptance refused or empty-account stage fails | Check private env file, project reference, Data API and empty test accounts in setup |
 | Broker unavailable | broker:check, owner profile, profile token, connector flag, callback; no auth.html |

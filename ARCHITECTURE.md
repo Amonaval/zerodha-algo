@@ -2,7 +2,7 @@
 
 For verification and release blockers, see the [implementation log](.plans/DS_IMPLEMENTATION_LOG.md).
 
-Updated 15 December 2026. **Canonical overview.** Current implementation and target are intentionally separated. Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation. Resolve live HEAD before changes. Product: India-first direct-equity research, daily intelligence, manual review and virtual paper ledger; no real orders, no provider redistribution without approval. Historical architecture at [7576375](https://github.com/Amonaval/zerodha-algo/blob/757637547abbd5ecb5fd925c5509c692234df31b/ARCHITECTURE.md) is reference only.
+Updated 16 December 2026. **Canonical overview.** Current implementation and target are intentionally separated. Repository Amonaval/zerodha-algo; branch ds01-ds06-ui-transformation. Resolve live HEAD before changes. Product: India-first direct-equity research, daily intelligence, manual review and virtual paper ledger; no real orders, no provider redistribution without approval. Historical architecture at [7576375](https://github.com/Amonaval/zerodha-algo/blob/757637547abbd5ecb5fd925c5509c692234df31b/ARCHITECTURE.md) is reference only.
 
 ## 1. Status and technical choices
 
@@ -12,8 +12,8 @@ Updated 15 December 2026. **Canonical overview.** Current implementation and tar
 | Client | React 19 / Vite / MUI 9 / React Router 8; session-scoped Query provider | Extend query migration incrementally |
 | Client data | Axios, TanStack Query for Today/watchlist/portfolio, remaining component hooks, socket singleton | Typed API boundary, selective Table/Virtual |
 | Server | Express 5, Socket.IO, CommonJS | Worker isolation, incremental TypeScript |
-| Identity | legacy profile token, owner header; MU01A unmounted verified identity | Supabase Auth verified UUID, isolated hosted entry point, no legacy fallback |
-| Storage | JSON profiles, optional MongoDB, snapshots | PostgreSQL, user-scoped repositories/RLS, shared market records, private encrypted broker vault |
+| Identity | legacy profile token, owner header; MU01A unmounted verified identity | Common guest/verified identity controller in original UI; server-verified UUID, no legacy fallback |
+| Storage | JSON profiles, optional MongoDB, snapshots | Browser-backed guest profiles; PostgreSQL account-owned profiles/RLS, shared market records, private encrypted broker vault |
 | Tests | node:test, Vitest/Testing Library, Playwright isolated demo, ESLint/Oxlint, strict build | incremental typecheck, security/container/restore gates |
 | Charts | existing chart libraries | retain initially; evaluate ECharts after parity |
 No Next.js, TanStack Start or framework rewrite in this phase. One declarative BrowserRouter owns navigation. The broker callback replaces its current history entry and preserves other search parameters, fragment and router state. See [.plans/TECH_MODERNIZATION.md](.plans/TECH_MODERNIZATION.md).
@@ -43,9 +43,10 @@ flowchart TB
   J --> F
   J --> N
 ```
-Development: client localhost:3000 proxies API at :5000; production Express serves built SPA on same origin. Docker persistent mount links profiles and data; do not delete them. Current singleton state, legacy names, global jobs and socket broadcasts are not multi-user safe. APP_AUTH_MODE=legacy default; supabase/unknown mode fails before legacy startup. New verified-identity middleware is not mounted. Legacy execution code exists but is not the target product; never enable real orders.
+Development: client localhost:3000 proxies API at :5000; production Express serves built SPA on same origin. Docker persistent mount links profiles and data; do not delete them. Current singleton state, legacy names, global jobs and socket broadcasts are not multi-user safe. APP_AUTH_MODE=legacy default; supabase/unknown mode fails before legacy startup. Verified identity is mounted in the optional local account section only; original private routes are not yet adapted. Legacy execution code exists but is not the target product; never enable real orders.
 
 ## 3. Target deployment and trust boundaries
+The final UI is the original App.jsx for both guest and registered users. The current /account workspace is transitional; reuse its capabilities in original pages and retire redundant presentation only after parity. One identity/workspace contract selects browser-local guest storage or verified account-owned repositories; authenticated data must never fall back to legacy profile files. Local legacy migration is explicit and separately authorized. Guest broker consent requires a server-side temporary session; registered consent binds to verified subject; only approved Zerodha app-wide credentials, no Groww. Full workspace export excludes credentials. The diagram below is the registered backend path, not a separate UI.
 ```mermaid
 flowchart TB
   subgraph Browser

@@ -2,7 +2,7 @@
 
 India-first personal equity research: understand what changed in your stocks, why it matters, and what deserves review. Formerly Algo-X. Research only; no real order execution or public pilot is authorized.
 
-## Choose how to run
+## Current development capabilities (not separate products)
 
 | Mode | What you can use | Requirements |
 |---|---|---|
@@ -33,9 +33,9 @@ npm run dev:all
 
 Open http://localhost:3000; backend health http://localhost:5000/health. Production-style local legacy run: `npm run build && npm start`, then http://localhost:5000.
 
-## Simple account login (Phase 1)
+## Transitional account testing
 
-Create a separate development project in Supabase, disable new sign-ups/anonymous sign-ins, enable email and confirmation, and create one manually confirmed test user with a strong password. No SMTP or Google setup is needed. Follow [account setup](docs/SETUP_AND_CONFIGURATION.md#phase-1-account-preview). The account preview is a separate loopback process, not a replacement for the legacy workspace. Existing data is not linked or migrated.
+Create a separate development project in Supabase, disable new sign-ups/anonymous sign-ins, enable email and confirmation, and create one manually confirmed test user with a strong password. No SMTP or Google setup is needed. Follow [account setup](docs/SETUP_AND_CONFIGURATION.md#phase-1-account-preview). The existing /account section and isolated fixture are transitional testing surfaces, not the intended login destination. Existing data is not linked or migrated. The [roadmap](.plans/MASTER_ROADMAP.md) defines the final same-dashboard guest/verified experience and optional Zerodha. Latest application CI is red; consult current state before claiming readiness.
 
 ## Verify and learn
 

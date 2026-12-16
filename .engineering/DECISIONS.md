@@ -136,3 +136,6 @@ Do not mount incomplete hosted auth on legacy global APIs. APP_AUTH_MODE default
 
 ## D20 — Supported stack and SPA choice (TECH00)
 Node26 primary, Node24 fallback; Vite instead of CRA; Express5; supported React/MUI. Keep one same-origin SPA/API, no Next.js or TanStack Start now; public SEO portal may revisit. TanStack Query for server state, selective Table/Virtual; compare supported React Router upgrade vs TanStack Router with typed URL spike, one router only. Incremental TS, npm retained, no broad rewrite. TECH before MU01B; versions verified at execution, no auto merge/deploy. See .plans/TECH_MODERNIZATION.md and root ARCHITECTURE.md.
+
+## D19 — Same application, identity/storage only differ (16 Dec 2026)
+Supersedes any D18 interpretation that a separate account workspace is the product. Original App.jsx and all existing screens serve guests and verified users. Local browser profiles versus account-owned persistence behind common contract; explicit migration, no implicit ownership. Sole optional connector Zerodha, guest temporary session or verified subject, approved app-wide credentials. No Groww, no mandatory invitations or per-user env. Existing /account section is transitional; preserve verified capabilities and retire redundant UI only after safe parity. See master roadmap for execution and evidence gates.
