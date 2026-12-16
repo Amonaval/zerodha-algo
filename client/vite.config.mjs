@@ -18,7 +18,9 @@ const proxy={
 // Vite otherwise resolves /account to account.html before its SPA fallback.
 // The separate HTML entry is retained exclusively for isolated backend fixtures.
 function canonicalAccountEntry(){
-  const install=server=>server.middlewares.use((req,res,next)=>{
+  // Vite treats a returned function as a post-install hook. Connect.use()
+  // returns the callable middleware app, so this hook must return void.
+  const install=server=>{server.middlewares.use((req,res,next)=>{
     if(req.method!=='GET'&&req.method!=='HEAD')return next();
     const url=new URL(req.url,'http://127.0.0.1');
     if(/^\/account\.html$/i.test(url.pathname)){
@@ -27,7 +29,7 @@ function canonicalAccountEntry(){
     }
     if(/^\/account\/?$/i.test(url.pathname))req.url='/index.html'+url.search;
     return next();
-  });
+  });};
   return {name:'equitysaar-canonical-account-entry',configureServer:install,configurePreviewServer:install};
 }
 
