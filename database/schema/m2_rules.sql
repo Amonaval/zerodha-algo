@@ -8,7 +8,7 @@ begin
   k:=v->>'kind';c:=v->>'condition';
   if coalesce(k,'') not in ('alert','strategy') then return false; end if;
   if not (v ?& array['id','kind','name','symbol','exchange','condition','threshold']) then return false; end if;
-  if (select count(*) from jsonb_object_keys(v))<>case when k='alert' then 8 else 10 end then return false; end if;
+  if (select count(*) from jsonb_object_keys(v))<>(case when k='alert' then 8 else 10 end) then return false; end if;
   foreach x in array array['id','kind','name','symbol','exchange','condition','threshold'] loop
     if jsonb_typeof(v->x) is distinct from 'string' then return false; end if;
   end loop;
@@ -60,7 +60,7 @@ begin
     jsonb_typeof(p_payload) is distinct from 'object' then
     raise invalid_parameter_value using message='invalid import';
   end if;
-  if (select count(*) from jsonb_object_keys(p_payload))<>case when p_payload->>'version'='4' then 8 else 7 end or
+  if (select count(*) from jsonb_object_keys(p_payload))<>(case when p_payload->>'version'='4' then 8 else 7 end) or
     not (p_payload ?& array['version','name','watchlist','holdings','preferences','paper','virtual']) or
     coalesce(p_payload->>'version','') not in ('3','4') or
     (p_payload->>'version'='4' and jsonb_typeof(p_payload->'rules') is distinct from 'array') or
@@ -132,7 +132,7 @@ begin
     from jsonb_array_elements(p_payload->'virtual') with ordinality;
   if p_payload->>'version'='4' then
     insert into public.es_saved_rules(user_id,id,kind,slot,definition)
-      select owner_id,(value->>'id')::uuid,value->>'kind',row_number() over(partition by value->>'kind' order by value->>'id'),value
+      select owner_id,(value->>'id')::uuid,value->>'kind',(row_number() over(partition by value->>'kind' order by value->>'id'))::smallint,value
       from jsonb_array_elements(p_payload->'rules');
   end if;
   return jsonb_build_object('state','imported');

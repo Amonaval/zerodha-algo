@@ -12,7 +12,7 @@ export async function readPersonal(feature,{subject,signal,mode}){
   const data=await accountApi[feature](subject,signal);
   if(feature==='rules'){
     if(!Array.isArray(data.rows))throw new Error('Rules unavailable');
-    validateRules(data.rows.map(({revision,...row})=>{if(typeof revision!=='string'||!revision.match(/^[0-9a-f-]{36}$/))throw new Error('Rule revision unavailable');return row;}));
+    validateRules(data.rows.map(({revision,...row})=>{if(typeof revision!=='string'||!revision.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/))throw new Error('Rule revision unavailable');return row;}));
   }
   if(feature==='paper'&&(!Array.isArray(data.rows)||data.rows.length>100))throw new Error('Paper records unavailable');
   if(feature==='virtual'&&(!Array.isArray(data.rows)||data.rows.length>10))throw new Error('Virtual portfolios unavailable');

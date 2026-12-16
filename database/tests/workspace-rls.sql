@@ -248,3 +248,17 @@ do $$ begin
   if exists(select 1 from public.es_saved_rules) then raise exception 'anonymous rule read'; end if;
 end $$;
 rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+do $$
+declare payload jsonb:='{"version":4,"name":"Rule workspace","watchlist":[],"holdings":[],"preferences":null,"paper":[],"virtual":[],"rules":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","kind":"alert","name":"Price review","symbol":"INFY","exchange":"NSE","condition":"price_above","threshold":"1200","enabled":true},{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","kind":"strategy","name":"Draft","symbol":"TCS","exchange":"NSE","condition":"rsi_below","threshold":"30","quantity":"2","stopLoss":"2","takeProfit":"5"}]}'::jsonb;
+begin
+  if public.es_guest_import(payload,repeat('d',64),false)->>'state'<>'ready' then raise exception 'v4 preview failed'; end if;
+  if exists(select 1 from public.es_saved_rules) then raise exception 'preview wrote rules'; end if;
+  if public.es_guest_import(payload,repeat('d',64),true)->>'state'<>'imported' then raise exception 'v4 import failed'; end if;
+  if (select count(*) from public.es_saved_rules)<>2 then raise exception 'missing imported definitions'; end if;
+  if public.es_guest_import(payload,repeat('d',64),true)->>'state'<>'already_imported' then raise exception 'duplicate v4 import'; end if;
+end $$;
+rollback;
