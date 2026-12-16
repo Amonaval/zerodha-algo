@@ -52,3 +52,16 @@ describe('isolated account access', () => {
     expect(screen.queryByText('Your account has been verified.')).toBeNull();
   });
 });
+
+it('registration requests email verification and never requires broker setup',async()=>{
+  const api={config:async()=>({configured:true,email:true,registration:true}),session:signedOut,register:vi.fn(async()=>({})),verify:vi.fn(async()=>({verified:true}))};
+  render(<Account api={api}/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByRole('button',{name:'Create account with email'}));
+  await user.type(screen.getByLabelText('Email address'),'test@example.invalid');
+  await user.click(screen.getByRole('button',{name:'Send verification code'}));
+  expect(api.register).toHaveBeenCalledWith('test@example.invalid');
+  await user.type(await screen.findByLabelText(/Sign-in code/),'123456');
+  await user.click(screen.getByRole('button',{name:'Verify code'}));
+  expect(await screen.findByText('Your account has been verified.')).toBeTruthy();
+});

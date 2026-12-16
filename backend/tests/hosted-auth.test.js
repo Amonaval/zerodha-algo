@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
+const { createServer, request: httpRequest } = require('node:http');
 const { createHostedAuthApp } = require('../hosted-auth/app');
 const { createProvider } = require('../hosted-auth/provider');
 
@@ -161,7 +161,13 @@ test('canonical development origin is exact and cannot reach legacy routes',asyn
   const local='http://127.0.0.1:'+server.address().port;
   const dev='http://127.0.0.1:3000';
   const backend='http://127.0.0.1:5000';
-  const request=(route,host,origin,body)=>fetch(local+route,{redirect:'manual',method:body===undefined?'GET':'POST',headers:{host,...(origin?{origin}:{}),...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  // Node fetch rewrites Host; use the HTTP client to exercise actual Host validation.
+  const request=(route,host,origin,body)=>new Promise((resolve,reject)=>{
+    const data=body===undefined?null:JSON.stringify(body);
+    const req=httpRequest(local+route,{method:data===null?'GET':'POST',headers:{host,...(origin?{origin}:{}),...(data===null?{}:{'content-type':'application/json','content-length':Buffer.byteLength(data)})}},res=>{
+      const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,headers:{get:key=>res.headers[key.toLowerCase()]},json:async()=>JSON.parse(Buffer.concat(chunks).toString())}));
+    });req.on('error',reject);req.end(data);
+  });
   const host='127.0.0.1:3000';
   assert.deepEqual(await (await request('/api/app-runtime',host)).json(),{runtime:'account'});
   assert.equal((await request('/api/account/google',host,'https://evil.invalid',{})).status,403);
@@ -174,4 +180,21 @@ test('canonical development origin is exact and cannot reach legacy routes',asyn
   assert.equal((await request('/account',host)).headers.get('location'),dev+'/');
   for(const route of ['/api/portfolio','/api/today','/api/profiles','/api/broker/status','/socket.io/'])assert.equal((await request(route,host)).status,404);
   assert.throws(()=>createHostedAuthApp({canonical:true,devOrigin:'http://localhost:3000'}),/Invalid canonical development origin/);
+});
+
+test('email registration is explicit and ordinary sign-in never requests account creation',async t=>{
+  const sent=[];
+  const f=await fixture(t,fake({registration:true,sendEmail:async(email,create)=>{sent.push([email,create]);return {data:{}};}}));
+  const email='fixture@example.invalid';
+  assert.equal((await (await f.request('/api/account/config')).json()).registration,true);
+  assert.equal((await f.post('/api/account/email',{email})).status,200);
+  const start=await f.post('/api/account/register',{email});
+  assert.equal(start.status,200);
+  assert.deepEqual(sent,[[email,false],[email,true]]);
+  assert.equal((await f.request('/api/account/session')).status,401);
+  const verified=await f.post('/api/account/email/verify',{code:'123456'},cookie(start,'es_account_flow'));
+  assert.equal(verified.status,200);
+  assert.ok(cookie(verified,'es_account_session'));
+  const closed=await fixture(t,fake({registration:false,sendEmail:()=>assert.fail('registration disabled')}));
+  assert.equal((await closed.post('/api/account/register',{email})).status,403);
 });

@@ -4,8 +4,8 @@
 const { randomBytes } = require('node:crypto');
 const { UUID, fail } = require('../workspace/contract');
 const { createKiteReadOnlyAdapter } = require('./kite-readonly');
-function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
-  if (!UUID.test(owner||'') || !/^[A-Z0-9]{2,20}$/.test(brokerUserId||'') || !adapter) throw new Error('Invalid personal broker binding');
+function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
+  if (!UUID.test(owner||'') || typeof acceptBrokerUser!=='function' || !adapter) throw new Error('Invalid broker binding');
   let slot=null;
   const valid=c=>c?.subject===owner && /^[A-Za-z0-9_-]{43}$/.test(c.viewId||'') && Number.isFinite(c.expires) && c.expires>now();
   function check(c){if(!valid(c))throw fail('broker_approval_required',403);}
@@ -44,9 +44,13 @@ function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
       const intent=slot;intent.phase='exchanging';
       try{
         const result=await adapter.exchange(q.request_token);
-        if(slot!==intent||!valid(c)||intent.expires<=now()||result.brokerUserId!==brokerUserId){
+        if(slot!==intent||!valid(c)||intent.expires<=now()){
           await discard(result.accessToken);
-          throw fail(result.brokerUserId!==brokerUserId?'broker_callback_invalid_owner':'broker_callback_invalid_intent',400);
+          throw fail('broker_callback_invalid_intent',400);
+        }
+        if(!acceptBrokerUser(result.brokerUserId)){
+          await discard(result.accessToken);
+          throw fail('broker_callback_invalid_owner',400);
         }
         slot={viewId:c.viewId,phase:'connected',token:result.accessToken,expires:Math.min(c.expires,expiry())};
         return status(c);
@@ -92,6 +96,47 @@ function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
     },
   });
 }
+function createPersonalBroker({owner,brokerUserId,adapter,now=Date.now}) {
+  if(!/^[A-Z0-9]{2,20}$/.test(brokerUserId||''))throw new Error('Invalid personal broker binding');
+  return createBoundBroker({owner,adapter,now,acceptBrokerUser:id=>id===brokerUserId});
+}
+// Reuse the exact same read-only connection lifecycle. An approved app's
+// key pair is shared; the verified user authorizes their own broker identity.
+// This bounded LOCAL preview deliberately has no durable identity vault.
+function createConsentBroker({adapter,now=Date.now,maxAccounts=256}){
+  const accounts=new Map(),byBroker=new Map(),bySubject=new Map();
+  function valid(c){return UUID.test(c?.subject||'')&&/^[A-Za-z0-9_-]{43}$/.test(c?.viewId||'')&&Number.isFinite(c?.expires)&&c.expires>now();}
+  function requireAccount(c,create=false){
+    if(!valid(c))throw fail('authentication_required',401);
+    let service=accounts.get(c.subject);
+    if(!service&&create){
+      if(accounts.size>=maxAccounts)throw fail('capacity',409);
+      const owner=c.subject;
+      service=createBoundBroker({owner,adapter,now,acceptBrokerUser:id=>{
+        if(!/^[A-Z0-9]{2,20}$/.test(id||''))return false;
+        if(byBroker.has(id)&&byBroker.get(id)!==owner)return false;
+        if(bySubject.has(owner)&&bySubject.get(owner)!==id)return false;
+        byBroker.set(id,owner);bySubject.set(owner,id);return true;
+      }});
+      accounts.set(owner,service);
+    }
+    return service;
+  }
+  const wrap=status=>({...status,mode:'consent'});
+  const status=c=>wrap(requireAccount(c)?.status(c)||{available:true,synthetic:false,state:'disconnected'});
+  return Object.freeze({
+    status,start:c=>requireAccount(c,true).start(c),
+    async complete(c,q){const service=requireAccount(c);if(!service)throw fail('broker_callback_invalid_intent',400);return wrap(await service.complete(c,q));},
+    async holdings(c){const service=requireAccount(c);if(!service)throw fail('broker_not_connected',409);return service.holdings(c);},
+    async disconnect(c){const service=requireAccount(c);return service?wrap(await service.disconnect(c)):status(c);},
+    endSession(c){if(c)accounts.get(c.subject)?.endSession(c);}
+  });
+}
+function configureConsentBroker(env,workspace,request=fetch){
+  if(env.HOSTED_KITE_CONSENT_ENABLED!=='true')return null;
+  if(!workspace||env.HOSTED_KITE_MULTI_USER_APPROVAL_ACK!=='true'||env.NODE_ENV==='production')throw new Error('Approved application consent preview requires workspace and provider approval.');
+  return createConsentBroker({adapter:createKiteReadOnlyAdapter({apiKey:env.HOSTED_KITE_APP_KEY,apiSecret:env.HOSTED_KITE_APP_SECRET,request})});
+}
 function configurePersonalBroker(env,workspace,request=fetch){
   if(env.HOSTED_KITE_PERSONAL_ENABLED!=='true')return null;
   if(!workspace||env.HOSTED_KITE_PERSONAL_USE_ACK!=='true'||env.NODE_ENV==='production'||
@@ -99,4 +144,4 @@ function configurePersonalBroker(env,workspace,request=fetch){
   return createPersonalBroker({owner:env.HOSTED_KITE_OWNER_UUID.toLowerCase(),brokerUserId:env.HOSTED_KITE_CLIENT_ID,
     adapter:createKiteReadOnlyAdapter({apiKey:env.HOSTED_KITE_API_KEY,apiSecret:env.HOSTED_KITE_API_SECRET,request})});
 }
-module.exports={createPersonalBroker,configurePersonalBroker};
+module.exports={createPersonalBroker,configurePersonalBroker,createConsentBroker,configureConsentBroker};

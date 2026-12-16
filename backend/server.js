@@ -45,6 +45,9 @@ const portfolioIntelligenceService = require('./services/portfolio-intelligence.
 const app = express();
 const server = http.createServer({ headersTimeout: 15_000, requestTimeout: 60_000 }, app);
 const io = createSockets(server);
+const {createLocalAccountSection,mountAccountSection}=require('./hosted-auth/local-section');
+const accountSection=createLocalAccountSection(process.env,logger);
+if(accountSection)mountAccountSection(app,accountSection);
 configureHttp(app);
 
 // Serve static files from public directory
@@ -209,7 +212,8 @@ process.on('SIGTERM', () => {
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
+const listenArgs=accountSection?[PORT,'127.0.0.1']:[PORT];
+server.listen(...listenArgs, () => {
   logger.info(`HTTP listening on port ${PORT} after ${Date.now() - bootStarted}ms; client build ${require('fs').existsSync(clientBuild) ? 'available' : 'not built (development client uses port 3000)'}`);
   logger.info(`Environment: ${process.env.NODE_ENV}`);
   

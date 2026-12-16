@@ -1,12 +1,14 @@
 'use strict';
-// Canonical local account runtime only. Reuse the existing app-wide .env.
+// One local app: original dashboard + optional account section. Only import
+// app-wide HOSTED_* settings from the existing private account env file.
 if(process.env.DOTENV_CONFIG_PATH){
-  const loaded=require('dotenv').config({path:process.env.DOTENV_CONFIG_PATH});
-  if(loaded.error)throw new Error('Private account environment file could not be loaded');
+  try{
+    const {readFileSync}=require('node:fs');
+    const values=require('dotenv').parse(readFileSync(process.env.DOTENV_CONFIG_PATH));
+    for(const [key,value] of Object.entries(values))if(key.startsWith('HOSTED_')&&process.env[key]===undefined)process.env[key]=value;
+  }catch{console.warn('Optional account environment file unavailable; original dashboard remains available.');}
 }
-// Otherwise use already-exported variables, not the legacy .env file.
-process.env.APP_AUTH_MODE='supabase';
-process.env.HOSTED_AUTH_PORT='5000';
-process.env.HOSTED_CANONICAL_APP='true';
-process.env.HOSTED_DEV_ORIGIN='http://127.0.0.1:3000';
-require('../backend/hosted-auth-server');
+process.env.APP_AUTH_MODE='legacy';
+process.env.PORT='5000';
+process.env.EQUITYSAAR_LOCAL_ACCOUNT_SECTION='true';
+require('../backend/server');

@@ -79,14 +79,16 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 ## Browser quality gate (TECH05A)
 After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.
 
-## Canonical account development (MVP01 first slice)
+## Normal local development (original dashboard plus optional account)
 
-Stop any old process on ports 3000/5000. In PowerShell from the repo root use your EXISTING private account env file (no new credentials or SQL):
+Stop old processes on 3000/5000. From repository root run `npm run dev:all` (or `npm run dev:account`, now an alias). Open http://127.0.0.1:3000/ or http://localhost:3000/ for the original dashboard. Guest/profile access requires no Supabase or broker configuration. My account in the sidebar, or the verified-account link on sign-in, opens /account. If account settings are in a separate existing private file, PowerShell:
+
 ```powershell
 $env:DOTENV_CONFIG_PATH = "D:/path/to/account.env"
-npm run dev:account
+npm run dev:all
 ```
-Open http://127.0.0.1:3000/ (not localhost). The command runs Vite and the account API on 5000. If all account variables are already exported, omit DOTENV_CONFIG_PATH; do not load legacy .env into the account runtime. Existing registered callbacks on http://127.0.0.1:5000/account/callback and /account/broker-preview/callback remain valid and return to canonical root or Settings. Use existing credentials; do not run both broker connectors against the same Kite app simultaneously. No production hosting approved. Legacy local mode remains npm run dev:all in a clean environment. For the synthetic canonical test run node scripts/workspace-browser-fixture.cjs --canonical and npm run client in separate terminals; fixture data resets. No real credentials in fixture.
+
+The launcher imports only HOSTED_* entries from that file; the original .env is preserved. Missing optional file/config never blocks legacy startup. Existing account password sign-in works with prior closed registration configuration; for explicitly approved email registration choose HOSTED_AUTH_REGISTRATION_OPEN_ACK=true, HOSTED_AUTH_REGISTRATION_CLOSED_ACK=false, HOSTED_AUTH_EMAIL=true, with provider signup, confirmed email and OTP template/delivery configured. No user-specific env or broker is required. Optional approved application-wide broker config is documented in [broker guide](docs/BROKER_MULTI_USER.md). Existing 127.0.0.1:5000/account/broker-preview/callback is retained for approved account broker access; use the same hostname on :3000. Do not change the existing legacy callback. Local-only integration, not a public deployment or a legacy identity migration.
 
 ## MU01B isolated account preview (historical test harness)
 After building the client, stop the legacy server if it occupies port 5000, then run:

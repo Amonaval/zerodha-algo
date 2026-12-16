@@ -107,10 +107,10 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
     } catch { setFileError('Unable to read this CSV. Save it as UTF-8 CSV and try again.'); }
     finally { setFileLoading(false); }
   };
-  const showToday=!embedded||section==='today';
-  const showPortfolio=!embedded||section==='portfolio';
-  const showStocks=!embedded||section==='stocks';
-  const showSettings=!embedded||section==='settings';
+  const showToday=!embedded||section==='all'||section==='today';
+  const showPortfolio=!embedded||section==='all'||section==='portfolio';
+  const showStocks=!embedded||section==='all'||section==='stocks';
+  const showSettings=!embedded||section==='all'||section==='settings';
   const gatedLabels={'/alerts':'Alerts','/opportunities':'Research Priority','/scanner':'Scanner','/radar':'Order Radar','/heatmap':'Sector Heatmap','/filter':'Stock Filter','/strategies':'Strategies','/backtest':'Backtest','/journal':'Trade Journal','/trades':'Trade History','/attribution':'Attribution','/dashboard':'Dashboard'};
   return (
     <Box sx={embedded?{minWidth:0}:{maxWidth:1200,mx:'auto',p:{xs:2,sm:3,md:4}}}>
@@ -125,8 +125,9 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
         <Alert severity="info">Development workspace. Market observations depend on a separately approved EOD source; legacy data import is not enabled. Multi-user broker connection remains approval-gated.</Alert>
         </>}
-        {embedded&&section!=='today'&&<PageHeader title={section==='stocks'?'My Stocks':section==='portfolio'?'Portfolio intelligence':section==='settings'?'Profile & settings':gatedLabels[unavailablePath]||'Page unavailable'}/>}
-        {embedded&&section!=='unavailable'&&<Alert severity="info">Account integration: saved holdings and watchlist are authoritative. Legacy research analytics are being connected safely; no unverified market values are substituted.</Alert>}
+        {embedded&&section!=='today'&&section!=='all'&&<PageHeader title={section==='stocks'?'My Stocks':section==='portfolio'?'Portfolio intelligence':section==='settings'?'Profile & settings':gatedLabels[unavailablePath]||'Page unavailable'}/>}
+        {embedded&&section==='all'&&<Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}><Chip label="Account verified" color="success" variant="outlined"/><Button onClick={onSignOut} disabled={signingOut}>Sign out of account</Button></Stack>}
+        {embedded&&section!=='unavailable'&&<Alert severity="info">This verified account workspace is separate from the existing local profile. Manual holdings and CSV work without Zerodha. Market values depend on approved data.</Alert>}
         {embedded&&section==='unavailable'&&<Alert severity="info">This existing tool is preserved in the local legacy application. Its account-safe data integration is not available yet. No legacy data is loaded here.</Alert>}
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
@@ -134,7 +135,7 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         {!data && !error && <CircularProgress size={28} aria-label="Loading workspace"/>}
         {data && <>
           {showToday&&<>
-          <TodayBrief embedded={embedded} holdings={data.holdings} watchlist={data.watchlist} market={data.market} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
+          <TodayBrief embedded={embedded&&section!=='all'} holdings={data.holdings} watchlist={data.watchlist} market={data.market} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
           <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'1fr 1fr'},gap:2}}>
             <MetricCard label="Holdings" value={data.holdings.length}/>
             <MetricCard label="Tracked stocks" value={data.watchlist.length}/>

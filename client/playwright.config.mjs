@@ -14,6 +14,6 @@ export default defineConfig({
     reuseExistingServer: false, timeout: 60_000 },
   { command: 'node ../scripts/workspace-browser-fixture.cjs', url: 'http://127.0.0.1:5191/api/account/config',
     reuseExistingServer: false, timeout: 60_000 },
-  { command: 'node ../scripts/workspace-browser-fixture.cjs --canonical', url: 'http://127.0.0.1:5000/api/app-runtime', reuseExistingServer: false, timeout: 60_000 },
-  { command: 'npm run start', url: 'http://127.0.0.1:3000/api/app-runtime', reuseExistingServer: false, timeout: 60_000 }],
+  { command: 'node ../scripts/workspace-browser-fixture.cjs --canonical', url: 'http://127.0.0.1:5000/api/account/config', reuseExistingServer: false, timeout: 60_000 },
+  { command: 'npm run start', url: 'http://127.0.0.1:3000/api/account/config', reuseExistingServer: false, timeout: 60_000 }],
 });

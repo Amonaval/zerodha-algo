@@ -9,7 +9,6 @@ const target='http://127.0.0.1:5000';
 const proxy={
   // Account routes preserve Host and browser Origin for the exact-origin guard.
   '^/api/(?:account(?:/|\\?|$)|app-runtime(?:\\?|$))':{target,changeOrigin:false},
-  '^/account(?:\\.html)?(?:\\?|$)':{target,changeOrigin:false},
   '^/account/(?:callback|broker-preview/callback)(?:\\?|$)':{target,changeOrigin:false},
   '^/api(?:/|\\?|$)':{target,changeOrigin:true},
   '^/health(?:\\?|$)':{target,changeOrigin:true},

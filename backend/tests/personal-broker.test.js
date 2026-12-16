@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {createPersonalBroker,configurePersonalBroker}=require('../broker-preview/personal');
+const {createPersonalBroker,configurePersonalBroker,createConsentBroker,configureConsentBroker}=require('../broker-preview/personal');
 const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222';
 const ctx=(subject,view='a')=>({subject,viewId:view.repeat(43),expires:1000000});
 function fixture(){
@@ -69,4 +69,26 @@ test('real Kite type=login accepted; unexpected type, duplicate values, unknown 
   assert.equal((await f.broker.complete(a,q)).state,'connected');
   assert.equal(f.exchanges(),1);
   await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid_intent/);
+});
+
+test('consent binds distinct provider identities without per-user configuration',async()=>{
+  const adapter={loginUrl:state=>'https://kite.zerodha.com/connect/login?state='+state,
+    exchange:async value=>({brokerUserId:value==='other'?'OTHER2':'AB1234',accessToken:value}),
+    holdings:async value=>[{symbol:value==='other'?'TCS':'INFY'}],revoke:async()=>true};
+  const broker=createConsentBroker({adapter,now:()=>100});
+  const a=ctx(A),b=ctx(B,'b');
+  const q=(c,value)=>({state:new URL(broker.start(c).redirect).searchParams.get('state'),action:'login',status:'success',request_token:value});
+  assert.equal(broker.status(a).state,'disconnected');
+  assert.equal(broker.status(b).available,true);
+  await broker.complete(a,q(a,'one'));
+  await assert.rejects(broker.complete(b,q(b,'duplicate')),/broker_callback_invalid_owner/);
+  await assert.rejects(broker.holdings(b),/broker_not_connected/);
+  await broker.complete(b,q(b,'other'));
+  assert.deepEqual((await broker.holdings(a)).holdings,[{symbol:'INFY'}]);
+  assert.deepEqual((await broker.holdings(b)).holdings,[{symbol:'TCS'}]);
+  assert.equal((await broker.disconnect(a)).state,'disconnected');
+  assert.equal(broker.status(b).state,'connected');
+  assert.equal(configureConsentBroker({},null),null);
+  assert.throws(()=>configureConsentBroker({HOSTED_KITE_CONSENT_ENABLED:'true'},{}),/approval/);
+  assert.throws(()=>configureConsentBroker({HOSTED_KITE_CONSENT_ENABLED:'true',HOSTED_KITE_MULTI_USER_APPROVAL_ACK:'true',NODE_ENV:'production'},{}),/approval/);
 });

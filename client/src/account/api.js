@@ -21,6 +21,7 @@ export const accountApi = {
   session: () => call('/session'),
   password: (email, password) => call('/password', { email, password }),
   email: email => call('/email', { email }),
+  register:email=>call('/register',{email}),
   verify: code => call('/email/verify', { code }),
   google: () => call('/google', {}),
   admin: session => call('/admin', undefined, session),

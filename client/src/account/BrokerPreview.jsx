@@ -29,7 +29,8 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
       else if(e.message==='broker_not_connected'){
         onStatusChange({...status,state:'disconnected'});
         setError('Preview session expired. Reconnect to continue.');
-      } else if(e.message==='broker_approval_required')setError('This account is not enabled for broker access.');
+      } else if(e.message==='broker_approval_required')setError('The broker connection is not available for this account. You can continue without it.');
+      else if(e.message==='broker_callback_host')setError('For the registered local broker callback, use http://127.0.0.1:3000/account and sign in there.');
       else setError('Unable to confirm the connection action. Refresh and try again.');
     } finally {setBusy(false);}
   }
@@ -39,15 +40,15 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
     {!status&&<Alert severity="warning">Broker status missing from workspace response. Restart the latest account backend and rebuild the client.</Alert>}
     {error&&<Alert severity="warning">{error}</Alert>}
     {status&&!status.available&&<Alert severity={status.state==='unavailable'?'warning':'info'}>{
-      status.reason==='personal_disabled'?'Personal Zerodha preview is disabled. Check HOSTED_KITE_PERSONAL_ENABLED in the account environment file and restart the backend.':
-      status.reason==='owner_not_enabled'?'This signed-in account is not the configured personal Zerodha owner. Sign in with the matching Supabase user.':
+      status.reason==='personal_disabled'?'Zerodha is optional and is not enabled for this application. You can add holdings manually or import CSV; no personal API keys are required.':
+      status.reason==='owner_not_enabled'?'This optional personal broker test is not enabled for this account. All other account features remain available.':
       status.reason==='other_login_active'?'A different login session already holds the personal connection. Disconnect it or restart the local preview.':
       status.reason==='status_unavailable'?'Broker status could not be determined. Retry; manual holdings and CSV remain available.':
       'Multi-user broker connection requires provider approval. No broker credentials are needed for this workspace.'
     }</Alert>}
     {(!status||status.state==='unavailable'||error)&&<Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||busy} onClick={()=>{setError('');setHoldings(null);void onRefresh();}}>Check connection again</Button>}
     {status?.available&&<>
-      <Alert severity="info">{status.synthetic?'Synthetic connection demo only. No real Zerodha account, credentials or network request.':'Private personal-use connection. Holdings are read on demand; no orders or automatic portfolio changes. Disconnect before signing out to revoke the broker session.'}</Alert>
+      <Alert severity="info">{status.synthetic?'Synthetic connection demo only. No real Zerodha account, credentials or network request.':status.mode==='consent'?'Authorize your own Zerodha account on the official Kite sign-in page. No API key or secret is requested from you. Read-only local preview; disconnect to revoke the session.':'Private personal-use connection. Holdings are read on demand; no orders or automatic portfolio changes. Disconnect before signing out to revoke the broker session.'}</Alert>
       <Typography fontWeight={600}>{status.synthetic?(status.state==='connected'?'Demo broker connected':'Demo broker disconnected'):(status.state==='connected'?'Zerodha connected':'Zerodha disconnected')}</Typography>
       {status.state!=='connected'?<Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||busy} onClick={()=>void run('start',result=>{
         const url=new URL(result.redirect,window.location.origin);

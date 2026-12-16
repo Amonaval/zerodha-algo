@@ -3,7 +3,9 @@
 // Narrow Supabase Auth HTTP adapter. No privileged key, no data API.
 // Official Auth API and auth-js GoTrueClient are the protocol references.
 function createProvider(env = process.env, request = fetch) {
-  if (env.HOSTED_AUTH_ENABLED !== 'true' || env.HOSTED_AUTH_REGISTRATION_CLOSED_ACK !== 'true') return null;
+  const closed=env.HOSTED_AUTH_REGISTRATION_CLOSED_ACK==='true';
+  const open=env.HOSTED_AUTH_REGISTRATION_OPEN_ACK==='true';
+  if(env.HOSTED_AUTH_ENABLED!=='true'||closed===open)return null;
   const url = env.HOSTED_AUTH_URL || '';
   const key = env.HOSTED_AUTH_PUBLISHABLE_KEY || '';
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
@@ -20,6 +22,7 @@ function createProvider(env = process.env, request = fetch) {
     return { data: response.status === 204 || path === '/logout?scope=local' ? null : await response.json() };
   }
   return Object.freeze({
+    registration:open&&env.HOSTED_AUTH_EMAIL==='true',
     google: env.HOSTED_AUTH_GOOGLE === 'true',
     email: env.HOSTED_AUTH_EMAIL === 'true',
     password: env.HOSTED_AUTH_PASSWORD === 'true',
@@ -29,7 +32,7 @@ function createProvider(env = process.env, request = fetch) {
         provider: 'google', redirect_to: callback, code_challenge: challenge, code_challenge_method: 's256',
       });
     },
-    sendEmail(email) { return call('/otp', { body: { email, create_user: false } }); },
+    sendEmail(email,createAccount=false) { return call('/otp', { body: { email, create_user:open&&env.HOSTED_AUTH_EMAIL==='true'&&createAccount===true } }); },
     verifyEmail(email, token) { return call('/verify', { body: { email, token, type: 'email' } }); },
     exchange(code, verifier) { return call('/token?grant_type=pkce', { body: { auth_code: code, code_verifier: verifier } }); },
     async getUser(token) {

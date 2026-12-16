@@ -4,7 +4,7 @@ import { accountApi } from './api';
 import { APP_NAME } from '../design-system/brand';
 import Workspace from './Workspace';
 
-export default function Account({ api = accountApi, renderWorkspace = null }) {
+export default function Account({ api = accountApi, renderWorkspace = null, inline=false }) {
   const [config, setConfig] = useState(null);
   const [workspaceSession, setWorkspaceSession] = useState(null);
   const acceptSession = useCallback(result => setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null), []);
@@ -15,6 +15,7 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [registering,setRegistering]=useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -60,15 +61,15 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
     event.preventDefault();
     run(async () => {
       if (!sent) {
-        await api.email(email);
+        if(registering)await api.register(email);else await api.email(email);
         setSent(true);
-        setNotice('If this email is eligible, you will receive a sign-in code.');
+        setNotice(registering?'Check your email for a verification code to finish creating your account.':'If this email is eligible, you will receive a sign-in code.');
       } else {
         const result = await api.verify(code);
         if (result.verified !== true) throw new Error('unverified');
         acceptSession(result);
         notifySessionChanged();
-        setStatus('verified'); setCode(''); setEmail(''); setSent(false);
+        setStatus('verified'); setCode(''); setEmail(''); setSent(false); setRegistering(false);
       }
     });
   };
@@ -95,7 +96,7 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
     const result = await api.signOut();
     if (!result.signedOut) throw new Error('sign out failed');
     notifySessionChanged();
-    setWorkspaceSession(null); setStatus('entry'); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
+    setWorkspaceSession(null); setStatus('entry'); setRegistering(false); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
     setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
   });
   if (status === 'verified' && workspaceSession) {
@@ -103,7 +104,7 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
     return renderWorkspace?renderWorkspace(workspace):<Workspace key={workspaceSession} {...workspace}/>;
   }
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, md: 5 } }}>
+    <Box sx={{ minHeight: inline?0:'100dvh', display: 'grid', placeItems: 'center', p: inline?0:{ xs: 2, md: 5 } }}>
       <Paper variant="outlined" sx={{ width: '100%', maxWidth: 960, overflow: 'hidden' }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
           <Stack spacing={3} sx={{ p: { xs: 3, sm: 5 }, bgcolor: 'background.default' }}>
@@ -113,7 +114,7 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
             <Divider />
             <Stack spacing={1}>
               <Typography fontWeight={600}>{renderWorkspace?'Secure account access':'Account access preview'}</Typography>
-              <Typography variant="body2" color="text.secondary">{renderWorkspace?'Sign in to your existing EquitySaar investment workspace. Your saved holdings and watchlist stay private.':'Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.'}</Typography>
+              <Typography variant="body2" color="text.secondary">{renderWorkspace?'Sign in to your existing EquitySaar investment workspace. Your saved holdings and watchlist stay private. No broker is required.':'Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.'}</Typography>
               <Chip label="Research only · No real trading" sx={{ alignSelf: 'flex-start' }} />
             </Stack>
           </Stack>
@@ -124,7 +125,7 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
             {status === 'disabled' && <Alert severity="info">Account sign-in is not configured. No existing profile or data has been changed.</Alert>}
             {status === 'unavailable' && <><Alert severity="warning">Account verification is unavailable. Private features remain locked.</Alert><Button onClick={() => window.location.reload()}>Retry</Button>{config?.configured && <Button onClick={signOut} disabled={busy}>Sign out</Button>}</>}
             {status === 'entry' && <>
-              <Typography color="text.secondary">Use an approved account. Registration is not open.</Typography>
+              <Typography color="text.secondary">{config?.registration?'Sign in or create an account by verifying your email. No broker connection is required.':'Sign in to your verified account. New email registration is not enabled.'}</Typography>
               {config?.google && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}
               {config?.google && (config?.email || config?.password) && <Divider>or</Divider>}
               {config?.password && <Stack component="form" spacing={2} onSubmit={passwordAction}>
@@ -135,12 +136,13 @@ export default function Account({ api = accountApi, renderWorkspace = null }) {
                 <Button type="submit" variant="contained" disabled={busy || !passwordEmail || !password}>Sign in</Button>
               </Stack>}
               {config?.password && config?.email && <Divider>or use an email code</Divider>}
+              {config?.registration&&!sent&&<Button onClick={()=>{setRegistering(v=>!v);setCode('');setNotice('');}} disabled={busy}>{registering?'Use existing account':'Create account with email'}</Button>}
               {config?.email && <Stack component="form" spacing={2} onSubmit={emailAction}>
                 <TextField label={config?.password ? "Email address for code" : "Email address"} type="email" autoComplete="email" required value={email}
                   disabled={sent || busy} onChange={event => setEmail(event.target.value)} />
                 {sent && <TextField label="Sign-in code" required value={code} onChange={event => setCode(event.target.value)}
                   slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 10, pattern: '[0-9]{6,10}' } }} />}
-                <Button type="submit" variant="contained" disabled={busy || !email || (sent && !/^\d{6,10}$/.test(code))}>{sent ? 'Verify code' : 'Send sign-in code'}</Button>
+                <Button type="submit" variant="contained" disabled={busy || !email || (sent && !/^\d{6,10}$/.test(code))}>{sent?'Verify code':registering?'Send verification code':'Send sign-in code'}</Button>
                 {sent && <Button disabled={busy} onClick={() => { setSent(false); setCode(''); setNotice(''); }}>Use another email or request a new code</Button>}
               </Stack>}
               {!config?.google && !config?.email && !config?.password && <Alert severity="info">No sign-in methods are enabled.</Alert>}

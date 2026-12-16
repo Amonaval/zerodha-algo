@@ -64,6 +64,7 @@ export default function SignIn({ onDone, inline = false }) {
       {cfg.guestEnabled && (
         <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
       )}
+      {!inline&&<Button href="/account" variant="text" disabled={busy}>Sign in or create a verified account</Button>}
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Market intelligence for research. Not investment advice. No real money is traded.
       </Typography>

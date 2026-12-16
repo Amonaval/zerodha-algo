@@ -10,4 +10,26 @@ const canonical=process.argv.includes('--canonical');
 const port=canonical?5000:5191;
 const origin='http://127.0.0.1:'+port;
 const devOrigin=canonical?'http://127.0.0.1:3000':null;
-createHostedAuthApp({origin,provider,workspaceRepository:repository,brokerPreview:createBrokerPreview(),adminPreview:createAdminFixture(),marketPreview:createMarketFixture(),canonical,devOrigin}).listen(port,'127.0.0.1',()=>console.info('Synthetic workspace fixture: '+(devOrigin||origin)+(canonical?'/':'/account')+' (data resets on restart)'));
+if(!canonical){
+  createHostedAuthApp({origin,provider,workspaceRepository:repository,brokerPreview:createBrokerPreview(),adminPreview:createAdminFixture(),marketPreview:createMarketFixture()}).listen(port,'127.0.0.1',()=>console.info('Synthetic workspace fixture: '+origin+'/account (data resets on restart)'));
+}else{
+  // Combine two offline fixtures using the real account-section dispatcher.
+  // Test-only fixed loopback destination; never use this proxy in production.
+  const express=require('express');
+  const http=require('node:http');
+  const {mountAccountSection}=require('../backend/hosted-auth/local-section');
+  const app=express();
+  const registrationProvider={...provider,registration:true,email:true,
+    sendEmail:async()=>({data:{}}),verifyEmail:async(email,code)=>code==='123456'?provider.signInPassword(email,'fixture-password'):{error:{status:400}}};
+  mountAccountSection(app,createHostedAuthApp({origin,devOrigin,section:true,provider:registrationProvider,workspaceRepository:repository,marketPreview:createMarketFixture()}));
+  app.use((req,res)=>{
+    const headers={...req.headers,host:'127.0.0.1:5189'};
+    delete headers.cookie;delete headers['x-workspace-session'];
+    if(headers.origin)headers.origin='http://127.0.0.1:5189';
+    const upstream=http.request({hostname:'127.0.0.1',port:5189,path:req.originalUrl,method:req.method,headers},r=>{
+      res.writeHead(r.statusCode,r.headers);r.pipe(res);
+    });
+    upstream.on('error',()=>res.status(503).json({code:'fixture_unavailable'}));req.pipe(upstream);
+  });
+  app.listen(port,'127.0.0.1',()=>console.info('Combined offline fixture: '+devOrigin+'/'));
+}
