@@ -73,6 +73,24 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
       };
       return Object.freeze({
         ...personalRepository({url,key,request,subject,token}),
+        async importGuest(payload,digest,confirm) {
+          let response;
+          try {
+            response=await request(url+'/rest/v1/rpc/es_guest_import',{
+              method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+              headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+              body:JSON.stringify({p_payload:payload,p_digest:digest,p_confirm:confirm}),
+            });
+          } catch { throw fail('storage_unavailable',503); }
+          if(response.status===409)throw fail('conflict',409);
+          if(response.status===401||response.status===403)throw fail('authentication_required',401);
+          if(!response.ok)throw fail('storage_unavailable',503);
+          let result;
+          try { result=await response.json(); } catch { throw fail('storage_unavailable',503); }
+          if(!result||!['ready','conflict','already_imported','imported'].includes(result.state))throw fail('storage_unavailable',503);
+          if((confirm&&result.state==='ready')||(!confirm&&result.state==='imported'))throw fail('storage_unavailable',503);
+          return result.state;
+        },
         async readHoldings() { return (await list(HOLDINGS, MAX_HOLDINGS)).map(publicRow); },
         async readWatchlist() { return (await list(WATCHLIST, MAX_WATCHLIST)).map(publicRow); },
         async read() {

@@ -10,6 +10,7 @@ function createWorkspaceFixture() {
   const state = new Map();
   const rejected = new Set();
   const personal=new Map();
+  const imports=new Map();
   const provider = {
     password: true, email: false, google: false,
     signInPassword: async (email,password) => {
@@ -37,6 +38,19 @@ function createWorkspaceFixture() {
     };
     return {
       read: async () => structuredClone(data),
+      importGuest:async(payload,digest,confirm)=>{
+        if(imports.has(subject))return imports.get(subject)===digest?'already_imported':'conflict';
+        if(data.holdings.length||data.watchlist.length||saved.profile||saved.paper.length||saved.virtual.length)return 'conflict';
+        if(!confirm)return 'ready';
+        const copy=row=>({...structuredClone(row),revision:randomUUID()});
+        data.holdings=payload.holdings.map(row=>({...copy(row),source:'manual'}));
+        data.watchlist=payload.watchlist.map(copy);
+        saved.profile=payload.preferences?copy(payload.preferences):null;
+        saved.paper=payload.paper.map(copy);
+        saved.virtual=payload.virtual.map(copy);
+        imports.set(subject,digest);
+        return 'imported';
+      },
       readVirtual:async()=>structuredClone(saved.virtual),
       saveVirtual:async(value,old)=>{const index=saved.virtual.findIndex(row=>row.id===value.id);if(old===null){if(index!==-1)throw fail('conflict',409);if(saved.virtual.length>=10)throw fail('capacity',409);saved.virtual.push({...value,revision:randomUUID()});}else{if(index===-1||saved.virtual[index].revision!==old)throw fail('conflict',409);saved.virtual[index]={...value,revision:randomUUID()};}},
       removeVirtual:async(id,old)=>{const index=saved.virtual.findIndex(row=>row.id===id&&row.revision===old);if(index===-1)throw fail('conflict',409);saved.virtual.splice(index,1);},

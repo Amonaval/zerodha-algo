@@ -290,3 +290,6 @@ TECH00 — documentation/decision milestone: Node26 primary/24 fallback, CRA->Vi
 Original Portfolio hosts named hypothetical baskets with add/edit/remove positions and dated valuation observations. Separate actual holdings and paper ledger; no false performance calculations. Browser records lazily upgrade v1/v2, backups include virtual baskets. Synthetic canonical A/B and backup round-trip tests extended. CI pending, not M2 closure.
 
 Initial virtual backend CI 49797933528: isolated PostgreSQL RLS passed, backend 92/93 (invalid-date contract was mapped to generic 503 because error code not allowlisted). Corrected to existing safe input codes, kept validation, and stable client creation ID prevents duplicate basket on uncertain write. Reverify combined exact HEAD before next mission.
+
+## M2 — guest-to-account transfer source
+Baseline edb69f4: application 49798249829, dependency 49798249552, container 49798249616 all successful. Candidate guest migration: original Settings, explicit profile/backup selection, strict versioned validation, exact cost/count preview, session-bound confirmation, security-invoker transactional import and owner receipt. Initial empty destination only; no overwrite, no legacy-name ownership claim, source untouched. SQL and API regression added; new HEAD CI pending. No cloud changes.

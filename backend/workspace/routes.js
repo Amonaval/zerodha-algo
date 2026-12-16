@@ -3,6 +3,7 @@ const { exactObject, holding, symbol, revision, fail, MAX_WATCHLIST } = require(
 const { previewCsv } = require('./csv');
 const {profile,paperEntry,paperClose}=require('./personal-contract');
 const {virtualPortfolio}=require('./virtual-contract');
+const {parseBackup,confirmationDigest}=require('./migration-contract');
 function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
@@ -22,6 +23,20 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     let market=null;
     if(marketPreview)try{market=await marketPreview.read([...new Set([...data.holdings,...data.watchlist].map(row=>row.symbol))]);}catch{/* optional source must not block private workspace */}
     return {...data,brokerStatus:brokerStatus(session),...(adminAccess(session)?{adminAccess:true}:{}),...(marketPreview?{market}: {})};
+  });
+  post('/guest-import/preview',async(repo,body,session)=>{
+    exactObject(body,['backup']);
+    const {payload,digest,summary}=parseBackup(body.backup);
+    const state=await repo.importGuest(payload,digest,false);
+    return {state,summary,name:payload.name,digest:confirmationDigest(digest,session)};
+  });
+  post('/guest-import/confirm',async(repo,body,session)=>{
+    exactObject(body,['backup','digest']);
+    const {payload,digest,summary}=parseBackup(body.backup);
+    if(body.digest!==confirmationDigest(digest,session))throw fail('preview_changed',409);
+    const state=await repo.importGuest(payload,digest,true);
+    if(state==='conflict')throw fail('preview_conflict',409);
+    return {state,summary};
   });
   get('/virtual',async repo=>({rows:await repo.readVirtual()}));
   post('/virtual/save',async(repo,body)=>{

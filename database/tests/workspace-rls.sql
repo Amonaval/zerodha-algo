@@ -18,6 +18,7 @@ insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('222222
 \ir ../schema/mu02_workspace.sql
 \ir ../schema/m2_personal.sql
 \ir ../schema/m2_virtual.sql
+\ir ../schema/m2_guest_import.sql
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
@@ -178,6 +179,48 @@ reset role;
 set local role anon;
 do $$ begin
   begin perform 1 from public.es_virtual_portfolios;raise exception 'anon grant';
+  exception when insufficient_privilege then null;end;
+end $$;
+rollback;
+
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+do $$
+declare payload jsonb:='{"version":3,"name":"Guest","watchlist":[{"symbol":"INFY"}],"holdings":[{"symbol":"INFY","quantity":"7","avgPrice":"1234.50"}],"preferences":{"displayName":"Guest","riskLevel":"MODERATE","capital":"10000"},"paper":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","symbol":"INFY","quantity":"2","entryPrice":"100.25","exitPrice":"110","openedAt":"2026-12-01T00:00:00.000Z","closedAt":"2026-12-02T00:00:00.000Z"}],"virtual":[{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","name":"Learning","positions":[],"observations":[]}]}'::jsonb;
+begin
+  if public.es_guest_import(payload,repeat('a',64),false)->>'state'<>'ready' then raise exception 'preview not ready'; end if;
+  if exists(select 1 from public.es_holdings) or exists(select 1 from public.es_guest_import_receipts) then raise exception 'preview wrote data'; end if;
+  begin
+    perform public.es_guest_import(jsonb_set(payload,'{virtual,0,name}','""'),repeat('b',64),true);
+    raise exception 'invalid late record accepted';
+  exception when check_violation then null; end;
+  if exists(select 1 from public.es_holdings) or exists(select 1 from public.es_paper_trades) or exists(select 1 from public.es_guest_import_receipts) then raise exception 'partial migration'; end if;
+  if public.es_guest_import(payload,repeat('a',64),true)->>'state'<>'imported' then raise exception 'import failed'; end if;
+  if public.es_guest_import(payload,repeat('a',64),true)->>'state'<>'already_imported' then raise exception 'replay not recognized'; end if;
+  if (select quantity*avg_price from public.es_holdings)<>8641.5 or (select count(*) from public.es_holdings)<>1 then raise exception 'acquisition cost changed'; end if;
+  if (select opened_at from public.es_paper_trades)<>'2026-12-01T00:00:00Z'::timestamptz or (select exit_price from public.es_paper_trades)<>110 then raise exception 'paper history lost'; end if;
+  if public.es_guest_import(payload,repeat('c',64),true)->>'state'<>'conflict' then raise exception 'second migration accepted'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
+do $$ begin
+  if exists(select 1 from public.es_guest_import_receipts) or exists(select 1 from public.es_holdings) or exists(select 1 from public.es_paper_trades) then raise exception 'cross account import exposure'; end if;
+  insert into public.es_watchlist(user_id,symbol,slot) values(auth.uid(),'TCS',1);
+  if public.es_guest_import('{"version":3,"name":"B","watchlist":[{"symbol":"INFY"}],"holdings":[],"preferences":null,"paper":[],"virtual":[]}',repeat('a',64),true)->>'state'<>'conflict' then raise exception 'nonempty account import accepted'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":true}',true);
+do $$ begin
+  if exists(select 1 from public.es_guest_import_receipts) then raise exception 'anonymous receipt access'; end if;
+  begin
+    perform public.es_guest_import('{}',repeat('a',64),false);
+    raise exception 'anonymous function access';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin perform public.es_guest_import('{}',repeat('a',64),false);raise exception 'anon execute grant';
   exception when insufficient_privilege then null;end;
 end $$;
 rollback;

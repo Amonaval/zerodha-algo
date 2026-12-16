@@ -50,7 +50,10 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     }
     return next();
   });
-  if (workspaceRepository) app.use('/api/account/workspace', express.json({ limit: '64kb' }));
+  if (workspaceRepository) {
+    app.use('/api/account/workspace/guest-import', express.json({ limit: '160kb' }));
+    app.use('/api/account/workspace', express.json({ limit: '64kb' }));
+  }
   app.use(express.json({ limit: '4kb' }));
   const flows = new Map();
   const sessions = new Map();

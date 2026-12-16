@@ -211,3 +211,32 @@ test('named virtual portfolios and manual observations isolate owners and requir
   assert.equal(current.name,'Updated');
   assert.equal((await f.call(base+'/virtual/remove',a,{id:row.id,revision:current.revision})).status,200);
 });
+
+test('guest transfer previews, binds confirmation to session, preserves dates and is idempotent',async t=>{
+  const f=await setup(t),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const backup={version:3,name:'Browser A',watchlist:[{symbol:'INFY'}],holdings:[holding],
+    preferences:{displayName:'Browser A',riskLevel:'MODERATE',capital:'10000'},
+    paper:[{id,symbol:'INFY',quantity:'2',entryPrice:'100.25',exitPrice:'110',openedAt:'2026-12-01T00:00:00.000Z',closedAt:'2026-12-02T00:00:00.000Z'}],
+    virtual:[{id,name:'Learning',positions:[holding],observations:[{date:'2026-12-15',value:'9000'}]}]};
+  const url=base+'/guest-import/';
+  const preview=await (await f.call(url+'preview',a,{backup})).json();
+  assert.equal(preview.state,'ready');
+  assert.equal(preview.summary.acquisitionCost,'8641.50000000');
+  assert.equal((await (await f.call(base,a)).json()).holdings.length,0);
+  assert.equal((await f.call(url+'confirm',b,{backup,digest:preview.digest})).status,409);
+  assert.equal((await f.call(url+'confirm',a,{backup:{...backup,name:'Changed'},digest:preview.digest})).status,409);
+  assert.equal((await f.call(url+'preview',a,{backup:{...backup,user_id:f.users[1].id}})).status,400);
+  assert.equal((await f.call(url+'preview',a,{backup:{...backup,paper:[{...backup.paper[0],closedAt:'bad'}]}})).status,400);
+  assert.equal((await (await f.call(url+'confirm',a,{backup,digest:preview.digest})).json()).state,'imported');
+  assert.equal((await (await f.call(url+'confirm',a,{backup,digest:preview.digest})).json()).state,'already_imported');
+  assert.equal((await (await f.call(base,a)).json()).holdings.length,1);
+  const paper=await (await f.call(base+'/paper',a)).json();
+  const {revision:_,...record}=paper.rows[0];
+  assert.deepEqual(record,backup.paper[0]);
+  assert.equal((await (await f.call(base+'/virtual',a)).json()).rows.length,1);
+  assert.equal((await (await f.call(base,b)).json()).holdings.length,0);
+  assert.equal((await f.call(base+'/holdings/add',b,holding)).status,200);
+  assert.equal((await (await f.call(url+'preview',b,{backup})).json()).state,'conflict');
+  assert.equal((await (await f.call(base,b)).json()).holdings.length,1);
+});

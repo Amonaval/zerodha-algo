@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import BrokerConnection from './BrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
 import ScopedPreferences from './ScopedPreferences';
+import GuestImport from './GuestImport';
 import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -44,6 +45,7 @@ const Settings = ({browser=false,verified=false}) => {
       <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
       {!verified&&<BrowserProfiles active={browser} />}
+      {verified&&<GuestImport/>}
       {(browser||verified)&&<><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Strategy library, notifications and broker integration for this identity are pending scoped parity.</Alert></>}
       {!browser&&!verified&&<><BrokerConnection />
       <MarketDataSettings />
