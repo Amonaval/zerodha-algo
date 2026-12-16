@@ -282,3 +282,6 @@ QA02S path triage and Node22 candidate ab41b93; no lock changes. MU01A early run
 QA02S: Node22 baseline green, targeted npm candidate 49553550163 green; exact reviewed candidate lockfiles promoted, residual high/critical findings open, full CI pending.
 
 TECH00 — documentation/decision milestone: Node26 primary/24 fallback, CRA->Vite, Express5, React/MUI supported upgrades, router spike, TanStack Query and modern tests/security before MU01B. Root architecture and developer guide added; current runtime unchanged. Baseline 7576375: CI [49554165652](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165652) green on Node22.23.5/npm10.9.9; both npm ci, syntax, backend 21/21, frontend 4/4, strict CRA build. [Audit 49554165775](https://github.com/Amonaval/zerodha-algo/actions/runs/49554165775) root full 21/prod 19 (3 critical,9 high prod); client full 97/prod 6 (0 critical,3 high prod). No browser/host/container acceptance.
+
+## M2 — named virtual portfolio backend source
+156a459 application CI 49788432929 and both security workflows green. Added bounded independent virtual baskets and manual valuation observations, revision-bound owner CRUD, strict app/SQL validation, synthetic A/B regression and PostgreSQL RLS tests. No new dependencies or applied migration. Browser/Portfolio integration next; not M2 closure.

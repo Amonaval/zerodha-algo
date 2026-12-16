@@ -28,7 +28,7 @@ function createWorkspaceFixture() {
     if (!users.some(u => u.id === subject && u.token === token)) throw fail('authentication_required', 401);
     if (!state.has(subject)) state.set(subject, { holdings: [], watchlist: [] });
     const data = state.get(subject);
-    if(!personal.has(subject))personal.set(subject,{profile:null,paper:[]});
+    if(!personal.has(subject))personal.set(subject,{profile:null,paper:[],virtual:[]});
     const saved=personal.get(subject);
     const match = (list,symbol,revision) => {
       const index = list.findIndex(x => x.symbol === symbol && x.revision === revision);
@@ -37,6 +37,9 @@ function createWorkspaceFixture() {
     };
     return {
       read: async () => structuredClone(data),
+      readVirtual:async()=>structuredClone(saved.virtual),
+      saveVirtual:async(value,old)=>{const index=saved.virtual.findIndex(row=>row.id===value.id);if(old===null){if(index!==-1)throw fail('conflict',409);if(saved.virtual.length>=10)throw fail('capacity',409);saved.virtual.push({...value,revision:randomUUID()});}else{if(index===-1||saved.virtual[index].revision!==old)throw fail('conflict',409);saved.virtual[index]={...value,revision:randomUUID()};}},
+      removeVirtual:async(id,old)=>{const index=saved.virtual.findIndex(row=>row.id===id&&row.revision===old);if(index===-1)throw fail('conflict',409);saved.virtual.splice(index,1);},
       readPreferences:async()=>structuredClone(saved.profile),
       savePreferences:async(value,old)=>{if((saved.profile?.revision??null)!==old)throw fail('conflict',409);saved.profile={...value,revision:randomUUID()};},
       readPaper:async()=>structuredClone(saved.paper),

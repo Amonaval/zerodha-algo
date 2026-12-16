@@ -192,3 +192,22 @@ test('preferences and manual paper trades persist by verified subject, not view 
   assert.equal((await (await f.call(base+'/preferences',again)).json()).profile.displayName,'Family');
   assert.equal((await (await f.call(base+'/paper',again)).json()).rows[0].exitPrice,'110.25');
 });
+
+test('named virtual portfolios and manual observations isolate owners and require revision',async t=>{
+  const f=await setup(t),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const portfolio={id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Learning',positions:[{symbol:'INFY',quantity:'3',avgPrice:'100.25'}],observations:[{date:'2026-12-15',value:'320.25'}]};
+  const save={portfolio,revision:null};
+  assert.equal((await f.call(base+'/virtual/save',a,save)).status,200);
+  assert.equal((await f.call(base+'/virtual/save',a,save)).status,409);
+  const row=(await (await f.call(base+'/virtual',a)).json()).rows[0];
+  assert.deepEqual(await (await f.call(base+'/virtual',b)).json(),{rows:[]});
+  assert.equal((await f.call(base+'/virtual/save',b,{portfolio,revision:row.revision})).status,409);
+  assert.equal((await f.call(base+'/virtual/remove',b,{id:row.id,revision:row.revision})).status,409);
+  assert.equal((await f.call(base+'/virtual/save',a,{portfolio:{...portfolio,observations:[{date:'2026-02-30',value:'1'}]},revision:row.revision})).status,400);
+  assert.equal((await f.call(base+'/virtual/save',a,{portfolio:{...portfolio,positions:[...portfolio.positions,...portfolio.positions]},revision:row.revision})).status,400);
+  assert.equal((await f.call(base+'/virtual/save',a,{portfolio:{...portfolio,name:'Updated'},revision:row.revision})).status,200);
+  assert.equal((await f.call(base+'/virtual/remove',a,{id:row.id,revision:row.revision})).status,409);
+  const current=(await (await f.call(base+'/virtual',a)).json()).rows[0];
+  assert.equal(current.name,'Updated');
+  assert.equal((await f.call(base+'/virtual/remove',a,{id:row.id,revision:current.revision})).status,200);
+});

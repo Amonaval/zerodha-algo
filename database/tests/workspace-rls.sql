@@ -17,6 +17,7 @@ grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');
 \ir ../schema/mu02_workspace.sql
 \ir ../schema/m2_personal.sql
+\ir ../schema/m2_virtual.sql
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
@@ -139,5 +140,44 @@ do $$ begin
   begin
     perform 1 from public.es_paper_trades; raise exception 'anon grant';
   exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+insert into public.es_virtual_portfolios(user_id,id,slot,name,positions,observations) values
+ ('11111111-1111-4111-8111-111111111111','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,'Learning','[{"symbol":"INFY","quantity":"3","avgPrice":"100.25"}]','[{"date":"2026-12-15","value":"320.25"}]');
+do $$ begin
+  begin
+    update public.es_virtual_portfolios set positions='[{"symbol":"INFY","quantity":"3","avgPrice":"100.25","token":"x"}]';
+    raise exception 'extra field allowed';
+  exception when check_violation then null; end;
+  begin
+    update public.es_virtual_portfolios set observations='[{"date":"2026-02-30","value":"1"}]';
+    raise exception 'invalid date allowed';
+  exception when check_violation then null; end;
+  begin
+    update public.es_virtual_portfolios set positions='[{"symbol":"INFY","quantity":"3","avgPrice":"1"},{"symbol":"INFY","quantity":"2","avgPrice":"1"}]';
+    raise exception 'duplicate position allowed';
+  exception when check_violation then null; end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
+do $$ declare n integer; begin
+  if exists(select 1 from public.es_virtual_portfolios) then raise exception 'B reads A virtual'; end if;
+  update public.es_virtual_portfolios set name='B'; get diagnostics n=row_count;
+  if n<>0 then raise exception 'B updates A'; end if;
+  delete from public.es_virtual_portfolios; get diagnostics n=row_count;
+  if n<>0 then raise exception 'B deletes A'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":true}',true);
+do $$ begin
+  if exists(select 1 from public.es_virtual_portfolios) then raise exception 'anonymous JWT reads virtual'; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin perform 1 from public.es_virtual_portfolios;raise exception 'anon grant';
+  exception when insufficient_privilege then null;end;
 end $$;
 rollback;
