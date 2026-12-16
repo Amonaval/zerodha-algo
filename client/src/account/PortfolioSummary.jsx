@@ -26,7 +26,7 @@ export default function PortfolioSummary({holdings,watchlist,market,embedded=fal
           {summary.rows.slice(0,10).map(row=>{const weight=allocation(row.cost,summary.total);return <TableRow key={row.symbol}><TableCell>{row.symbol}</TableCell><TableCell align="right">{rupees(row.cost)}</TableCell><TableCell><Stack spacing={.5}><Typography variant="body2">{percent(weight)}</Typography><LinearProgress variant="determinate" value={weight} aria-label={row.symbol+' acquisition cost allocation'}/></Stack></TableCell></TableRow>;})}
         </TableBody></Table></TableContainer>
         </>}
-        <Typography variant="body2">{summary.untracked.length} of {summary.rows.length} holdings not on My Stocks. Use Track in the holdings table to follow them.</Typography>
+        <Typography variant="body2">{summary.untracked.length} of {summary.rows.length} holdings not on My Stocks. {embedded?'Track from Today or add them in My Stocks.':'Use Track in the holdings table to follow them.'}</Typography>
       </>}
       {!summary.rows.length&&<Typography color="text.secondary">Add holdings to see your recorded cost and concentration.</Typography>}
     </>}

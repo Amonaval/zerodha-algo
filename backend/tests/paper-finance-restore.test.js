@@ -10,7 +10,7 @@ function isolated(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const dir of ['backend/services', 'backend/utils', 'backend/config', 'profiles/a', 'profiles/b', 'node_modules/kiteconnect'])
     fs.mkdirSync(path.join(root, dir), { recursive: true });
-  for (const file of ['services/paper-portfolio.service.js', 'services/portfolio-intelligence.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'utils/data-mode.js', 'utils/market-state.js', 'config/kite.config.js', 'config/sector-mapping.js'])
+  for (const file of ['services/paper-portfolio.service.js', 'services/portfolio-intelligence.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'utils/data-mode.js', 'utils/market-state.js', 'utils/portfolio-returns.js', 'config/kite.config.js', 'config/sector-mapping.js'])
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, 'backend', file));
   const put = (file, value) => fs.writeFileSync(path.join(root, file), value);
   put('node_modules/kiteconnect/index.js', 'exports.KiteConnect=class {constructor(){throw Error("Fixture broker disabled")}};');
@@ -163,4 +163,22 @@ test('holding writes reject mode changes, preserve corrupt bytes and enforce cap
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal(results.filter(r=>r.status==='rejected'&&r.reason.status===400).length,1);
   assert.equal(holdings.getHoldings('a').length,50);
+});
+
+test('legacy portfolio leaves missing or mismatched marks unknown instead of using acquisition cost',async t=>{
+  const {holdings,snapshot}=isolated(t);
+  await holdings.upsertHolding('a','TEST',2,100);
+  await holdings.upsertHolding('a','OTHER',1,50);
+  snapshot.getLatest=()=>({symbols:{TEST:{symbol:'TEST',price:110,candleDate:'2026-12-15'},OTHER:{symbol:'OTHER',price:60,candleDate:'2026-12-14'}}});
+  const partial=await holdings.analyze('a');
+  assert.equal(partial.summary.pricedHoldings,1);
+  assert.equal(partial.summary.portfolioValue,null);
+  assert.equal(partial.summary.totalPnL,null);
+  assert.equal(partial.holdings.find(row=>row.symbol==='OTHER').currentPrice,null);
+  assert.equal(partial.holdings.find(row=>row.symbol==='OTHER').pnlAbs,null);
+  assert.deepEqual(partial.sectors,[]);
+  snapshot.getLatest=()=>({symbols:{TEST:{symbol:'TEST',price:110,candleDate:'2026-12-15'},OTHER:{symbol:'OTHER',price:60,candleDate:'2026-12-15'}}});
+  const complete=await holdings.analyze('a');
+  assert.equal(complete.summary.portfolioValue,280);
+  assert.equal(complete.summary.totalPnL,30);
 });
