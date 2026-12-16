@@ -19,6 +19,7 @@ import {
   BarChart, Bar, Cell
 } from 'recharts';
 import apiService from '../../services/api.service';
+import ScopedBacktest from './ScopedBacktest';
 
 const SYMBOLS = ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK', 'SBIN', 'WIPRO', 'LT', 'BAJFINANCE', 'ADANIENT'];
 
@@ -135,8 +136,6 @@ function TradeTable({ trades = [] }) {
     </TableContainer>
   );
 }
-
-import ScopedBacktest from './ScopedBacktest';
 
 export default function Backtest({scoped=false}){return scoped?<ScopedBacktest/>:<LegacyBacktest/>;}
 
