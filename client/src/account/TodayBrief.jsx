@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
-import { buildToday } from './todayBrief';
-import {buildPulse,signedPct} from './marketPulse';
-import BriefReview from './BriefReview';
-import MarketPulse from './MarketPulse';
-import Attention from './Attention';
-import CompanyEvents from './CompanyEvents';
+import { buildToday } from './todayBriefModel.js';
+import {buildPulse,signedPct} from './marketPulseMath.js';
+import BriefReview from './BriefReview.jsx';
+import MarketPulse from './MarketPulse.jsx';
+import Attention from './Attention.jsx';
+import CompanyEvents from './CompanyEvents.jsx';
 
 const filters=[['all','All stocks'],['owned','Holdings only'],['untracked','Not followed'],['watch','Watchlist only']];
 const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:'Saved holding (source unknown)',watchlist:'Saved watchlist'};

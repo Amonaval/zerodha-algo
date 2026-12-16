@@ -1,6 +1,6 @@
 import { render,screen,within,fireEvent } from '@testing-library/react';
 import { describe,it,expect,vi } from 'vitest';
-import TodayBrief from './TodayBrief';
+import TodayBrief from './TodayBrief.jsx';
 const holding=(symbol,quantity='1',avgPrice='10')=>({symbol,quantity,avgPrice,source:'manual'});
 describe('Today briefing',()=>{
   it('shows truthful coverage, filters and explicit tracking action',()=>{

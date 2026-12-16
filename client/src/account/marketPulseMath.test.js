@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
-import {buildPulse,signedMoney,signedPct} from './marketPulse';
-import {buildToday} from './todayBrief';
+import {buildPulse,signedMoney,signedPct} from './marketPulseMath.js';
+import {buildToday} from './todayBriefModel.js';
 const holdings=[{symbol:'INFY',quantity:'7',avgPrice:'1234.50',source:'manual'},{symbol:'TCS',quantity:'2',avgPrice:'1000',source:'csv'}];
 const stock=(symbol,close,previousClose,comparable=true)=>({symbol,close,previousClose,comparable});
 const market={stale:false,stocks:[stock('INFY','1200','1250'),stock('TCS','1050','1000')],indices:[]};
@@ -8,6 +8,7 @@ describe('daily pulse',()=>{
   it('uses exact saved quantities and close pairs, not cost',()=>{
     const result=buildPulse(holdings,buildToday(holdings,[]),market);
     expect(result.covered).toBe(2);
+    expect(result.contributions.map(row=>[row.symbol,signedMoney(row.change)])).toEqual([['TCS','+₹100.00'],['INFY','−₹350.00']]);
     expect(result.value).toBe(1050000000000n);
     expect(signedMoney(result.change)).toBe('−₹250.00');
     expect(signedPct(result.returnPct)).toBe('-2.33%');

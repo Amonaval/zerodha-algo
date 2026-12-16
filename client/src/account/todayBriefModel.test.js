@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { buildToday } from './todayBrief';
+import { buildToday } from './todayBriefModel.js';
 const h=(symbol,quantity='1',avgPrice='1',source='manual')=>({symbol,quantity,avgPrice,source});
 describe('personal Today from saved records only',()=>{
   it('deduplicates the union, ranks holdings by exact acquisition cost and separates watch-only',()=>{

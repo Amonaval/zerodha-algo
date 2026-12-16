@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allocation, rupees, summarizePortfolio } from './portfolioSummary';
+import { allocation, rupees, summarizePortfolio } from './portfolioCostMath.js';
 const holding=(symbol,quantity,avgPrice)=>({symbol,quantity,avgPrice,source:'manual'});
 describe('exact workspace acquisition-cost analytics',()=>{
   it('sums cost before rounding and sorts largest cost first',()=>{

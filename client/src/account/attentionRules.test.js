@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {buildAttention} from './attention';
+import {buildAttention} from './attentionRules.js';
 const row=(symbol,close,previous,volume,averageVolume20,owned=true)=>({symbol,close:BigInt(close),previous:BigInt(previous),changePct:(close-previous)/previous*100,volume,averageVolume20,owned});
 describe('descriptive material observations',()=>{
  it('uses exact thresholds and prioritizes dual observations, then owned stocks',()=>{

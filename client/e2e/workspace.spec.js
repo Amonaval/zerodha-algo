@@ -35,6 +35,10 @@ test('workspace onboarding, CSV confirmation, account switching and retained syn
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('listitem').first()).toContainText('INFY');
   await expect(today.getByText('3 / 3',{exact:true})).toBeVisible();
+  const marketPulse=today.getByRole('region',{name:'Daily market and portfolio pulse'});
+  await expect(marketPulse.getByText('Largest impact among comparable holdings',{exact:true})).toBeVisible();
+  await expect(marketPulse.getByText('−₹350.00',{exact:true})).toBeVisible();
+  await expect(marketPulse.getByText('+₹100.00',{exact:true})).toBeVisible();
   const attention=today.getByRole('region',{name:'What matters today'});
   await expect(attention.getByText('INFY',{exact:true})).toBeVisible();
   await expect(attention.getByText(/2.5× the previous 20-session average/)).toBeVisible();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
-import { buildAttention } from './attention';
-import { signedPct } from './marketPulse';
+import { buildAttention } from './attentionRules.js';
+import { signedPct } from './marketPulseMath.js';
 
 export default function Attention({pulse}){
   const [expanded,setExpanded]=useState(false);

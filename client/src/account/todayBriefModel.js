@@ -1,4 +1,4 @@
-import { allocation, summarizePortfolio } from './portfolioSummary';
+import { allocation, summarizePortfolio } from './portfolioCostMath.js';
 
 // The private account briefing has no market-observation source yet.
 // Priorities describe the saved portfolio, never market events or trade signals.

@@ -90,6 +90,24 @@ jobs:
       - if: always()
         run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
 
+  windows-client:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --prefix client --engine-strict
+      - run: npm run build --prefix client
+      - run: npm test --prefix client
+      - if: always()
+        run: git diff --exit-code -- client/package.json client/package-lock.json
+
   workspace-rls:
     runs-on: ubuntu-latest
     timeout-minutes: 5

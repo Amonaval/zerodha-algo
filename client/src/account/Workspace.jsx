@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { APP_NAME } from '../design-system/brand';
-import BrokerPreview from './BrokerPreview';
-import PortfolioSummary from './PortfolioSummary';
-import AdminPreview from './AdminPreview';
-import TodayBrief from './TodayBrief';
+import BrokerPreview from './BrokerPreview.jsx';
+import PortfolioSummary from './PortfolioSummary.jsx';
+import AdminPreview from './AdminPreview.jsx';
+import TodayBrief from './TodayBrief.jsx';
 
 const emptyHolding = { symbol:'', quantity:'', avgPrice:'' };
 const issueText = {

@@ -1,5 +1,5 @@
 import { Alert, Box, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
-import { allocation, rupees, summarizePortfolio } from './portfolioSummary';
+import { allocation, rupees, summarizePortfolio } from './portfolioCostMath.js';
 
 const percent = value => value===null?'—':value.toFixed(2)+'%';
 export default function PortfolioSummary({holdings,watchlist,market}) {
