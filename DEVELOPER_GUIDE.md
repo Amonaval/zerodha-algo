@@ -68,7 +68,7 @@ flowchart LR
   E -->|Yes| F[Sync living docs and coherent commit]
   F --> G[Verify remote HEAD and update next mission]
 ```
-Do not merge main or deploy without approval. Keep feature branch intact. Update architecture/decisions/module index, product state/backlog/next, user guide, roadmap/implementation log, and handover whenever affected. Include validation, guide, playground where applicable, feature flag/launch controls, change notes and known risks. New session usually after 3–5 coherent missions or sooner for context/security boundaries. Preserve historical notes; current status and next mission win.
+Do not merge main or deploy without approval. Keep feature branch intact. Update architecture/decisions/module index, product state/backlog/next, user guide, roadmap/implementation log, and handover whenever affected. Include validation, guide, playground where applicable, feature flag/launch controls, change notes and known risks. New session after 3–4 bounded missions by founder preference, or sooner if a gate or context/security boundary warrants it. Preserve historical notes; current status and next mission win.
 ## Troubleshooting
 - Startup: inspect health and sanitized boot logs; Mongo optional and bounded; never delete profile auth files or secrets.
 - Broker unavailable: npm run broker:check and .plans/DS09_BROKER_SETUP.md; optional owner read-only connector. Do not share API keys or alter existing token files.
@@ -79,9 +79,9 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 ## Browser quality gate (TECH05A)
 After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.
 
-## Current transitional local development (not final product architecture)
+## Current common-identity local development (M1.1 source)
 
-Stop old processes on 3000/5000. From repository root run `npm run dev:all` (or `npm run dev:account`, now an alias). Open http://127.0.0.1:3000/ or http://localhost:3000/ for the original dashboard. Guest/profile access requires no Supabase or broker configuration. My account in the sidebar, or the verified-account link on sign-in, currently opens /account. This is a transitional harness; M1.1 will land verified users in the original dashboard, not this separate workspace. See the master roadmap. If account settings are in a separate existing private file, PowerShell:
+Stop old processes on 3000/5000. From repository root run `npm run dev:all` (or `npm run dev:account`, now an alias). Open http://127.0.0.1:3000/ or http://localhost:3000/ for the original dashboard. Guest/profile access requires no Supabase or broker configuration. My account in the sidebar, or the verified-account link on sign-in, opens account entry. Successful verification returns to the original Today route; signed-in /account shows identity settings, not a replacement dashboard. Until scoped adapters are verified, account data pages show explicit unavailable states. Use sign-out, then Back to guest or local profile access to return to existing local data without linking identities. See the master roadmap. If account settings are in a separate existing private file, PowerShell:
 
 ```powershell
 $env:DOTENV_CONFIG_PATH = "D:/path/to/account.env"

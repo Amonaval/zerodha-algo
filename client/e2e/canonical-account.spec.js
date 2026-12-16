@@ -24,7 +24,10 @@ test('guest and verified A/B share original navigation without legacy data leaka
     if (path.startsWith('/api/') && !path.startsWith('/api/account/')) legacyReads.push(path);
   });
   page.on('websocket', socket => sockets.push(socket.url()));
+  const verifiedResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account/email/verify' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Verify code' }).click();
+  expect((await verifiedResponse).status(), 'synthetic email verification status').toBe(200);
+  expect(await (await verifiedResponse).json()).toMatchObject({ verified: true });
   await expect(page).toHaveURL(origin + '/');
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   const identityA = await (await context.request.get(origin + '/api/account/identity')).json();
@@ -45,12 +48,16 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByLabel(/^Email address\s*\*?$/).fill('bob@example.invalid');
   await page.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
+  const passwordResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/account/password' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  expect((await passwordResponse).status(), 'synthetic password verification status').toBe(200);
   await expect(page).toHaveURL(origin + '/');
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   const identityB = await (await context.request.get(origin + '/api/account/identity')).json();
   expect(identityB.kind).toBe('verified');
   expect(identityB.sessionKey).not.toBe(identityA.sessionKey);
+  expect(legacyReads).toEqual([]);
+  expect(sockets.filter(url => url.includes('socket.io'))).toEqual([]);
   await expect(second.getByRole('heading', { name: 'My Stocks', exact: true })).toBeVisible();
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);

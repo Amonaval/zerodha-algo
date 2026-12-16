@@ -7,9 +7,9 @@ import Workspace from './Workspace';
 export default function Account({ api = accountApi, renderWorkspace = null, onVerified = null, onSignedOut = null, inline=false }) {
   const [config, setConfig] = useState(null);
   const [workspaceSession, setWorkspaceSession] = useState(null);
-  const acceptSession = useCallback(result => {
+  const acceptSession = useCallback(async result => {
     setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null);
-    if (result.verified === true) onVerified?.();
+    if (result.verified === true && onVerified) await onVerified();
   }, [onVerified]);
   const onSessionLost = useCallback(() => { setWorkspaceSession(null); setStatus('unavailable'); setNotice('Your account session changed. Sign in again.'); }, []);
   const [status, setStatus] = useState('loading');
@@ -31,7 +31,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
         if (!cfg.configured) { setStatus('disabled'); return; }
         try {
           const session = await api.session();
-          if (active) { acceptSession(session); setStatus(session.verified === true ? 'verified' : 'unavailable'); }
+          if (active) { await acceptSession(session); if (active) setStatus(session.verified === true ? 'verified' : 'unavailable'); }
         } catch (error) {
           if (active) setStatus(error.message === 'signed_out' ? 'entry' : 'unavailable');
         }
@@ -70,7 +70,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
       } else {
         const result = await api.verify(code);
         if (result.verified !== true) throw new Error('unverified');
-        acceptSession(result);
+        await acceptSession(result);
         notifySessionChanged();
         setStatus('verified'); setCode(''); setEmail(''); setSent(false); setRegistering(false);
       }
@@ -82,7 +82,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
       try {
         const result = await api.password(passwordEmail, password);
         if (result.verified !== true) throw new Error('unverified');
-        acceptSession(result);
+        await acceptSession(result);
         notifySessionChanged();
         setStatus('verified'); setPasswordEmail(''); setEmail(''); setCode(''); setSent(false);
       } finally { setPassword(''); }

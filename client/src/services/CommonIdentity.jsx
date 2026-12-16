@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Container, CssBaseline, ThemeProvider } from '@mui/material';
 import { accountApi } from '../account/api';
 import Account from '../account/Account';
@@ -6,7 +6,7 @@ import { createAlgoTheme } from '../design-system/theme';
 import { StatePanel } from '../design-system/components';
 import { invalidateActiveRequests } from './activeProfile';
 import socketService from './socket.service';
-import { IDENTITY_MARKER, hasAccountMarker, markAccountTransition, allowLocalEntry } from './identityMarker';
+import { IDENTITY_MARKER, hasAccountMarker, markAccountTransition, recordVerifiedSession, allowLocalEntry } from './identityMarker';
 
 // Only the server's verified identity response authorizes account mode.
 // A local marker can prohibit fallback but cannot establish a verified identity.
@@ -27,11 +27,6 @@ export async function resolveIdentity(api = accountApi) {
 function stopLegacy() {
   invalidateActiveRequests();
   socketService.disconnect();
-}
-function enterAccount() {
-  stopLegacy();
-  markAccountTransition();
-  window.location.replace('/');
 }
 function accountSignedOut() {
   stopLegacy();
@@ -54,15 +49,36 @@ export async function signOutAccount() {
 // query cache or component mounts during verification or account entry.
 export default function CommonIdentity({ renderApp }) {
   const [identity, setIdentity] = useState({ kind: 'checking' });
+  const enterAccount = useCallback(async () => {
+    stopLegacy();
+    // Recheck the HttpOnly cookie via the server before mounting any shell.
+    const result = await resolveIdentity();
+    if (result.kind !== 'verified') {
+      if (!hasAccountMarker()) markAccountTransition();
+      setIdentity({ kind: 'entry' });
+      throw new Error('Session could not be restored');
+    }
+    await recordVerifiedSession(result.sessionKey);
+    // The parent owns entry/navigation. BrowserRouter is mounted only after
+    // the original Today URL and verified state have both been established.
+    window.history.replaceState(null, '', '/');
+    setIdentity(result);
+  }, []);
   useEffect(() => {
     let active = true;
-    resolveIdentity().then(result => {
+    resolveIdentity().then(async result => {
       if (!active) return;
       if (result.kind === 'verified' || result.kind === 'entry') {
         stopLegacy();
-        if (!hasAccountMarker()) markAccountTransition();
+        try {
+          if (result.kind === 'verified') await recordVerifiedSession(result.sessionKey);
+          else if (!hasAccountMarker()) markAccountTransition();
+        } catch {
+          if (active) setIdentity({ kind: 'unavailable' });
+          return;
+        }
       }
-      setIdentity(result);
+      if (active) setIdentity(result);
     });
     const changed = event => {
       if (event.key === null || event.key === IDENTITY_MARKER) {
@@ -89,7 +105,7 @@ export default function CommonIdentity({ renderApp }) {
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', focus); };
   }, [identity]);
   if (identity.kind === 'verified') return renderApp(identity);
-  if (identity.kind === 'local' && window.location.pathname !== '/account') return renderApp(identity);
+  if (identity.kind === 'local' && window.location.pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
   const theme = createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');
   return <ThemeProvider theme={theme}><CssBaseline /><Container maxWidth="md" sx={{ pt: 4, pb: 4 }}>
     {identity.kind === 'checking' ? <StatePanel kind="loading" title="Checking access…" /> :

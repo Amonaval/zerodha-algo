@@ -67,3 +67,18 @@ it('registration requests email verification and never requires broker setup',as
   await user.click(screen.getByRole('button',{name:'Verify code'}));
   expect(await screen.findByText('Your account has been verified.')).toBeTruthy();
 });
+
+
+it('delegates verified sign-in to the canonical entry controller instead of mounting Workspace', async () => {
+  const api = { config: async () => ({ configured: true, password: true }), session: signedOut,
+    password: vi.fn(async () => ({ verified: true, storageReady: true, workspaceSession: 'fixture-view' })) };
+  const onVerified = vi.fn(async () => {});
+  render(<Account api={api} onVerified={onVerified} />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(/Email address/), 'test@example.invalid');
+  await user.type(screen.getByLabelText(/Password/), 'fixture-password');
+  await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  expect(await screen.findByText('Your account has been verified.')).toBeTruthy();
+  expect(onVerified).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText('Watchlist symbol')).toBeNull();
+});
