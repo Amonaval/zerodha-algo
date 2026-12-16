@@ -2,7 +2,7 @@ import { useEffect,useRef,useState } from 'react';
 import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
-export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false}) {
+export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const [holdings,setHoldings]=useState(null);
@@ -43,6 +43,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
     {!status&&<Alert severity="warning">Broker status missing from workspace response. Restart the latest account backend and rebuild the client.</Alert>}
     {error&&<Alert severity="warning">{error}</Alert>}
     {status&&!status.available&&<Alert severity={status.state==='unavailable'?'warning':'info'}>{
+      status.reason==='guest_disabled'?'Guest broker consent is not enabled for this application. Manual holdings and CSV remain independent; no broker credentials are required.':
       status.reason==='personal_disabled'?'Zerodha is optional and is not enabled for this application. You can add holdings manually or import CSV; no personal API keys are required.':
       status.reason==='owner_not_enabled'?'This optional personal broker test is not enabled for this account. All other account features remain available.':
       status.reason==='other_login_active'?'A different login session already holds the personal connection. Disconnect it or restart the local preview.':
@@ -55,7 +56,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
       <Typography fontWeight={600}>{status.synthetic?(status.state==='connected'?'Demo broker connected':'Demo broker disconnected'):(status.state==='connected'?'Zerodha connected':'Zerodha disconnected')}</Typography>
       {status.state!=='connected'?<Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||busy} onClick={()=>void run('start',result=>{
         const url=new URL(result.redirect,window.location.origin);
-        const allowed=status.synthetic?url.origin===window.location.origin&&url.pathname==='/account/broker-preview/callback':url.origin==='https://kite.zerodha.com'&&url.pathname==='/connect/login';
+        const allowed=status.synthetic?url.origin===window.location.origin&&url.pathname===(guest?'/account/guest-broker/callback':'/account/broker-preview/callback'):url.origin==='https://kite.zerodha.com'&&url.pathname==='/connect/login';
         if(!allowed||url.username||url.password)throw new Error('invalid redirect');
         window.location.assign(url.href);
       })}>{status.synthetic?'Connect demo broker':'Connect Zerodha'}</Button>:<Stack direction="row" flexWrap="wrap" gap={1}>

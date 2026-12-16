@@ -1,0 +1,55 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createHostedAuthApp}=require('../hosted-auth/app');
+const {createWorkspaceFixture}=require('./fixtures/workspace-fixture');
+const express=require('express');
+const {createServer}=require('node:http');
+const {mountGuestBrokerDemo}=require('../broker-preview/guest-demo');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+test('guest synthetic lifecycle is cookie and profile bound, expires, and cannot access real/account data',async t=>{
+  let now=1000;
+  const app=express();
+  app.use(express.json());
+  mountGuestBrokerDemo(app,{enabled:true,now:()=>now,home:()=>'/settings'});
+  const server=createServer(app);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const root='http://127.0.0.1:'+server.address().port,base='/api/account/guest-broker/';
+  const call=(action,profile=A,cookie='',method='GET')=>fetch(root+base+action,{method,headers:{'x-browser-profile':profile,...(cookie?{cookie}:{}),...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:'{}'}:{}),redirect:'manual'});
+  const start=await call('start',A,'','POST');
+  assert.equal(start.status,200);
+  const rawCookie=start.headers.get('set-cookie');
+  assert.match(rawCookie,/HttpOnly/i);assert.match(rawCookie,/SameSite=Lax/i);
+  const cookie=rawCookie.split(';')[0],redirect=(await start.json()).redirect;
+  assert.equal(new URL(redirect,root).pathname,'/account/guest-broker/callback');
+  assert.equal((await fetch(root+redirect,{redirect:'manual'})).headers.get('location'),'/settings?broker=failed');
+  assert.equal((await call('holdings',A,'','POST')).status,409);
+  assert.equal((await fetch(root+redirect,{headers:{cookie},redirect:'manual'})).headers.get('location'),'/settings');
+  assert.equal((await fetch(root+redirect,{headers:{cookie},redirect:'manual'})).headers.get('location'),'/settings?broker=failed');
+  assert.deepEqual(await (await call('status',B,cookie)).json(),{available:true,synthetic:true,state:'disconnected'});
+  assert.equal((await call('holdings',B,cookie,'POST')).status,409);
+  assert.equal((await call('holdings',A,cookie,'POST')).status,200);
+  assert.equal((await call('status',A,cookie+'; es_account_session=invalid')).status,409);
+  assert.equal((await call('disconnect',A,cookie,'POST')).status,200);
+  assert.equal((await call('holdings',A,cookie,'POST')).status,409);
+  const second=await call('start',B,'','POST');
+  const secondCookie=second.headers.get('set-cookie').split(';')[0],secondRedirect=(await second.json()).redirect;
+  now+=15*60_000+1;
+  assert.equal((await fetch(root+secondRedirect,{headers:{cookie:secondCookie},redirect:'manual'})).headers.get('location'),'/settings?broker=failed');
+});
+test('ordinary account app guest connection defaults disabled even with a provider',async t=>{
+  const {provider,repository}=createWorkspaceFixture();
+  const server=createServer(createHostedAuthApp({provider,workspaceRepository:repository}));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const root='http://127.0.0.1:'+server.address().port;
+  const headers={host:'127.0.0.1:5000','x-browser-profile':A};
+  // Use the HTTP client to set the exact allowed Host (fetch may normalize it).
+  const {request}=require('node:http');
+  const result=await new Promise((resolve,reject)=>{
+    const req=request(root+'/api/account/guest-broker/status',{headers},res=>{let body='';res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,body:JSON.parse(body)}));});
+    req.on('error',reject);req.end();
+  });
+  assert.equal(result.status,200);
+  assert.deepEqual(result.body,{available:false,synthetic:false,state:'approval_required',reason:'guest_disabled'});
+});

@@ -28,7 +28,7 @@ if(!canonical){
     updatePassword:async(token,password)=>{const user=await provider.getUser(token);if(user.error)return user;passwords.set(user.data.user.email,password);return {data:{}};},
     revokeAll:async()=>({data:null}),
     sendEmail:async()=>({data:{}}),verifyEmail:async(email,code)=>code==='123456'?provider.signInPassword(email,'fixture-password'):{error:{status:400}}};
-  mountAccountSection(app,createHostedAuthApp({origin,devOrigin,section:true,provider:registrationProvider,workspaceRepository:repository,brokerPreview:createBrokerPreview(),marketPreview:createMarketFixture()}));
+  mountAccountSection(app,createHostedAuthApp({origin,devOrigin,section:true,guestBrokerDemo:true,provider:registrationProvider,workspaceRepository:repository,brokerPreview:createBrokerPreview(),marketPreview:createMarketFixture()}));
   app.use((req,res)=>{
     const headers={...req.headers,host:'127.0.0.1:5189'};
     delete headers.cookie;delete headers['x-workspace-session'];

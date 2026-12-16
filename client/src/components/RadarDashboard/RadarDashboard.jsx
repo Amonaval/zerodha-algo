@@ -16,13 +16,56 @@ import {
   Button,
   Card,
   CardContent,
-  Tooltip
+  Tooltip, Alert, TextField, Stack
 } from '@mui/material';
 import { TrendingUp, Radar as RadarIcon, Settings } from '@mui/icons-material';
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
+import {usePrivateQuery} from '../../services/PrivateQueryProvider';
+import {readScopedResearch} from '../../services/scopedResearch';
+import {reviewDepthSnapshot} from '../../services/scopedRadar';
 
-export default function RadarDashboard() {
+function ScopedRadar(){
+  const query=usePrivateQuery('research-observations',{},readScopedResearch);
+  const [csv,setCsv]=useState('');
+  const [threshold,setThreshold]=useState(30);
+  const [label,setLabel]=useState('');
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState(false);
+  const universe=query.data?.brief.rows.map(row=>row.symbol)||[];
+  function run(event){
+    event.preventDefault();setResult(null);setError(false);
+    try{setResult({source:label.trim(),data:reviewDepthSnapshot({csv,universe,threshold}),key:universe.join(',')});}
+    catch{setError(true);}
+  }
+  const visible=result&&result.key===universe.join(',')&&!query.isError?result:null;
+  return <Box>
+    <PageHeader title="Order flow radar" description="Review explicitly supplied order-book depth totals for saved stocks."/>
+    <Alert severity="info" sx={{mb:2}}>No live order-book feed is connected. This is an offline review of a supplied snapshot, not a real-time scan or a trading signal. Source, timestamp and depth coverage are user assertions; no momentum score is inferred.</Alert>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Saved universe unavailable.</Alert>:!query.data?<Typography>Loading saved universe…</Typography>:<Paper variant="outlined" sx={{p:2,mb:2}}>
+      <Stack component="form" spacing={2} onSubmit={run}>
+        <Typography>{universe.length} distinct saved stocks</Typography>
+        <TextField label="Snapshot source and timestamp" required value={label} onChange={e=>{setLabel(e.target.value);setResult(null);}} slotProps={{htmlInput:{maxLength:120}}}/>
+        <TextField label="Order-book depth CSV" multiline minRows={4} maxRows={10} value={csv} onChange={e=>{setCsv(e.target.value);setResult(null);}} slotProps={{htmlInput:{maxLength:60000}}}/>
+        <Typography variant="caption">Header: symbol,buyQty,sellQty. Supply one row per NSE instrument from the same snapshot and equivalent book depth. Zero-total or missing rows are not evaluated.</Typography>
+        <Typography>Buyer imbalance threshold: {threshold}%</Typography>
+        <Slider aria-label="Buyer imbalance threshold" value={threshold} min={10} max={70} step={1} onChange={(_,value)=>{setThreshold(value);setResult(null);}}/>
+        <Button type="submit" variant="contained" disabled={!label.trim()||!csv.trim()||query.isFetching}>Review supplied snapshot</Button>
+        {error&&<Alert severity="warning">Check the CSV header, unique symbols and whole nonnegative quantities (maximum 500 rows).</Alert>}
+      </Stack>
+    </Paper>}
+    {visible&&<Paper variant="outlined" sx={{p:2}}>
+      <Typography variant="h6">Snapshot review</Typography>
+      <Typography variant="body2">{visible.source} · User supplied, not verified</Typography>
+      <Typography variant="body2">Evaluated {visible.data.covered} / {visible.data.total} saved stocks.</Typography>
+      {visible.data.rows.length?<TableContainer><Table size="small" aria-label="Supplied order-book matches"><TableHead><TableRow>{['Symbol','Buy quantity','Sell quantity','Imbalance'].map(label=><TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead><TableBody>{visible.data.rows.map(row=><TableRow key={row.symbol}><TableCell>{row.symbol}</TableCell><TableCell>{row.buy}</TableCell><TableCell>{row.sell}</TableCell><TableCell>+{row.pct.toFixed(2)}%</TableCell></TableRow>)}</TableBody></Table></TableContainer>:<Typography>No threshold matches confirmed.</Typography>}
+      {visible.data.covered<visible.data.total&&<Alert severity="warning">Partial coverage. Missing stocks were not evaluated.</Alert>}
+    </Paper>}
+  </Box>;
+}
+export default function RadarDashboard({scoped=false}){return scoped?<ScopedRadar/>:<LegacyRadar/>;}
+
+function LegacyRadar() {
   const [radarStocks, setRadarStocks] = useState([]);
   const [lastUpdate, setLastUpdate] = useState(null);
   const [threshold, setThreshold] = useState(30);

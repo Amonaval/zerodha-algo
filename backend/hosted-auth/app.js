@@ -5,6 +5,7 @@ const { randomBytes, createHash } = require('node:crypto');
 const path = require('node:path');
 const { createVerifiedIdentity } = require('../middleware/verified-identity');
 const { mountWorkspaceRoutes } = require('../workspace/routes');
+const {mountGuestBrokerDemo}=require('../broker-preview/guest-demo');
 
 const random = () => randomBytes(32).toString('base64url');
 const FLOW = 'es_account_flow';
@@ -14,7 +15,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null, canonical = false, devOrigin = null, section = false } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null, canonical = false, devOrigin = null, section = false, guestBrokerDemo = false } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -55,6 +56,8 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     app.use('/api/account/workspace', express.json({ limit: '64kb' }));
   }
   app.use(express.json({ limit: '4kb' }));
+  // Synthetic guest broker is injected only by the offline fixture, never by env.
+  const guestBroker=mountGuestBrokerDemo(app,{enabled:guestBrokerDemo===true&&section,now,home:brokerHomeFor});
   const flows = new Map();
   const sessions = new Map();
   let windowStart = 0;
@@ -119,6 +122,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     const maxAge = Math.min(seconds * 1000, 60 * 60_000);
     const id = put(sessions, { token, subject: check.identity.subject, expires: now() + maxAge, viewId: random() });
     if (!id) return onFailure();
+    guestBroker.clear(req,res);
     res.cookie(SESSION, id, { ...COOKIE, maxAge });
     return onSuccess(get(sessions, id));
   }

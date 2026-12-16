@@ -358,7 +358,7 @@ function AppShell({ identity }) {
                 <Route path="/settings" element={browser?<Settings browser />:verified&&identity.storageReady?<Settings verified />:safeRoute("Profile & settings", <Settings />)} />
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
                 <Route path="/trades" element={scoped&&identity.storageReady?<TradeHistory scoped />:safeRoute("Trade history", <TradeHistory />)} />
-                <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />
+                <Route path="/radar" element={scoped&&identity.storageReady?<RadarDashboard scoped />:safeRoute("Order flow radar", <RadarDashboard />)} />
                 <Route path="/scanner" element={scoped&&identity.storageReady?<StockScanner scoped />:safeRoute("Market scanner", <StockScanner />)} />
                 <Route path="/heatmap" element={scoped&&identity.storageReady?<SectorHeatmap scoped />:safeRoute("Sector heatmap", <SectorHeatmap />)} />
                 <Route path="/alerts" element={scoped&&identity.storageReady?<AlertManager scoped />:safeRoute("Alerts", <AlertManager />)} />
