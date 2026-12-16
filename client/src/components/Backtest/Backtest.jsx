@@ -136,7 +136,11 @@ function TradeTable({ trades = [] }) {
   );
 }
 
-export default function Backtest() {
+import ScopedBacktest from './ScopedBacktest';
+
+export default function Backtest({scoped=false}){return scoped?<ScopedBacktest/>:<LegacyBacktest/>;}
+
+function LegacyBacktest() {
   const chart = useChartPalette();
   const [strategies, setStrategies] = useState([]);
   const [form, setForm] = useState({

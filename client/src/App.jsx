@@ -363,7 +363,7 @@ function AppShell({ identity }) {
                 <Route path="/heatmap" element={safeRoute("Sector heatmap", <SectorHeatmap />)} />
                 <Route path="/alerts" element={scoped&&identity.storageReady?<AlertManager scoped />:safeRoute("Alerts", <AlertManager />)} />
                 <Route path="/journal" element={scoped&&identity.storageReady?<TradeJournal scoped />:safeRoute("Trade journal", <TradeJournal />)} />
-                <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
+                <Route path="/backtest" element={scoped&&identity.storageReady?<Backtest scoped />:safeRoute("Backtesting", <Backtest />)} />
                 <Route path="/opportunities" element={scoped&&identity.storageReady?<OpportunityRanking scoped />:safeRoute("Research priority", <OpportunityRanking />)} />
                 <Route path="/portfolio" element={scoped ? (identity.storageReady?<PortfolioIntelligence scoped />:<ScopedPage title="Portfolio intelligence" />) : privateRoute(<PortfolioIntelligence />)} />
                 <Route path="/attribution" element={scoped&&identity.storageReady?<Attribution scoped />:safeRoute("Performance attribution", <Attribution />)} />

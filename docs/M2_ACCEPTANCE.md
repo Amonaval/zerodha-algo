@@ -11,3 +11,5 @@ Existing source SQL order: database/schema/mu02_workspace.sql → m2_personal.sq
 - Security, exact costs/quantities, invalid dates, capacity, revision conflicts, backup restore and original application regression all green on exact candidate HEAD. No deployment or production readiness claim.
 
 Saved rules candidate: create/edit/pause/remove alert definitions and create/edit/remove strategy drafts in original routes; reload and switch identity; backup v4 round-trip. No automatic monitoring or execution, single instrument/condition only. Full feature parity remains open.
+
+Backtest candidate: select owned price-above/below strategy draft, paste permitted daily OHLCV CSV (3–2,000 ordered unique dates, valid bounds), run twice with identical inputs, verify next-open fills, conservative gap/stop handling, cash/fees/slippage and final liquidation. Unsupported indicators and fractional quantities reject. No provider data or portfolio mutations. User-provided data provenance and corporate actions not independently verified; legacy full parity remains open.

@@ -126,6 +126,14 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByLabel('Rule threshold').fill('1200');
   await page.getByRole('button',{name:'Save strategy draft'}).click();
   await expect(page.getByRole('button',{name:'Edit Account draft'})).toBeVisible();
+  await page.goto(origin+'/backtest');
+  await expect(page.getByRole('heading',{name:'Backtesting',exact:true})).toBeVisible();
+  await page.getByRole('combobox',{name:'Backtest strategy draft'}).click();
+  await page.getByRole('option',{name:'Account draft · NSE:INFY'}).click();
+  await page.getByLabel('Daily OHLCV CSV').fill('date,open,high,low,close,volume\n2026-01-01,1200,1220,1190,1210,100\n2026-01-02,1210,1230,1205,1220,100\n2026-01-03,1220,1240,1210,1230,100');
+  await page.getByRole('button',{name:'Run local backtest'}).click();
+  await expect(page.getByText('Simulation results',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Simulated trades'}).getByRole('row',{name:/2026-01-02/})).toBeVisible();
   await page.goto(origin+'/dashboard');
   await expect(page.getByRole('heading',{name:'Trading dashboard',exact:true})).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
@@ -206,6 +214,10 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.goto(origin+'/settings');
   await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
   await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/backtest');
+  await expect(page.getByText('No saved strategy drafts. Create one in Strategy builder first.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Run local backtest'})).toBeDisabled();
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);
