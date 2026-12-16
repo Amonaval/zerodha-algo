@@ -325,3 +325,5 @@ f964ecf full CI verified: application 49837396547, dependency 49837395732, conta
 - Tests added for five overlapping cache consumers, projection isolation, failure/backoff, exact portfolio marks/partial coverage, material ranking, dated correlation and canonical fixture UI. Exact M3 candidate CI pending. No real data rights, approved trading calendar, adjusted history/corporate-action reconciliation, full legacy parity, or measured user timing claimed.
 
 - First M3 candidate 193631f: CI 49843480204 stopped at primary Linux gate (95/102 backend tests passed); isolated paper/restore harness omitted new pure portfolio-returns helper. Corrected fixture packaging and added missing/mismatched mark regression without weakening existing checks; consolidated verification re-requested.
+
+- Second M3 candidate 3ad7d29: CI 49843844193 passed 103/103 backend tests, then frontend lint detected a missing closing JSX expression brace in PortfolioIntelligence. Third candidate corrects this syntax only; exact milestone verification requested, no scope expansion.

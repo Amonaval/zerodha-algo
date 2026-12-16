@@ -134,7 +134,7 @@ export default function PortfolioIntelligence({scoped=false}) {
 
       <HoldingsEditor scoped={scoped} />
       {scoped&&<VirtualPortfolios/>}
-      {scoped&&data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>
+      {scoped&&data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
