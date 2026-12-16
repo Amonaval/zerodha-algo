@@ -5,6 +5,7 @@ const {validateEvents,projectEvents}=require('./events');
 const MAX_BYTES=2*1024*1024;
 const SYMBOL=/^[A-Z0-9&-]{1,20}$/;
 const INDEXES=new Set(['NIFTY50','NIFTYMIDCAP100','NIFTYSMALLCAP100']);
+const SECTORS=new Set(['NIFTYBANK','NIFTYIT','NIFTYAUTO','NIFTYPHARMA','NIFTYFMCG','NIFTYMETAL','NIFTYREALTY','NIFTYMEDIA','NIFTYPSUBANK','NIFTYPRIVATEBANK','NIFTYHEALTHCARE','NIFTYCONSUMERDURABLES','NIFTYOILANDGAS','NIFTYFINANCIALSERVICES']);
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 const price=v=>typeof v==='string'&&/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(v)&&Number(v)>0&&Number(v)<=100000000;
 const istDate=now=>new Date(now+19800000).toISOString().slice(0,10);
@@ -12,7 +13,7 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
   if(!raw||raw.synthetic!==synthetic||typeof raw.source!=='string'||!/^[A-Za-z0-9 ._-]{1,80}$/.test(raw.source)||
     !validDate(raw.session)||!validDate(raw.previousSession)||raw.previousSession>=raw.session||raw.session>istDate(now)||
     !validDate(raw.expectedSession)||raw.expectedSession<raw.session||raw.expectedSession>istDate(now)||
-    !Array.isArray(raw.stocks)||raw.stocks.length>5000||!Array.isArray(raw.indices)||raw.indices.length>3)throw new Error('invalid snapshot');
+    !Array.isArray(raw.stocks)||raw.stocks.length>5000||!Array.isArray(raw.indices)||raw.indices.length>3||(raw.sectors!==undefined&&(!Array.isArray(raw.sectors)||raw.sectors.length>SECTORS.size)))throw new Error('invalid snapshot');
   // A supplied session is an operator assertion, not an exchange calendar.
   // Never accept same-day completed close before 16:00 IST.
   const ist=new Date(now+19800000);
@@ -29,10 +30,12 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
     });
   };
   const stocks=sanitize(raw.stocks,s=>typeof s==='string'&&SYMBOL.test(s)),indices=sanitize(raw.indices,s=>INDEXES.has(s));
+  // Sector indices are shared observations, never inferred from personal holdings.
+  const sectors=raw.sectors===undefined?undefined:sanitize(raw.sectors,s=>SECTORS.has(s));
   // Calendar/rights are not inferred. Treat aged bundles as historical regardless of asserted session.
   const ageDays=(Date.parse(istDate(now))-Date.parse(raw.session))/86400000;
   const stale=raw.session!==raw.expectedSession||ageDays>3;
-  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices,events:validateEvents(raw.events,{synthetic,referenceDate:istDate(now)})};
+  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices,...(sectors===undefined?{}:{sectors}),events:validateEvents(raw.events,{synthetic,referenceDate:istDate(now)})};
 }
 function project(snapshot,symbols){
   const wanted=new Set(symbols);

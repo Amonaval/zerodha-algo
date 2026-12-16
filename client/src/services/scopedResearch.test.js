@@ -1,4 +1,4 @@
-import {scopedResearchModel,scanObservations,filterObservedStocks} from './scopedResearch';
+import {scopedResearchModel,scanObservations,filterObservedStocks,sectorObservations} from './scopedResearch';
 const holdings=[{symbol:'INFY',quantity:'2',avgPrice:'100'}];
 const watchlist=[{symbol:'INFY'},{symbol:'TCS'},{symbol:'WIPRO'}];
 const market={source:'Synthetic fixture',synthetic:true,session:'2026-12-15',previousSession:'2026-12-14',stale:false,indices:[],stocks:[
@@ -37,4 +37,14 @@ test('filter uses exact close bounds, excludes unowned and counts unavailable vo
   expect(filterObservedStocks(missing,{...criteria,priceMin:''}).evaluated).toBe(3);
   expect(filterObservedStocks(missing,{...criteria,priceMin:'',volumeMin:'0'}).evaluated).toBe(2);
   expect(filterObservedStocks(scopedResearchModel({holdings,watchlist,market:{...market,stale:true}}),criteria).evaluated).toBe(0);
+});
+
+test('sector index coverage is shared, exact, and excludes stale or invalid comparisons',()=>{
+ const sectors=[{symbol:'NIFTYIT',close:'104',previousClose:'100',comparable:true},{symbol:'NIFTYBANK',close:'98',previousClose:'100',comparable:true},{symbol:'NIFTYAUTO',close:'100',previousClose:null,comparable:false}];
+ const data={...market,sectors};
+ expect(sectorObservations(data)).toEqual({rows:[{symbol:'NIFTYIT',label:'IT',change:4},{symbol:'NIFTYBANK',label:'Bank',change:-2},{symbol:'NIFTYAUTO',label:'Auto',change:null}],covered:2,total:3});
+ expect(sectorObservations({...data,stale:true})).toEqual({rows:[],covered:0,total:0});
+ expect(sectorObservations(market).rows).toEqual([]);
+ expect(()=>sectorObservations({...data,sectors:[sectors[0],sectors[0]]})).toThrow();
+ expect(()=>sectorObservations({...data,sectors:[{...sectors[0],symbol:'INFY'}]})).toThrow();
 });

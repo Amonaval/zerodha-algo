@@ -155,6 +155,12 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByRole('button',{name:'Volume ≥ 2× average'}).click();
   await expect(page.getByText('Evaluated 1 / 2 saved stocks for this rule.')).toBeVisible();
   await expect(page.getByText('Matches are partial; unevaluated stocks may also meet this condition.')).toBeVisible();
+  await page.goto(origin+'/heatmap');
+  await expect(page.getByRole('heading',{name:'Sector heatmap',exact:true})).toBeVisible();
+  await expect(page.getByText('Comparable sector indices: 2 / 3 supplied')).toBeVisible();
+  await expect(page.getByText('+4.00%',{exact:true})).toBeVisible();
+  await expect(page.getByText('-2.00%',{exact:true})).toBeVisible();
+  await expect(page.getByText('Comparison unavailable',{exact:true})).toBeVisible();
   await page.goto(origin+'/opportunities');
   await expect(page.getByRole('heading',{name:'Research priority',exact:true})).toBeVisible();
   await expect(page.getByText('1 stock crossed at least one threshold.')).toBeVisible();
@@ -218,6 +224,10 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.goto(origin+'/backtest');
   await expect(page.getByText('No saved strategy drafts. Create one in Strategy builder first.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Run local backtest'})).toBeDisabled();
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/heatmap');
+  await expect(page.getByText('Comparable sector indices: 2 / 3 supplied')).toBeVisible();
+  await expect(page.getByText('+4.00%',{exact:true})).toBeVisible();
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);

@@ -16,3 +16,15 @@ test('allowlisted EOD projection, no synthetic in real mode, no noncomparable pr
  assert.throws(()=>configureMarketPreview({HOSTED_EOD_FILE:'x'}));
  assert.throws(()=>configureMarketPreview({HOSTED_EOD_FILE:'x',HOSTED_EOD_APPROVED_ACK:'true',NODE_ENV:'production'}));
 });
+
+test('optional shared sector indices validate and remain independent of private stock projection',()=>{
+ const sectors=[{symbol:'NIFTYIT',close:'104',previousClose:'100',comparable:true},{symbol:'NIFTYBANK',close:'98',previousClose:'100',comparable:false}];
+ const result=validateSnapshot({...raw,sectors},{now});
+ assert.deepEqual(project(result,[]).stocks,[]);
+ assert.deepEqual(project(result,[]).sectors,result.sectors);
+ assert.equal(result.sectors[1].previousClose,null);
+ assert.throws(()=>validateSnapshot({...raw,sectors:[{...sectors[0],symbol:'INFY'}]},{now}));
+ assert.throws(()=>validateSnapshot({...raw,sectors:[sectors[0],sectors[0]]},{now}));
+ assert.throws(()=>validateSnapshot({...raw,sectors:null},{now}));
+ assert.equal(Object.hasOwn(validateSnapshot(raw,{now}),'sectors'),false);
+});

@@ -14,6 +14,9 @@ import {
 import { GridView, Refresh } from '@mui/icons-material';
 import apiService from '../../services/api.service';
 import { readDisplayRefresh } from '../Settings/MarketDataSettings';
+import {usePrivateQuery} from '../../services/PrivateQueryProvider';
+import {readScopedResearch,sectorObservations} from '../../services/scopedResearch';
+import {signedPct} from '../../account/marketPulseMath';
 
 const changeColor = (change) => {
   if (typeof change !== 'number' || !Number.isFinite(change) || change === 0) return '#465364';
@@ -27,7 +30,33 @@ const changeColor = (change) => {
 
 const textColor = () => '#fff';
 
-export default function SectorHeatmap() {
+function ScopedSectorHeatmap(){
+  const query=usePrivateQuery('research-observations',{},readScopedResearch);
+  const market=query.data?.market;
+  let result=null;
+  try{if(query.data)result=sectorObservations(market);}catch{/* invalid observation response must not display values */}
+  return <Box>
+    <PageHeader title="Sector heatmap" description="Compare supplied sector index moves. Equal-area tiles; colour represents close-to-close change."
+      actions={<Button variant="outlined" startIcon={<Refresh/>} disabled={query.isFetching} onClick={()=>query.refetch()}>Refresh observations</Button>}/>
+    <Alert severity="info" sx={{mb:2}}>Shared end-of-day sector indices only. Constituent stocks, intraday data and sector allocation are not supplied by this dataset. No market-wide coverage is implied.</Alert>
+    {query.isError|| (query.data&&!result)?<Alert severity="warning">Sector observations could not be validated. No result is confirmed.</Alert>:!query.data?<Typography>Loading sector observations…</Typography>:<>
+      {market&&<Typography variant="caption" display="block" color="text.secondary" sx={{mb:1}}>{market.synthetic?'Synthetic demo · ':''}{market.source} · Close {market.session} vs {market.previousSession} · Not live quotes</Typography>}
+      {market?.stale&&<Alert severity="warning" sx={{mb:2}}>Supplied observations are stale or historical. No current comparison is displayed.</Alert>}
+      {result?.total>0?<><Typography variant="body2" sx={{mb:1}}>Comparable sector indices: {result.covered} / {result.total} supplied</Typography>
+        <Grid container spacing={2}>{result.rows.map(row=><Grid size={{xs:6,sm:4,md:3}} key={row.symbol}>
+          <Card sx={{bgcolor:changeColor(row.change),color:textColor(),minHeight:100}}><CardContent>
+            <Typography variant="subtitle1" fontWeight="bold">{row.label}</Typography>
+            <Typography variant="h5" fontWeight="bold">{signedPct(row.change)}</Typography>
+            <Typography variant="caption">{row.change===null?'Comparison unavailable':'Sector index'}</Typography>
+          </CardContent></Card>
+        </Grid>)}</Grid>
+      </>:<Alert severity="info">No comparable sector index dataset available for this workspace.</Alert>}
+    </>}
+  </Box>;
+}
+export default function SectorHeatmap({scoped=false}){return scoped?<ScopedSectorHeatmap/>:<LegacySectorHeatmap/>;}
+
+function LegacySectorHeatmap() {
   const [sectors, setSectors] = useState({});
   const [lastUpdate, setLastUpdate] = useState(null);
   const [expanded, setExpanded] = useState(null);

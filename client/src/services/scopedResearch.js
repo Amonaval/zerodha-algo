@@ -1,7 +1,7 @@
 import {accountApi} from '../account/api';
 import {readBrowserProfile} from './browserWorkspace';
 import {buildToday} from '../account/todayBriefModel';
-import {buildPulse} from '../account/marketPulseMath';
+import {buildPulse,pct} from '../account/marketPulseMath';
 import {units} from '../account/portfolioCostMath';
 import {buildAttention} from '../account/attentionRules';
 
@@ -55,4 +55,18 @@ export function filterObservedStocks(model,filters){
     matches.push({...row,close,volume,changePct:comparisons.get(row.symbol)?.changePct??null});
   }
   return {rows:matches.sort((a,b)=>a.symbol.localeCompare(b.symbol)),evaluated,total:universe.length,complete:universe.length>0&&evaluated===universe.length};
+}
+
+export const SECTOR_LABELS=Object.freeze({NIFTYBANK:'Bank',NIFTYIT:'IT',NIFTYAUTO:'Auto',NIFTYPHARMA:'Pharma',NIFTYFMCG:'FMCG',NIFTYMETAL:'Metal',NIFTYREALTY:'Realty',NIFTYMEDIA:'Media',NIFTYPSUBANK:'PSU Bank',NIFTYPRIVATEBANK:'Private Bank',NIFTYHEALTHCARE:'Healthcare',NIFTYCONSUMERDURABLES:'Consumer Durables',NIFTYOILANDGAS:'Oil & Gas',NIFTYFINANCIALSERVICES:'Financial Services'});
+export function sectorObservations(market){
+  if(!market||market.stale!==false||!Array.isArray(market.sectors))return {rows:[],covered:0,total:0};
+  const seen=new Set(),rows=[];
+  for(const row of market.sectors){
+    if(!Object.hasOwn(SECTOR_LABELS,row?.symbol)||seen.has(row.symbol))throw new Error('Invalid sector observations');
+    seen.add(row.symbol);
+    const close=units(row.close),previous=units(row.previousClose);
+    const change=close!==null&&previous!==null&&row.comparable===true?pct(close-previous,previous):null;
+    rows.push({symbol:row.symbol,label:SECTOR_LABELS[row.symbol],change});
+  }
+  return {rows,covered:rows.filter(row=>row.change!==null).length,total:rows.length};
 }

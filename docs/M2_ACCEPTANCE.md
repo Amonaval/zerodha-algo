@@ -13,3 +13,27 @@ Existing source SQL order: database/schema/mu02_workspace.sql → m2_personal.sq
 Saved rules candidate: create/edit/pause/remove alert definitions and create/edit/remove strategy drafts in original routes; reload and switch identity; backup v4 round-trip. No automatic monitoring or execution, single instrument/condition only. Full feature parity remains open.
 
 Backtest candidate: select owned price-above/below strategy draft, paste permitted daily OHLCV CSV (3–2,000 ordered unique dates, valid bounds), run twice with identical inputs, verify next-open fills, conservative gap/stop handling, cash/fees/slippage and final liquidation. Unsupported indicators and fractional quantities reject. No provider data or portfolio mutations. User-provided data provenance and corporate actions not independently verified; legacy full parity remains open.
+
+## Route parity inventory (bounded capabilities, not full parity)
+Source baseline 77f03d4: full CI green; sector heatmap candidate extends this baseline. Guest browser and verified accounts use the same original navigation. Legacy implementations remain untouched. Approved EOD data is optional for verified accounts; browser profiles currently have no observation feed.
+
+| Route | Scoped implementation | Outstanding parity |
+|---|---|---|
+| Today | Saved universe, approved observations where configured, coverage | Intraday evidence and broader market context |
+| My Stocks | Manual saved stock list | Live scanner subscriptions |
+| Portfolio | Holdings/cost, CSV, named virtual baskets and observations | Live marks, sector risk, broker imports |
+| Trading dashboard | Manual paper ledger, realized outcomes | Live position and strategy execution |
+| Stock filter | Saved-universe price/volume filter | Market-wide and technical indicators |
+| Strategies | Private saved single-condition drafts | Multi-condition engine/library execution |
+| Trades | Private paper records | Broker orders/history and full paper ledger parity |
+| Order radar | Explicit unavailable state | Approved order-book observations and reviewed session semantics |
+| Scanner | Descriptive close and volume thresholds | Intraday/technical templates |
+| Sector heatmap | Optional supplied shared sector indices, equal-area change tiles (candidate) | Constituents, live data, guest observation feed |
+| Alerts | Private editable definitions | Monitoring, delivery, notification consent |
+| Journal | Paper review/filter/export | Broader journal entries and broker history |
+| Backtest | Local deterministic price draft + supplied daily OHLCV | Indicator and OOS parity, independently verified history |
+| Opportunities | Descriptive research observations | Factor score, broad universe/history |
+| Attribution | Realized manual paper outcomes | Benchmark and portfolio-level attribution |
+| Settings | Preferences, guest transfer, paper records; registered broker preview | Guest consent, strategy library/notifications and explicit broker import |
+
+Sector candidate data contract: optional `sectors` array in the existing approved EOD bundle, sharing the session/previous session and source. Only allowlisted unique sector identifiers and positive bounded decimal close values; noncomparable previous closes discarded. No invented values, sector weights or constituent lists. Missing/stale data remains unavailable. Verify A/B shared sector display and absence of legacy reads; no actual source acquired.
