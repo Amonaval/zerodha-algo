@@ -26,6 +26,14 @@ function createProvider(env = process.env, request = fetch) {
     google: env.HOSTED_AUTH_GOOGLE === 'true',
     email: env.HOSTED_AUTH_EMAIL === 'true',
     password: env.HOSTED_AUTH_PASSWORD === 'true',
+    recovery: env.HOSTED_AUTH_PASSWORD === 'true',
+    recover(email, challenge, callback) {
+      return call('/recover?' + new URLSearchParams({ redirect_to: callback }), {
+        body: { email, code_challenge: challenge, code_challenge_method: 's256' },
+      });
+    },
+    updatePassword(token, password) { return call('/user', { method: 'PUT', token, body: { password } }); },
+    revokeAll(token) { return call('/logout?scope=global', { token }); },
     signInPassword(email, password) { return call('/token?grant_type=password', { body: { email, password } }); },
     googleUrl(challenge, callback) {
       return base + '/authorize?' + new URLSearchParams({

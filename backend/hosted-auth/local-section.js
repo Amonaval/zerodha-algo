@@ -7,7 +7,7 @@ const { createProvider }=require('./provider');
 const { configureWorkspace }=require('../workspace/config');
 const { configureMarketPreview }=require('../market-preview/service');
 const { configureConsentBroker }=require('../broker-preview/personal');
-const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|broker-preview\/callback)\/?$/i.test(path);
+const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback)\/?$/i.test(path);
 function mountAccountSection(app,accountApp){
   app.use((req,res,next)=>{
     if(isAccountPath(req.path)){

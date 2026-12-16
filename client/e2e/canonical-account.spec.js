@@ -75,3 +75,26 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('activeProfile'))).toBe(legacy.name);
 });
+
+test('password recovery stays on canonical entry and returns to Today only after sign in',async({page,context})=>{
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.goto(origin+'/account');
+  await page.getByRole('button',{name:'Forgot password?'}).click();
+  await page.getByLabel(/Recovery email address/).fill('alice@example.invalid');
+  await page.getByRole('button',{name:'Send reset link'}).click();
+  await expect(page.getByText(/reset link will arrive/)).toBeVisible();
+  await page.goto(origin+'/account/recovery/callback?code=fixture-recovery-code');
+  await expect(page).toHaveURL(origin+'/account/reset-password');
+  await expect(page.getByRole('heading',{name:'Reset password'})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Main navigation'})).toHaveCount(0);
+  await page.getByLabel(/^New password\s*\*?$/).fill('fixture-new-password');
+  await page.getByLabel(/Confirm new password/).fill('fixture-new-password');
+  await page.getByRole('button',{name:'Update password'}).click();
+  await expect(page.getByText('Password updated. Sign in with your new password.')).toBeVisible();
+  await page.getByRole('link',{name:'Back to sign in'}).click();
+  await page.getByLabel(/^Email address\s*\*?$/).fill('alice@example.invalid');
+  await page.getByLabel(/^Password\s*\*?$/).fill('fixture-new-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page).toHaveURL(origin+'/');
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+});

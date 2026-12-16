@@ -19,7 +19,14 @@ if(!canonical){
   const http=require('node:http');
   const {mountAccountSection}=require('../backend/hosted-auth/local-section');
   const app=express();
-  const registrationProvider={...provider,registration:true,email:true,
+  let recoveryEmail=null;
+  const passwords=new Map();
+  const registrationProvider={...provider,registration:true,email:true,recovery:true,
+    signInPassword:async(email,password)=>password===(passwords.get(email)||'fixture-password')?provider.signInPassword(email,'fixture-password'):{error:{status:401}},
+    recover:async email=>{recoveryEmail=email;return {data:{}};},
+    exchange:async code=>code==='fixture-recovery-code'?provider.signInPassword(recoveryEmail,'fixture-password'):{error:{status:400}},
+    updatePassword:async(token,password)=>{const user=await provider.getUser(token);if(user.error)return user;passwords.set(user.data.user.email,password);return {data:{}};},
+    revokeAll:async()=>({data:null}),
     sendEmail:async()=>({data:{}}),verifyEmail:async(email,code)=>code==='123456'?provider.signInPassword(email,'fixture-password'):{error:{status:400}}};
   mountAccountSection(app,createHostedAuthApp({origin,devOrigin,section:true,provider:registrationProvider,workspaceRepository:repository,marketPreview:createMarketFixture()}));
   app.use((req,res)=>{

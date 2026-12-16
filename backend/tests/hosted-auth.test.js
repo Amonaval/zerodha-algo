@@ -14,11 +14,11 @@ const fake = overrides => ({ google: true, email: true, sendEmail: async () => (
   verifyEmail: async () => issued, exchange: async () => issued,
   getUser: async () => valid, logout: async () => ({ data: null }),
   googleUrl: (challenge, callback) => 'https://fixture.supabase.co/auth/v1/authorize?' + new URLSearchParams({ challenge, callback }), ...overrides });
-async function fixture(t, provider) {
+async function fixture(t, provider, options={}) {
   const server = createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
-  server.on('request', createHostedAuthApp({ provider, origin }));
+  server.on('request', createHostedAuthApp({ provider, origin, ...options }));
   t.after(() => new Promise(resolve => server.close(resolve)));
   return { origin, request: (path, options = {}) => fetch(origin + path, { redirect: 'manual', ...options }),
     post: (path, body, cookie = '', requestOrigin = origin) => fetch(origin + path, { method: 'POST', redirect: 'manual',
@@ -197,4 +197,41 @@ test('email registration is explicit and ordinary sign-in never requests account
   assert.ok(cookie(verified,'es_account_session'));
   const closed=await fixture(t,fake({registration:false,sendEmail:()=>assert.fail('registration disabled')}));
   assert.equal((await closed.post('/api/account/register',{email})).status,403);
+});
+
+test('recovery is browser-bound, one-use and never establishes a workspace session',async t=>{
+  let sent=0,exchanged=0,updated=0,revoked=0;
+  const f=await fixture(t,fake({password:true,recovery:true,
+    recover:async(email,challenge,callback)=>{assert.equal(email,'fixture@example.invalid');assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);assert.equal(callback,f.origin+'/account/recovery/callback');sent++;return {data:{}};},
+    exchange:async(code,verifier)=>{assert.equal(code,'reset-code');assert.match(verifier,/^[A-Za-z0-9_-]{43}$/);exchanged++;return issued;},
+    updatePassword:async(value,password)=>{assert.equal(value,token);assert.equal(password,'new-fixture-password');updated++;return {data:{}};},
+    revokeAll:async value=>{assert.equal(value,token);revoked++;return {data:null};}
+  }),{section:true});
+  assert.equal((await f.post('/api/account/recovery',{email:'fixture@example.invalid'},'','https://evil.invalid')).status,403);
+  const start=await f.post('/api/account/recovery',{email:'fixture@example.invalid'});
+  assert.equal(start.status,200);assert.equal(sent,1);
+  const flow=cookie(start,'es_account_flow');
+  assert.equal((await f.request('/account/recovery/callback?code=reset-code')).headers.get('location'),f.origin+'/account/reset-password?status=failed');
+  const done=await f.request('/account/recovery/callback?code=reset-code',{headers:{cookie:flow}});
+  assert.equal(done.headers.get('location'),f.origin+'/account/reset-password');assert.equal(exchanged,1);
+  assert.equal(cookie(done,'es_account_session'),undefined);
+  const ready=done.headers.getSetCookie().filter(v=>v.startsWith('es_account_flow=')).at(-1).split(';')[0];
+  assert.deepEqual(await (await f.request('/api/account/recovery/status',{headers:{cookie:ready}})).json(),{ready:true});
+  assert.equal((await f.request('/api/account/session',{headers:{cookie:ready}})).status,401);
+  assert.equal((await f.request('/account/recovery/callback?code=reset-code',{headers:{cookie:flow}})).headers.get('location'),f.origin+'/account/reset-password?status=failed');
+  assert.equal((await f.post('/api/account/recovery/update',{password:'short'},ready)).status,400);
+  assert.deepEqual(await (await f.post('/api/account/recovery/update',{password:'new-fixture-password'},ready)).json(),{updated:true,revoked:true});
+  assert.equal((await f.post('/api/account/recovery/update',{password:'new-fixture-password'},ready)).status,400);
+  assert.equal(updated,1);assert.equal(revoked,1);
+});
+test('recovery expiry and wrong subject cannot create a reset grant',async t=>{
+  let time=Date.now(),wrong=false;
+  const f=await fixture(t,fake({password:true,recovery:true,recover:async()=>({data:{}}),
+    getUser:async()=>wrong?{data:{user:{...valid.data.user,email:'other@example.invalid'}}}:valid
+  }),{section:true,now:()=>time});
+  let start=await f.post('/api/account/recovery',{email:'fixture@example.invalid'});
+  time+=600001;
+  assert.match((await f.request('/account/recovery/callback?code=expired',{headers:{cookie:cookie(start,'es_account_flow')}})).headers.get('location'),/status=failed/);
+  start=await f.post('/api/account/recovery',{email:'fixture@example.invalid'});wrong=true;
+  assert.match((await f.request('/account/recovery/callback?code=wrong',{headers:{cookie:cookie(start,'es_account_flow')}})).headers.get('location'),/status=failed/);
 });

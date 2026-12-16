@@ -4,7 +4,7 @@ Source recovery and regression fix [8f14ea3](https://github.com/Amonaval/zerodha
 | Area | Actual state |
 |---|---|
 | Original app | Original App.jsx routes restored in source, existing file-backed profiles, guest/profile access, insights and advanced pages; user has not accepted final unified experience. |
-| Account | M1.1 SOURCE: server-verified common identity in original App shell, account entry routes to original Today; private account adapters pending. Isolated account harness retained. Actual registration delivery not verified. |
+| Account | M1.1 original-shell identity and routing automated acceptance verified (15/15 browser); password recovery source pending CI. Private account adapters pending. Isolated account harness retained. Actual registration/recovery delivery not verified. |
 | Storage | Legacy files and scoped Supabase holdings/watchlist repository separate; user reported prior real A/B acceptance and CSV. Full guest browser storage, full export/import and safe profile migration not complete. |
 | Zerodha | Original encrypted local connector; prior personal UUID-bound test user confirmed holdings fetch; new approval-gated in-memory consent source for registered users. Guest consent, durable identity/vault, real multi-user approval and revoke/negative acceptance outstanding. |
 | Intelligence | Original Today, portfolio, scanner, research, snapshot and evidence; VALUE01–04 validated fixture/local-file observations, not approved automatic commercial feed. Missing-price and correlation issues tracked in reuse ledger. |

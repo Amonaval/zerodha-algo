@@ -33,6 +33,9 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   const homeFor=req=>sectionHome(req)||accountHome;
   const signedInHomeFor=req=>sectionHome(req)?.replace(/\/account$/, '/')||accountHome;
   const brokerHomeFor=req=>sectionHome(req)||brokerHome;
+  const recoveryEnabled=!!(section&&provider?.password&&provider?.recovery);
+  const recoveryOrigin=req=>sectionHome(req)?.replace(/\/account$/, '')||origin;
+  const recoveryPage=req=>recoveryOrigin(req)+'/account/reset-password';
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
@@ -121,6 +124,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     configured: !!provider, google: !!provider?.google, email: !!provider?.email,
     password: !!provider?.password, storageReady: !!(provider && workspaceRepository),
     ...(provider?.registration?{registration:true}:{}),
+    ...(recoveryEnabled?{recovery:true}:{}),
   }));
   const sessionView = session => ({ verified: true, storageReady: !!workspaceRepository,
     ...(workspaceRepository ? { workspaceSession: session.viewId } : {}) });
@@ -238,6 +242,63 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       return await establish(req, res, await provider.exchange(req.query.code, flow.verifier),
         () => res.redirect(303, signedInHomeFor(req)), failed);
     } catch { return failed(); }
+  });
+  // Recovery never establishes an application session.
+  app.post('/api/account/recovery', available, limit, async (req,res)=>{
+    if(!recoveryEnabled)return deny(res,403,'method_disabled');
+    if(get(sessions,readCookie(req,SESSION)))return deny(res,409,'sign_out_first');
+    const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+    if(Object.keys(req.body||{}).length!==1||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return deny(res,400,'invalid_email');
+    const verifier=random();
+    if(!startFlow(req,res,{kind:'recovery',email,verifier,returnOrigin:recoveryOrigin(req)}))return deny(res,503,'try_later');
+    try{
+      const result=await provider.recover(email,createHash('sha256').update(verifier).digest('base64url'),recoveryOrigin(req)+'/account/recovery/callback');
+      if(result?.error&&![400,404,422].includes(result.error.status))return deny(res,503,'auth_unavailable');
+      return res.json({accepted:true});
+    }catch{return deny(res,503,'auth_unavailable');}
+  });
+  app.get('/account/recovery/callback',async(req,res)=>{
+    const failed=()=>res.redirect(303,recoveryPage(req)+'?status=failed');
+    const flow=get(flows,readCookie(req,FLOW));
+    if(!recoveryEnabled||flow?.kind!=='recovery'||flow.returnOrigin!==recoveryOrigin(req)||get(sessions,readCookie(req,SESSION)))return failed();
+    consumeFlow(req,res);
+    if(typeof req.query.code!=='string'||!req.query.code||req.query.code.length>1024||req.query.error)return failed();
+    try{
+      const result=await provider.exchange(req.query.code,flow.verifier);
+      const token=result?.data?.access_token, seconds=result?.data?.expires_in;
+      if(result?.error||typeof token!=='string'||token.length>8000||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)||!Number.isFinite(seconds)||seconds<=0)return failed();
+      const user=await provider.getUser(token);
+      const subject=user?.data?.user?.id;
+      if(user?.error||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(subject||'')||user.data.user.role!=='authenticated'||user.data.user.is_anonymous!==false||!user.data.user.email_confirmed_at||user.data.user.email?.toLowerCase()!==flow.email)return failed();
+      const id=startFlow(req,res,{kind:'recovery-ready',token,subject,returnOrigin:flow.returnOrigin});
+      if(!id)return failed();
+      flows.get(id).expires=Math.min(now()+10*60_000,now()+seconds*1000);
+      return res.redirect(303,recoveryPage(req));
+    }catch{return failed();}
+  });
+  function recoveryFlow(req){
+    const flow=get(flows,readCookie(req,FLOW));
+    return recoveryEnabled&&flow?.kind==='recovery-ready'&&flow.returnOrigin===recoveryOrigin(req)&&!get(sessions,readCookie(req,SESSION))?flow:null;
+  }
+  app.get('/api/account/recovery/status',available,(req,res)=>res.json({ready:!!recoveryFlow(req)}));
+  app.post('/api/account/recovery/update',available,limit,async(req,res)=>{
+    const flow=recoveryFlow(req),password=req.body?.password;
+    if(!flow||flow.busy)return deny(res,400,'invalid_recovery');
+    if(Object.keys(req.body||{}).length!==1||typeof password!=='string'||password.length<8||password.length>1024)return deny(res,400,'invalid_password');
+    flow.busy=true;
+    try{
+      const result=await provider.updatePassword(flow.token,password);
+      if(result?.error){
+        if([400,422].includes(result.error.status))return deny(res,400,'invalid_password');
+        consumeFlow(req,res);return deny(res,503,'auth_unavailable');
+      }
+      consumeFlow(req,res);
+      for(const [id,session] of sessions)if(session.subject===flow.subject){sessions.delete(id);brokerPreview?.endSession(session);}
+      let revoked=false;
+      try{revoked=!(await provider.revokeAll(flow.token))?.error;}catch{/* local sessions already invalidated */}
+      return res.json({updated:true,revoked});
+    }catch{consumeFlow(req,res);return deny(res,503,'auth_unavailable');}
+    finally{flow.busy=false;}
   });
   app.post('/api/account/password', available, limit, async (req, res) => {
     if (!provider.password) return deny(res, 403, 'method_disabled');

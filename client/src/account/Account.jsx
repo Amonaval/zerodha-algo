@@ -21,6 +21,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
   const [registering,setRegistering]=useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [recovering,setRecovering]=useState(false);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -130,18 +131,26 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
             {status === 'unavailable' && <><Alert severity="warning">Account verification is unavailable. Private features remain locked.</Alert><Button onClick={() => window.location.reload()}>Retry</Button>{config?.configured && <Button onClick={signOut} disabled={busy}>Sign out</Button>}</>}
             {status === 'entry' && <>
               <Typography color="text.secondary">{config?.registration?'Sign in or create an account by verifying your email. No broker connection is required.':'Sign in to your verified account. New email registration is not enabled.'}</Typography>
-              {config?.google && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}
-              {config?.google && (config?.email || config?.password) && <Divider>or</Divider>}
-              {config?.password && <Stack component="form" spacing={2} onSubmit={passwordAction}>
+              {config?.google && !recovering && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}
+              {config?.google && !recovering && (config?.email || config?.password) && <Divider>or</Divider>}
+              {config?.password && !recovering && <Stack component="form" spacing={2} onSubmit={passwordAction}>
                 <TextField label="Email address" type="email" autoComplete="username" required value={passwordEmail}
                   disabled={busy} onChange={event => setPasswordEmail(event.target.value)} />
                 <TextField label="Password" type="password" autoComplete="current-password" required value={password}
                   disabled={busy} onChange={event => setPassword(event.target.value)} />
                 <Button type="submit" variant="contained" disabled={busy || !passwordEmail || !password}>Sign in</Button>
               </Stack>}
-              {config?.password && config?.email && <Divider>or use an email code</Divider>}
-              {config?.registration&&!sent&&<Button onClick={()=>{setRegistering(v=>!v);setCode('');setNotice('');}} disabled={busy}>{registering?'Use existing account':'Create account with email'}</Button>}
-              {config?.email && <Stack component="form" spacing={2} onSubmit={emailAction}>
+              {config?.recovery && !recovering && <Button disabled={busy} onClick={()=>{setRecovering(true);setNotice('');}}>Forgot password?</Button>}
+              {config?.recovery && recovering && <Stack component="form" spacing={2} onSubmit={event=>{
+                event.preventDefault();run(async()=>{await api.recover(passwordEmail);setNotice('If the account is eligible, a reset link will arrive by email. Open it in this same browser within ten minutes.');});
+              }}>
+                <TextField label="Recovery email address" type="email" required value={passwordEmail} disabled={busy} onChange={event=>setPasswordEmail(event.target.value)} />
+                <Button type="submit" variant="contained" disabled={busy||!passwordEmail}>Send reset link</Button>
+                <Button disabled={busy} onClick={()=>{setRecovering(false);setNotice('');}}>Back to sign in</Button>
+              </Stack>}
+              {config?.password && config?.email && !recovering && <Divider>or use an email code</Divider>}
+              {config?.registration&&!sent&&!recovering&&<Button onClick={()=>{setRegistering(v=>!v);setCode('');setNotice('');}} disabled={busy}>{registering?'Use existing account':'Create account with email'}</Button>}
+              {config?.email && !recovering && <Stack component="form" spacing={2} onSubmit={emailAction}>
                 <TextField label={config?.password ? "Email address for code" : "Email address"} type="email" autoComplete="email" required value={email}
                   disabled={sent || busy} onChange={event => setEmail(event.target.value)} />
                 {sent && <TextField label="Sign-in code" required value={code} onChange={event => setCode(event.target.value)}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Container, CssBaseline, ThemeProvider } from '@mui/material';
 import { accountApi } from '../account/api';
 import Account from '../account/Account';
+import ResetPassword from '../account/ResetPassword';
 import { createAlgoTheme } from '../design-system/theme';
 import { StatePanel } from '../design-system/components';
 import { invalidateActiveRequests } from './activeProfile';
@@ -104,6 +105,8 @@ export default function CommonIdentity({ renderApp }) {
     document.addEventListener('visibilitychange', focus);
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', focus); };
   }, [identity]);
+  // Recovery remains an entry route even without an ordinary session.
+  if (window.location.pathname.replace(/\/$/, '') === '/account/reset-password') return <ThemeProvider theme={createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark')}><CssBaseline /><Container maxWidth="sm" sx={{pt:4}}><ResetPassword /></Container></ThemeProvider>;
   if (identity.kind === 'verified') return renderApp(identity);
   if (identity.kind === 'local' && window.location.pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
   const theme = createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');

@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — original-shell identity verified; recovery source
+[1a3ca08](https://github.com/Amonaval/zerodha-algo/commit/1a3ca080ff3925b76ebc202bfb6aeec9709a9919) [application CI 49781435441](https://github.com/Amonaval/zerodha-algo/actions/runs/49781435441) all six jobs green, 15/15 browser, literal dev:all startup both loopback hosts; audit/container security green. Founder saw expected scoped placeholder. Remaining M1.1 recovery uses existing server-side flow cookies, PKCE recover/exchange, recovery-only token, same-browser ten-minute deadline, no ordinary session, password update, local subject-session invalidation and provider global logout attempt. Dedicated original SPA reset screen, exact callback on 3000, synthetic backend and browser tests. Supabase Auth API reference reviewed; changelog markdown unavailable. No real provider calls/email/cloud changes. New CI pending; M1.2 gated.
+
 ## 16 Dec 2026 — Vite hook startup correction (SOURCE)
 Candidate [1b33f78](https://github.com/Amonaval/zerodha-algo/commit/1b33f781f4273b69219c4fe5301f26ab10e22cfb), [CI 49780398807](https://github.com/Amonaval/zerodha-algo/actions/runs/49780398807): 89 backend tests passed, RLS/container/security/audit passed; Vite startup failed in browser and Vitest on Linux/Windows because configureServer implicitly returned Connect's callable middleware app. Vite interprets this as a post-install callback and calls it with no request. Fix return void explicitly. New CI pending. Founder reconfirmed original port-3000 dashboard and user-owned Supabase profile, holdings, watchlist, tracker and paper trading persistence; acceptance expanded in authoritative roadmap. No schema or provider changes. M1.1 remains open and M1.2 gated.
 
