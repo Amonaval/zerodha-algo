@@ -12,6 +12,7 @@ import {
 import apiService from '../../services/api.service';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
+import VirtualPortfolios from './VirtualPortfolios';
 import { readScopedHoldings,recordedCost } from '../../services/scopedHoldings';
 import { usePrivateQuery } from '../../services/PrivateQueryProvider';
 
@@ -130,6 +131,7 @@ export default function PortfolioIntelligence({scoped=false}) {
       )}
 
       <HoldingsEditor scoped={scoped} />
+      {scoped&&<VirtualPortfolios/>}
       {scoped&&data&&<Box sx={{mb:2}}><Grid container spacing={2}><Grid size={{xs:6,sm:4}}><MetricCard label="Recorded acquisition cost" value={'₹'+data.recordedCost}/></Grid><Grid size={{xs:6,sm:4}}><MetricCard label="Holdings" value={data.count}/></Grid></Grid><Alert severity="info" sx={{mt:2}}>Market value, returns, risk and correlation are unavailable until approved observations and scoped calculations are integrated. Recorded acquisition cost is not current value.</Alert></Box>}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

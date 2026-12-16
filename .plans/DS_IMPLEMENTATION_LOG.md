@@ -285,3 +285,6 @@ TECH00 — documentation/decision milestone: Node26 primary/24 fallback, CRA->Vi
 
 ## M2 — named virtual portfolio backend source
 156a459 application CI 49788432929 and both security workflows green. Added bounded independent virtual baskets and manual valuation observations, revision-bound owner CRUD, strict app/SQL validation, synthetic A/B regression and PostgreSQL RLS tests. No new dependencies or applied migration. Browser/Portfolio integration next; not M2 closure.
+
+## M2 — virtual portfolio UI and backup v3 source
+Original Portfolio hosts named hypothetical baskets with add/edit/remove positions and dated valuation observations. Separate actual holdings and paper ledger; no false performance calculations. Browser records lazily upgrade v1/v2, backups include virtual baskets. Synthetic canonical A/B and backup round-trip tests extended. CI pending, not M2 closure.

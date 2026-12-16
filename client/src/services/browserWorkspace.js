@@ -21,7 +21,21 @@ function paperRecord(value){
   if(!validTime(value.openedAt)||(value.closedAt!==null&&!validTime(value.closedAt))||(value.closedAt===null)!==(value.exitPrice===null)||(value.closedAt!==null&&(value.closedAt<value.openedAt||!positive(value.exitPrice))))throw new Error('Invalid paper close');
   return {...value};
 }
+export function validateVirtual(value){
+  if(!exact(value,['id','name','positions','observations'])||typeof value.id!=='string'||!ID.test(value.id)||!nameValid(value.name)||!Array.isArray(value.positions)||value.positions.length>25||!Array.isArray(value.observations)||value.observations.length>60)throw new Error('Invalid virtual portfolio');
+  for(const row of value.positions)if(!exact(row,['symbol','quantity','avgPrice'])||typeof row.symbol!=='string'||!SYMBOL.test(row.symbol)||!positive(row.quantity)||!positive(row.avgPrice))throw new Error('Invalid virtual holding');
+  for(const row of value.observations)if(!exact(row,['date','value'])||typeof row.date!=='string'||!/^(?:19|20)\d{2}-\d{2}-\d{2}$/.test(row.date)||!Number.isFinite(Date.parse(row.date))||new Date(row.date).toISOString().slice(0,10)!==row.date||!positive(row.value))throw new Error('Invalid valuation observation');
+  if(!distinct(value.positions)||new Set(value.observations.map(row=>row.date)).size!==value.observations.length)throw new Error('Duplicate virtual row');
+  return {...value,positions:value.positions.map(row=>({...row})).sort((a,b)=>a.symbol.localeCompare(b.symbol)),observations:value.observations.map(row=>({...row})).sort((a,b)=>a.date.localeCompare(b.date))};
+}
 export function validatePortable(value){
+  if(value?.version===3){
+    if(!exact(value,['version','name','watchlist','holdings','preferences','paper','virtual'])||!Array.isArray(value.virtual)||value.virtual.length>10)throw new Error('Invalid browser workspace');
+    const base=validatePortable({version:2,name:value.name,watchlist:value.watchlist,holdings:value.holdings,preferences:value.preferences,paper:value.paper});
+    const virtual=value.virtual.map(validateVirtual);
+    if(new Set(virtual.map(row=>row.id)).size!==virtual.length)throw new Error('Duplicate virtual portfolio');
+    return {...base,version:3,virtual};
+  }
   if(value?.version===2){
     if(!exact(value,['version','name','watchlist','holdings','preferences','paper'])||!Array.isArray(value.paper)||value.paper.length>100)throw new Error('Invalid browser workspace');
     const base=validatePortable({version:1,name:value.name,watchlist:value.watchlist,holdings:value.holdings});
@@ -41,11 +55,13 @@ export function parsePortable(text){
 }
 export function portableWorkspace(profile){
   const strip=({revision,...row})=>row;
-  return validatePortable({version:2,name:profile.name,watchlist:profile.watchlist.map(({symbol})=>({symbol})),holdings:profile.holdings.map(({symbol,quantity,avgPrice})=>({symbol,quantity,avgPrice})),preferences:profile.preferences?strip(profile.preferences):null,paper:(profile.paper||[]).map(strip)});
+  return validatePortable({version:3,name:profile.name,watchlist:profile.watchlist.map(({symbol})=>({symbol})),holdings:profile.holdings.map(({symbol,quantity,avgPrice})=>({symbol,quantity,avgPrice})),preferences:profile.preferences?strip(profile.preferences):null,paper:(profile.paper||[]).map(strip),virtual:(profile.virtual||[]).map(strip)});
 }
 function validateRecord(value){
   if(value?.version===1&&exact(value,['id','version','name','watchlist','holdings']))value={...value,version:2,preferences:null,paper:[]};
-  if(!exact(value,['id','version','name','watchlist','holdings','preferences','paper'])||value.version!==2||!ID.test(value.id)||!Array.isArray(value.watchlist)||!Array.isArray(value.holdings)||!Array.isArray(value.paper))throw new Error('Invalid stored profile');
+  if(value?.version===2&&exact(value,['id','version','name','watchlist','holdings','preferences','paper']))value={...value,version:3,virtual:[]};
+  if(!exact(value,['id','version','name','watchlist','holdings','preferences','paper','virtual'])||value.version!==3||!ID.test(value.id)||!Array.isArray(value.watchlist)||!Array.isArray(value.holdings)||!Array.isArray(value.paper)||!Array.isArray(value.virtual))throw new Error('Invalid stored profile');
+  for(const row of value.virtual)if(!exact(row,['id','name','positions','observations','revision'])||!ID.test(row.revision))throw new Error('Invalid stored virtual portfolio');
   if(value.preferences!==null&&(!exact(value.preferences,['displayName','riskLevel','capital','revision'])||!ID.test(value.preferences.revision)))throw new Error('Invalid preferences');
   for(const row of value.paper)if(!exact(row,['id','symbol','quantity','entryPrice','exitPrice','openedAt','closedAt','revision'])||!ID.test(row.revision))throw new Error('Invalid stored paper row');
   for(const row of value.watchlist)if(!exact(row,['symbol','revision'])||!ID.test(row.revision))throw new Error('Invalid stored row');
@@ -87,7 +103,7 @@ export async function readBrowserProfile(id){
 }
 export async function importBrowserProfile(value){
   const clean=validatePortable(value);
-  const row={...clean,version:2,id:crypto.randomUUID(),watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
+  const row={...clean,version:3,id:crypto.randomUUID(),watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()})),virtual:(clean.virtual||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
   return tx('readwrite',(store,done,abort)=>{
     const count=store.count();
     count.onsuccess=()=>{if(count.result>=20){abort(new Error('Profile capacity reached'));return;}store.add(row);done(row);};
@@ -116,7 +132,7 @@ export async function changeBrowserProfile(id,feature,action,body){
 }
 
 export async function changeBrowserPersonal(id,feature,action,body){
-  if(!ID.test(id||'')||!['preferences','paper'].includes(feature))throw new Error('Invalid change');
+  if(!ID.test(id||'')||!['preferences','paper','virtual'].includes(feature))throw new Error('Invalid change');
   return tx('readwrite',(store,done,abort)=>{
     const req=store.get(id);
     req.onsuccess=()=>{
@@ -134,6 +150,21 @@ export async function changeBrowserPersonal(id,feature,action,body){
           const row=profile.paper.find(item=>item.id===body.id&&item.revision===body.revision&&item.closedAt===null);
           if(!row)throw new Error('conflict');
           Object.assign(row,{exitPrice:body.exitPrice,closedAt:new Date().toISOString(),revision:crypto.randomUUID()});
+        }else if(feature==='virtual'&&action==='save'){
+          const value=validateVirtual(body.portfolio);
+          const index=profile.virtual.findIndex(row=>row.id===value.id);
+          if(body.revision===null){
+            if(index!==-1)throw new Error('conflict');
+            if(profile.virtual.length>=10)throw new Error('capacity');
+            profile.virtual.push({...value,revision:crypto.randomUUID()});
+          }else{
+            if(index===-1||profile.virtual[index].revision!==body.revision)throw new Error('conflict');
+            profile.virtual[index]={...value,revision:crypto.randomUUID()};
+          }
+        }else if(feature==='virtual'&&action==='remove'){
+          const index=profile.virtual.findIndex(row=>row.id===body.id&&row.revision===body.revision);
+          if(index===-1)throw new Error('conflict');
+          profile.virtual.splice(index,1);
         }else throw new Error('Invalid change');
         validateRecord(profile);store.put(profile);done(profile);
       }catch(error){abort(error);}

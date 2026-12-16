@@ -12,3 +12,10 @@ test('version two backup round trips profile and paper records; rejects extra fi
   expect(()=>validatePortable({...value,paper:[{...value.paper[0],token:'private'}]})).toThrow();
   expect(()=>validatePortable({...value,paper:[{...value.paper[0],closedAt:null}]})).toThrow();
 });
+
+test('v3 virtual basket backup preserves dates, decimal strings and rejects invalid rows',()=>{
+  const row={id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Learning',positions:[{symbol:'INFY',quantity:'3',avgPrice:'100.25'}],observations:[{date:'2026-12-15',value:'320.25'}]};
+  const value={...base,version:3,preferences:null,paper:[],virtual:[row]};
+  expect(parsePortable(JSON.stringify(value))).toEqual(value);
+  for(const bad of [{...row,observations:[{date:'2026-02-30',value:'1'}]},{...row,positions:[...row.positions,...row.positions]},{...row,observations:[{date:'2026-12-15',value:1}]}])expect(()=>validatePortable({...value,virtual:[bad]})).toThrow();
+});
