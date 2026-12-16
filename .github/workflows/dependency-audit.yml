@@ -1,7 +1,6 @@
 name: Dependency audit evidence
 on:
-  push:
-    branches: [ds01-ds06-ui-transformation]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

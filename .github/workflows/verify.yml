@@ -3,24 +3,62 @@ on:
   push:
     branches: [main, ds01-ds06-ui-transformation]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['26.15.0', '24.24.0']
+    outputs:
+      compat: ${{ steps.scope.outputs.compat }}
+      browser: ${{ steps.scope.outputs.browser }}
+      rls: ${{ steps.scope.outputs.rls }}
+      audit: ${{ steps.scope.outputs.audit }}
+      container: ${{ steps.scope.outputs.container }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Select relevant extended checks
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          full=false
+          if [[ "$EVENT" != push || "$REF" == refs/heads/main || "$MESSAGE" == *'[full-ci]'* ]]; then
+            full=true
+          fi
+          changed=$(mktemp)
+          trap 'rm -f "$changed"' EXIT
+          if [[ "$full" == false ]]; then
+            if [[ -z "$BEFORE" ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              full=true
+            else
+              git diff --name-only "$BEFORE" HEAD > "$changed"
+            fi
+          fi
+          relevant() {
+            if [[ "$full" == true ]] || grep -Eq "$1" "$changed"; then echo true; else echo false; fi
+          }
+          echo "compat=$(relevant '(^|/)(package(-lock)?\.json|\.nvmrc|\.npmrc)$|^\.github/workflows/|^scripts/')" >> "$GITHUB_OUTPUT"
+          echo "browser=$(relevant '(^|/)(package(-lock)?\.json|\.nvmrc|\.npmrc)$|^\.github/workflows/|^client/(e2e/|playwright|vite\.config|src/(App\.|account/|auth/))|^backend/(workspace/|account/|middleware/|server\.js)|^scripts/')" >> "$GITHUB_OUTPUT"
+          echo "rls=$(relevant '^database/|^backend/workspace/|^\.github/workflows/verify\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "audit=$(relevant '(^|/)(package(-lock)?\.json|\.npmrc)$|^\.github/workflows/(verify|dependency-audit)\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "container=$(relevant '(^|/)(package(-lock)?\.json|\.nvmrc|\.npmrc|Dockerfile|\.dockerignore)$|^docker/|^\.github/workflows/(verify|container-security)\.yml$')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: ${{ matrix.node }}
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -29,7 +67,34 @@ jobs:
         run: |
           node --version
           npm --version
-          if [ '${{ matrix.node }}' = '26.15.0' ]; then test "$(node --version)" = "v$(cat .nvmrc)"; fi
+          test "$(node --version)" = "v$(cat .nvmrc)"
+      - run: npm ci --engine-strict
+      - run: npm ci --prefix client --engine-strict
+      - run: npm run verify:local
+      - name: Frozen input integrity
+        if: always()
+        run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
+  alternate-node:
+    needs: verify
+    if: needs.verify.outputs.compat == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Record toolchain and confirm primary pin
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = v24.24.0
       - run: npm ci --engine-strict
       - run: npm ci --prefix client --engine-strict
       - run: npm run verify:local
@@ -37,6 +102,8 @@ jobs:
         if: always()
         run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
   container-build:
+    needs: verify
+    if: needs.verify.outputs.container == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -69,6 +136,8 @@ jobs:
           exit 1
 
   browser:
+    needs: verify
+    if: needs.verify.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -168,6 +237,8 @@ jobs:
         run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
 
   windows-client:
+    needs: verify
+    if: needs.verify.outputs.compat == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -186,6 +257,8 @@ jobs:
         run: git diff --exit-code -- client/package.json client/package-lock.json
 
   workspace-rls:
+    needs: verify
+    if: needs.verify.outputs.rls == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     services:
@@ -210,3 +283,13 @@ jobs:
         env:
           PGPASSWORD: fixture_only
         run: psql -h 127.0.0.1 -U fixture_admin -d workspace_fixture -v ON_ERROR_STOP=1 -f database/tests/workspace-rls.sql
+
+  dependency-audit:
+    needs: verify
+    if: needs.verify.outputs.audit == 'true'
+    uses: ./.github/workflows/dependency-audit.yml
+
+  container-security:
+    needs: verify
+    if: needs.verify.outputs.container == 'true'
+    uses: ./.github/workflows/container-security.yml
