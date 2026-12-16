@@ -87,6 +87,83 @@ jobs:
       - run: npm run build --prefix client
       - run: npm run test:e2e:install --prefix client
       - run: npm run test:e2e --prefix client
+      - name: M1.0 literal dev launcher, isolated brokerless browser smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture=$(mktemp -d)
+          trap 'rm -rf -- "$fixture"' EXIT
+          git archive HEAD | tar -x -C "$fixture"
+          rm -rf -- "$fixture/profiles" "$fixture/data" "$fixture/logs"
+          mkdir -p "$fixture/profiles" "$fixture/data" "$fixture/logs"
+          find "$fixture" -type f -name '.env*' -delete
+          ln -s "$PWD/node_modules" "$fixture/node_modules"
+          ln -s "$PWD/client/node_modules" "$fixture/client/node_modules"
+          # Only loopback exists: no real provider can be reached.
+          sudo unshare --net -- bash -c '
+            set -e
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" FIXTURE="$4" CI=true bash -s
+          ' bash "$(id -un)" "$HOME" "$PATH" "$fixture" <<'OFFLINE'
+          set -euo pipefail
+          cd "$FIXTURE"
+          export NODE_ENV=development DEMO_MODE=false DEMO_MODE_DB=false LOCK_DEMO_MODE=true
+          export PROFILE_AUTH=true GUEST_ACCESS=true ENABLE_LEGACY_BROKER=false ENABLE_PROFILE_BROKER=false
+          export ENABLE_AUTO_TRADING=false ENABLE_STRATEGY_ENGINE=false ENABLE_TELEGRAM_BRIEF=false HOSTED_AUTH_ENABLED=false
+          setsid npm run dev:all > launcher.log 2>&1 &
+          launcher=$!
+          cleanup() {
+            kill -TERM -- "-$launcher" 2>/dev/null || true
+            wait "$launcher" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { chromium, expect } = require('./client/node_modules/@playwright/test');
+          async function ready() {
+            for (let i = 0; i < 90; i++) {
+              try {
+                const r = await fetch('http://127.0.0.1:3000/health', { signal: AbortSignal.timeout(1500) });
+                if (r.ok && (await r.json()).status === 'OK') return;
+              } catch {}
+              await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            throw new Error('Literal dev:all never became ready');
+          }
+          (async () => {
+            await ready();
+            const browser = await chromium.launch({ headless: true });
+            try {
+              for (const host of ['127.0.0.1', 'localhost']) {
+                const origin = 'http://' + host + ':3000';
+                const context = await browser.newContext({ serviceWorkers: 'block' });
+                try {
+                  const health = await context.request.get(origin + '/health');
+                  assert.equal(health.ok(), true);
+                  assert.equal((await health.json()).operatingMode, 'brokerless');
+                  const config = await context.request.get(origin + '/api/account/config');
+                  assert.equal(config.ok(), true);
+                  assert.equal((await config.json()).configured, false);
+                  const page = await context.newPage();
+                  await page.addInitScript(() => {
+                    if (!localStorage.getItem('activeProfile')) localStorage.setItem('signedOut', '1');
+                  });
+                  await page.goto(origin + '/');
+                  await page.getByRole('button', { name: /Just let me explore/ }).click({ timeout: 45000 });
+                  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible({ timeout: 45000 });
+                  await page.goto(origin + '/my-stocks');
+                  await expect(page.getByRole('heading', { name: 'My Stocks', exact: true })).toBeVisible({ timeout: 45000 });
+                  await page.reload();
+                  await expect(page.getByRole('heading', { name: 'My Stocks', exact: true })).toBeVisible({ timeout: 45000 });
+                  await page.goto(origin + '/account');
+                  await expect(page.getByText('Account sign-in is not configured.', { exact: false })).toBeVisible({ timeout: 45000 });
+                  console.log('PASS literal dev:all, brokerless guest / Today / deep reload / disabled account: ' + host);
+                } finally { await context.close(); }
+              }
+            } finally { await browser.close(); }
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
+          OFFLINE
       - if: always()
         run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
 
