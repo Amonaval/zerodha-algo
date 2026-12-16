@@ -13,7 +13,8 @@ import apiService from '../../services/api.service';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
 import VirtualPortfolios from './VirtualPortfolios';
-import { readScopedHoldings,recordedCost } from '../../services/scopedHoldings';
+import { readScopedResearch } from '../../services/scopedResearch';
+import PortfolioSummary from '../../account/PortfolioSummary.jsx';
 import { usePrivateQuery } from '../../services/PrivateQueryProvider';
 
 const HEALTH_CONFIG = {
@@ -105,8 +106,9 @@ function HoldingRow({ h }) {
 }
 
 export default function PortfolioIntelligence({scoped=false}) {
-  const query = usePrivateQuery('portfolio', {}, async ({ signal, subject,mode }) => {
-    if(scoped){const rows=await readScopedHoldings(subject,signal,mode);return {recordedCost:recordedCost(rows),count:rows.length};}
+  const query = usePrivateQuery(scoped?'research-observations':'portfolio', {}, async (context) => {
+    if(scoped)return readScopedResearch(context);
+    const {signal,subject}=context;
     const res = await apiService.get('/portfolio/intelligence', { profile: subject }, { signal, timeout: 20000 });
     if (!res.data?.success) throw new Error(res.data?.message || 'Failed to load');
     return res.data.data ?? null;
@@ -116,7 +118,7 @@ export default function PortfolioIntelligence({scoped=false}) {
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
 
-  const { summary, holdings = [], sectors = [], correlations = [] } = data || {};
+  const { summary, holdings = [], sectors = [], correlations = [] } = scoped?{}:(data || {});
 
   const isDemo = summary?.dataSource === 'demo';
 
@@ -132,7 +134,7 @@ export default function PortfolioIntelligence({scoped=false}) {
 
       <HoldingsEditor scoped={scoped} />
       {scoped&&<VirtualPortfolios/>}
-      {scoped&&data&&<Box sx={{mb:2}}><Grid container spacing={2}><Grid size={{xs:6,sm:4}}><MetricCard label="Recorded acquisition cost" value={'₹'+data.recordedCost}/></Grid><Grid size={{xs:6,sm:4}}><MetricCard label="Holdings" value={data.count}/></Grid></Grid><Alert severity="info" sx={{mt:2}}>Market value, returns, risk and correlation are unavailable until approved observations and scoped calculations are integrated. Recorded acquisition cost is not current value.</Alert></Box>}
+      {scoped&&data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
@@ -162,7 +164,7 @@ export default function PortfolioIntelligence({scoped=false}) {
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ pb: '12px !important' }}>
                   <Typography variant="caption" color="textSecondary">Portfolio Value</Typography>
-                  <Typography variant="h6" sx={{ fontWeight: "bold" }}>₹{summary.portfolioValue?.toLocaleString('en-IN')}</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: "bold" }}><PriceDisplay value={summary.portfolioValue}/></Typography>
                   <Typography variant="caption" color="textSecondary">{summary.totalHoldings} holdings</Typography>
                 </CardContent>
               </Card>
@@ -172,10 +174,10 @@ export default function PortfolioIntelligence({scoped=false}) {
                 <CardContent sx={{ pb: '12px !important' }}>
                   <Typography variant="caption" color="textSecondary">Total P&L</Typography>
                   <Typography variant="h6" sx={{ color: summary.totalPnL >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}>
-                    {summary.totalPnL >= 0 ? '+' : ''}₹{summary.totalPnL?.toLocaleString('en-IN')}
+                    <PriceDisplay value={summary.totalPnL}/>
                   </Typography>
                   <Typography variant="caption" sx={{ color: summary.totalPnLPct >= 0 ? 'success.main' : 'error.main' }}>
-                    {summary.totalPnLPct >= 0 ? '+' : ''}{summary.totalPnLPct}%
+                    <PercentChange value={summary.totalPnLPct}/>
                   </Typography>
                 </CardContent>
               </Card>
@@ -192,6 +194,7 @@ export default function PortfolioIntelligence({scoped=false}) {
             )}
           </Grid>
 
+          {summary.pricedHoldings!==undefined&&<Alert severity={summary.pricedHoldings===summary.totalHoldings?'info':'warning'} sx={{mb:2}}>Supplied snapshot close {summary.valuationSession||'unavailable'} · {summary.pricedHoldings}/{summary.totalHoldings} holdings priced. {summary.pricedHoldings!==summary.totalHoldings?'Portfolio total and market-weight allocation are unavailable with partial coverage.':'Snapshot marks are not live prices.'}</Alert>}
           {/* ── Holdings table ── */}
           {holdings.length > 0 ? (
             <Paper sx={{ mb: 3 }}>
@@ -265,11 +268,12 @@ export default function PortfolioIntelligence({scoped=false}) {
           )}
 
           {/* ── Correlations ── */}
+          {holdings.length>1&&correlations.length===0&&<Alert severity="info" sx={{mb:2}}>No material correlation confirmed from sufficient comparable dated history; this does not establish diversification.</Alert>}
           {correlations.length > 0 && (
             <Paper sx={{ p: 2 }}>
               <Typography variant="h6" gutterBottom>Correlated Holdings</Typography>
               <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-                Highly correlated holdings move together — a single sector event affects both simultaneously.
+                Correlation uses matching dated comparable returns; it describes historical co-movement, not a shared cause.
               </Typography>
               <TableContainer sx={{ overflowX: "auto", "& table": { minWidth: 640 } }}>
                 <Table size="small">
@@ -287,7 +291,7 @@ export default function PortfolioIntelligence({scoped=false}) {
                         <TableCell><strong>{c.symbolA}</strong> ↔ <strong>{c.symbolB}</strong></TableCell>
                         <TableCell align="right">
                           <Typography sx={{ fontWeight: "bold", color: CORR_RISK_COLOR[c.risk] }}>
-                            {c.r > 0 ? '+' : ''}{c.r}
+                            {c.r > 0 ? '+' : ''}{c.r} ({c.samples} pairs)
                           </Typography>
                         </TableCell>
                         <TableCell>

@@ -2,6 +2,7 @@
 // Compare exact integer-scaled prices and integer volumes before display rounding.
 export function buildAttention(pulse){
   const items=[];
+  const impacts=new Map((pulse.contributions||[]).map(row=>[row.symbol,row.change]));
   let volumeCovered=0;
   for(const row of pulse.rows){
     const delta=row.close-row.previous;
@@ -10,8 +11,15 @@ export function buildAttention(pulse){
     const volumeKnown=Number.isSafeInteger(row.volume)&&row.volume>=0&&Number.isSafeInteger(row.averageVolume20)&&row.averageVolume20>0;
     if(volumeKnown)volumeCovered++;
     const volumeMove=volumeKnown&&BigInt(row.volume)>=BigInt(row.averageVolume20)*2n;
-    if(priceMove||volumeMove)items.push({...row,priceMove,volumeMove,volumeRatio:volumeKnown?row.volume/row.averageVolume20:null});
+    if(priceMove||volumeMove)items.push({...row,priceMove,volumeMove,impact:impacts.get(row.symbol)??null,volumeRatio:volumeKnown?row.volume/row.averageVolume20:null});
   }
-  items.sort((a,b)=>Number(b.priceMove&&b.volumeMove)-Number(a.priceMove&&a.volumeMove)||Number(b.owned)-Number(a.owned)||Math.abs(b.changePct)-Math.abs(a.changePct)||a.symbol.localeCompare(b.symbol));
+  const magnitude=value=>value===null?0n:value<0n?-value:value;
+  items.sort((a,b)=>{
+    const owned=Number(b.owned)-Number(a.owned);
+    if(owned)return owned;
+    const x=magnitude(a.impact),y=magnitude(b.impact);
+    if(x!==y)return x>y?-1:1;
+    return Number(b.priceMove&&b.volumeMove)-Number(a.priceMove&&a.volumeMove)||Math.abs(b.changePct)-Math.abs(a.changePct)||a.symbol.localeCompare(b.symbol);
+  });
   return {items,volumeCovered,complete:pulse.available&&pulse.total>0&&pulse.covered===pulse.total&&volumeCovered===pulse.total};
 }

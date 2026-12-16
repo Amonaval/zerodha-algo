@@ -49,8 +49,12 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.reload();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.goto(origin+'/');
-  await expect(page.getByText(/INFY · Market comparison not available/)).toBeVisible();
-  await expect(page.getByText(/No conclusions can be drawn yet/)).toBeVisible();
+  await expect(page.getByRole('region',{name:'What matters today'})).toBeVisible();
+  await expect(page.getByText('Synthetic demo · Synthetic EOD fixture',{exact:false}).first()).toBeVisible();
+  await expect(page.getByText('Close-to-close move: -4.00%.')).toBeVisible();
+  await expect(page.getByText('Sample business disclosure for review')).toBeVisible();
+  await page.getByRole('button',{name:'Show stock review list'}).click();
+  await expect(page.getByRole('list',{name:'Personal stock review list'}).getByText('INFY',{exact:true})).toBeVisible();
   await nav('Portfolio').click();
   await expect(page.getByRole('heading', { name: 'Portfolio intelligence', exact: true })).toBeVisible();
   await page.getByLabel('NSE symbol',{exact:true}).fill('WIPRO');
@@ -293,9 +297,10 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await page.getByLabel('New browser profile name').fill('Family');
   await page.getByRole('button',{name:'Create browser profile'}).click();
   await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await page.getByLabel('First NSE stock').fill('INFY');
+  await page.getByRole('button',{name:'Track first stock'}).click();
+  await expect(page.getByRole('region',{name:'What matters today'})).toBeVisible();
   await page.goto(origin+'/my-stocks');
-  await page.getByLabel(/Add NSE symbol/).fill('INFY');
-  await page.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();

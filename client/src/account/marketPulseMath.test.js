@@ -21,3 +21,10 @@ describe('daily pulse',()=>{
     expect(buildPulse([],buildToday([],[]),market).value).toBeNull();
   });
 });
+
+it('only compares with a same-bundle benchmark when all held close pairs are known',()=>{
+ const brief=buildToday(holdings,[]);
+ const withIndex={...market,indices:[stock('NIFTY50','101','100')]};
+ expect(buildPulse(holdings,brief,withIndex).benchmarkGap).toBeCloseTo(-3.33,2);
+ expect(buildPulse(holdings,brief,{...withIndex,stocks:[market.stocks[0]]}).benchmarkGap).toBeNull();
+});

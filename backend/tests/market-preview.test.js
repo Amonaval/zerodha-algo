@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {validateSnapshot,project,configureMarketPreview}=require('../market-preview/service');
+const {validateSnapshot,project,configureMarketPreview,createSharedPreview}=require('../market-preview/service');
 const now=Date.parse('2026-12-15T12:00:00Z');
 const raw={synthetic:false,source:'Approved source',session:'2026-12-15',previousSession:'2026-12-14',expectedSession:'2026-12-15',indices:[],stocks:[{symbol:'INFY',close:'1200',previousClose:'1250',comparable:true},{symbol:'TCS',close:'10',previousClose:'9',comparable:false}]};
 test('allowlisted EOD projection, no synthetic in real mode, no noncomparable prior close',()=>{
@@ -27,4 +27,26 @@ test('optional shared sector indices validate and remain independent of private 
  assert.throws(()=>validateSnapshot({...raw,sectors:[sectors[0],sectors[0]]},{now}));
  assert.throws(()=>validateSnapshot({...raw,sectors:null},{now}));
  assert.equal(Object.hasOwn(validateSnapshot(raw,{now}),'sectors'),false);
+});
+
+test('five overlapping workspaces share one source load, cache hits and failure backoff',async()=>{
+ let reads=0,time=now,broken=false;
+ const service=createSharedPreview(async()=>{reads++;if(broken)throw Error('source unavailable');return raw;},{clock:()=>time,refreshMs:60_000,failureMs:15_000});
+ const results=await Promise.all([['INFY'],['TCS'],['INFY','TCS'],['MISSING'],['INFY']].map(symbols=>service.read(symbols)));
+ assert.equal(reads,1);
+ assert.deepEqual(results.map(result=>result.stocks.map(row=>row.symbol)),[['INFY'],['TCS'],['INFY','TCS'],[],['INFY']]);
+ results[0].stocks[0].close='1';
+ assert.equal((await service.read(['INFY'])).stocks[0].close,'1200');
+ await service.read(['TCS']);assert.equal(reads,1);
+ time+=60_001;broken=true;
+ const stale=await service.read(['INFY']);assert.equal(reads,2);assert.equal(stale.stale,true);assert.equal(stale.refreshFailed,true);
+ await service.read(['TCS']);assert.equal(reads,2);
+ time+=15_001;broken=false;
+ assert.equal((await service.read(['INFY'])).stale,false);assert.equal(reads,3);
+ await assert.rejects(service.read(['invalid symbol']));
+});
+test('initial source failure is backed off without inventing observations',async()=>{
+ let reads=0;const service=createSharedPreview(async()=>{reads++;throw Error('missing');},{clock:()=>now});
+ assert.deepEqual(await Promise.all([service.read(['INFY']),service.read(['TCS'])]),[null,null]);
+ assert.equal(reads,1);assert.equal(await service.read(['INFY']),null);assert.equal(reads,1);
 });

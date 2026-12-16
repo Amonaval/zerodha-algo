@@ -10,20 +10,7 @@ const logger = require('../utils/logger');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function pearsonR(xs, ys) {
-  const n = Math.min(xs.length, ys.length);
-  if (n < 10) return null;
-  const xa = xs.slice(-n), ya = ys.slice(-n);
-  const mx = xa.reduce((s, v) => s + v, 0) / n;
-  const my = ya.reduce((s, v) => s + v, 0) / n;
-  let cov = 0, sdx = 0, sdy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = xa[i] - mx, dy = ya[i] - my;
-    cov += dx * dy; sdx += dx * dx; sdy += dy * dy;
-  }
-  const denom = Math.sqrt(sdx * sdy);
-  return denom === 0 ? 0 : Math.round((cov / denom) * 100) / 100;
-}
+const { alignedReturnCorrelation } = require('../utils/portfolio-returns');
 
 function deriveHealth(marketState, pnlPct, technicals) {
   const { rsiZone, trendBias, macdBias } = marketState;
@@ -31,7 +18,7 @@ function deriveHealth(marketState, pnlPct, technicals) {
 
   if (technicals.rsi !== null && technicals.rsi !== undefined) {
     const r = technicals.rsi;
-    if (rsiZone === 'overbought')       riskFlags.push(`RSI ${r.toFixed(1)} — overbought (potential exit)`);
+    if (rsiZone === 'overbought')       riskFlags.push(`RSI ${r.toFixed(1)} — overbought (research cue)`);
     else if (rsiZone === 'extreme_oversold') riskFlags.push(`RSI ${r.toFixed(1)} — extreme oversold`);
     else if (rsiZone === 'oversold')    riskFlags.push(`RSI ${r.toFixed(1)} — oversold`);
     else if (rsiZone === 'momentum' || rsiZone === 'strong') signals.push(`RSI ${r.toFixed(1)} — ${rsiZone} zone`);
@@ -74,7 +61,7 @@ function deriveHealth(marketState, pnlPct, technicals) {
     healthReason = 'Mixed signals — review before adding to position';
   } else {
     health = 'HOLD';
-    healthReason = signals[0] ? `${signals[0]} — no action needed` : 'Setup looks intact';
+    healthReason = signals[0] ? `${signals[0]} — technical observation, not an investment decision` : 'Setup looks intact';
   }
 
   return { health, healthReason, signals, riskFlags };
@@ -140,18 +127,23 @@ class PortfolioIntelligenceService {
     const snap = snapshotService.getLatest();
 
     // ── 2. For each holding, compute health ───────────────────────────────
-    const holdings = holdingsIn.map(h => this._analyzeHolding(h, snap));
+    const usable=Object.values(snap?.symbols||{}).filter(row=>typeof row?.candleDate==='string'&&Number.isFinite(row.price)&&row.price>0&&!snap?.failed?.includes(row.symbol)&&!snap?.invalid?.includes(row.symbol));
+    const session=usable.map(row=>row.candleDate).sort().at(-1)??null;
+    const holdings = holdingsIn.map(h => this._analyzeHolding(h, snap, session));
+    const priced=holdings.filter(h=>h.currentValue!==null);
+    const complete=priced.length===holdings.length;
 
     // ── 3. Sector concentration ───────────────────────────────────────────
-    const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0) || 1;
+    const coveredValue = priced.reduce((s,h)=>s+h.currentValue,0);
+    const totalValue = complete ? coveredValue : null;
     const sectorMap  = {};
-    for (const h of holdings) {
+    for (const h of priced) {
       const sec = h.sector;
       if (!sectorMap[sec]) sectorMap[sec] = { sector: sec, symbols: [], totalValue: 0 };
       sectorMap[sec].symbols.push(h.symbol);
       sectorMap[sec].totalValue += h.currentValue;
     }
-    const sectors = Object.values(sectorMap).map(s => {
+    const sectors = (complete&&coveredValue>0?Object.values(sectorMap):[]).map(s => {
       const alloc = Math.round((s.totalValue / totalValue) * 1000) / 10;
       return {
         sector:       s.sector,
@@ -164,14 +156,14 @@ class PortfolioIntelligenceService {
 
     // ── 4. Pairwise correlations ──────────────────────────────────────────
     const symbols = holdings.map(h => h.symbol);
-    const priceHistories = this._getPriceHistories(symbols);
+    const priceHistories = this._getPriceHistories(symbols,snap);
     const correlations = this._computeCorrelations(symbols, priceHistories);
 
     // ── 5. Summary ────────────────────────────────────────────────────────
     const counts = { URGENT: 0, WATCH: 0, REVIEW: 0, HOLD: 0 };
     for (const h of holdings) counts[h.health] = (counts[h.health] || 0) + 1;
-    const totalPnL    = holdings.reduce((s, h) => s + h.pnlAbs, 0);
-    const totalPnLPct = Math.round((totalPnL / (totalValue - totalPnL)) * 10000) / 100;
+    const totalPnL = complete?holdings.reduce((s,h)=>s+h.pnlAbs,0):null;
+    const totalPnLPct = complete&&totalValue-totalPnL>0?Math.round((totalPnL/(totalValue-totalPnL))*10000)/100:null;
 
     const urgentHoldings = holdings.filter(h => h.health === 'URGENT');
     const watchHoldings  = holdings.filter(h => h.health === 'WATCH');
@@ -184,8 +176,9 @@ class PortfolioIntelligenceService {
       summary: {
         ...counts,
         totalHoldings: holdings.length,
-        portfolioValue: Math.round(totalValue),
-        totalPnL:    Math.round(totalPnL),
+        portfolioValue: totalValue===null?null:Math.round(totalValue),
+        totalPnL: totalPnL===null?null:Math.round(totalPnL),
+        pricedHoldings:priced.length,coveredValue:Math.round(coveredValue),valuationSession:session,
         totalPnLPct,
         topRisk,
         dataSource: isDemoMode() ? 'demo' : 'live',
@@ -193,20 +186,20 @@ class PortfolioIntelligenceService {
     };
   }
 
-  _analyzeHolding(h, snap) {
+  _analyzeHolding(h, snap, session) {
     const symbol     = h.symbol;
     const qty        = h.qty;
     const entryPrice = h.avgPrice;
-    const sector     = SECTOR_MAP[symbol] || 'Other';
+    const sector     = SECTOR_MAP[symbol] || 'Unknown';
     const entry      = snap?.symbols?.[symbol];
 
-    if (!entry) {
+    if (!entry||!Number.isFinite(entry.price)||entry.price<=0||!session||entry.candleDate!==session||snap?.failed?.includes(symbol)||snap?.invalid?.includes(symbol)) {
       return {
-        symbol, sector, qty, entryPrice, currentPrice: entryPrice,
-        pnlAbs: 0, pnlPct: 0, currentValue: entryPrice * qty,
+        symbol, sector, qty, entryPrice, currentPrice: null,
+        pnlAbs: null, pnlPct: null, currentValue: null,
         health: 'REVIEW', healthReason: 'No market data yet for this stock — it will appear after the next update',
         signals: [], riskFlags: [], noData: true,
-        marketState: computeMarketState(symbol, {}, entryPrice),
+        marketState: null,
       };
     }
     const currentPrice = entry.price;
@@ -226,12 +219,11 @@ class PortfolioIntelligenceService {
     };
   }
 
-  _getPriceHistories(symbols) {
-    const histories = {};
-    for (const sym of symbols) {
-      const h = this.scannerService?.priceHistory?.get(sym);
-      histories[sym] = h ? h.map(p => p.price) : [];
-    }
+  _getPriceHistories(symbols,snapshot) {
+    // Existing scanner ticks lack synchronized dated intervals. Only explicitly
+    // comparable history (currently synthetic) can support a correlation.
+    const histories={};
+    for(const sym of symbols)histories[sym]=snapshot?.symbols?.[sym]?.returnHistory||[];
     return histories;
   }
 
@@ -240,16 +232,17 @@ class PortfolioIntelligenceService {
     for (let i = 0; i < symbols.length; i++) {
       for (let j = i + 1; j < symbols.length; j++) {
         const a = symbols[i], b = symbols[j];
-        const r = pearsonR(histories[a], histories[b]);
-        if (r === null) continue;
+        const result=alignedReturnCorrelation(histories[a],histories[b]);
+        if(!result)continue;
+        const {r,samples}=result;
         const absR = Math.abs(r);
         const risk = absR >= 0.7 ? 'HIGH' : absR >= 0.4 ? 'MODERATE' : 'LOW';
         if (risk !== 'LOW') {
           corrs.push({
             symbolA: a, symbolB: b,
-            r,
+            r,samples,
             risk,
-            note: `${risk === 'HIGH' ? 'Highly' : 'Moderately'} correlated — ${SECTOR_MAP[a] === SECTOR_MAP[b] ? 'same sector (' + (SECTOR_MAP[a] || 'Other') + ')' : 'cross-sector'}`,
+            note: `${risk === 'HIGH' ? 'Highly' : 'Moderately'} correlated — ${!SECTOR_MAP[a]||!SECTOR_MAP[b]?'sector unknown':SECTOR_MAP[a]===SECTOR_MAP[b]?'same sector ('+SECTOR_MAP[a]+')':'cross-sector'}`,
           });
         }
       }

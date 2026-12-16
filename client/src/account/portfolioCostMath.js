@@ -31,3 +31,23 @@ export function summarizePortfolio(holdings,watchlist) {
   const topFive=rows.slice(0,5).reduce((sum,row)=>sum+row.cost,0n);
   return {available:true,total,rows,largestWeight:rows.length?allocation(rows[0].cost,total):null,topFiveWeight:allocation(topFive,total),untracked:rows.filter(row=>!row.tracked).map(row=>row.symbol)};
 }
+
+// Current supplied close valuation is separate from prior-close comparability.
+// Never substitute cost for a missing mark or mix sessions/partial sums into a total.
+export function summarizeValuation(holdings,watchlist,market){
+  const cost=summarizePortfolio(holdings,watchlist);
+  const empty={available:false,covered:0,total:Array.isArray(holdings)?holdings.length:0,value:null,profit:null,coveredValue:null,coveredCost:null,largestWeight:null};
+  if(!cost.available||!market||market.stale!==false||!Array.isArray(market.stocks))return empty;
+  const marks=new Map(market.stocks.map(row=>[row.symbol,units(row.close)]));
+  let value=0n,coveredCost=0n,largest=0n,covered=0;
+  for(const row of holdings){
+    const mark=marks.get(row.symbol),quantity=units(row.quantity);
+    if(mark===null||mark===undefined||quantity===null)continue;
+    const amount=quantity*mark;
+    value+=amount;coveredCost+=quantity*units(row.avgPrice);covered++;
+    if(amount>largest)largest=amount;
+  }
+  const complete=holdings.length>0&&covered===holdings.length;
+  return {available:covered>0,covered,total:holdings.length,value:complete?value:null,profit:complete?value-coveredCost:null,
+    coveredValue:covered?value:null,coveredCost:covered?coveredCost:null,largestWeight:complete?allocation(largest,value):null};
+}

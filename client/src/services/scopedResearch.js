@@ -10,7 +10,7 @@ export function scopedResearchModel(workspace){
   const brief=buildToday(holdings,watchlist);
   if(!brief.available)throw new Error('Saved research universe unavailable');
   const pulse=buildPulse(holdings,brief,market);
-  return {brief,pulse,attention:buildAttention(pulse),market};
+  return {holdings,watchlist,brief,pulse,attention:buildAttention(pulse),market};
 }
 export async function readScopedResearch({subject,mode,signal}){
   if(mode==='browser'){

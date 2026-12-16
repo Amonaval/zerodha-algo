@@ -1,5 +1,7 @@
 import ScopedPage from '../Access/ScopedPage';
-import { readAccountWatchlist,accountToday } from '../../services/accountWatchlist';
+import { writeAccountWatchlist } from '../../services/accountWatchlist';
+import { readScopedResearch } from '../../services/scopedResearch';
+import TodayBrief from '../../account/TodayBrief.jsx';
 import React, { useState } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, Chip, Divider,
@@ -15,7 +17,7 @@ import {
 import { useNavigate } from 'react-router';
 import apiService from '../../services/api.service';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
-import { invalidatePrivateFeatures } from '../../services/privateQuery';
+import { confirmPrivateWrite, invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import BrokerConnection from '../Settings/BrokerConnection';
 import { PageHeader, MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
@@ -654,16 +656,40 @@ function WhatChangedCard() {
 // ── Main page ───────────────────────────────────────────────────────────────
 
 export default function IntelligenceHome({ verified = false,storageReady=false }) {
-  return verified&&!storageReady ? <ScopedPage title="Today" /> : <IntelligenceView verified={verified} />;
+  return verified ? (storageReady?<ScopedToday />:<ScopedPage title="Today" />) : <IntelligenceView verified={false} />;
+}
+
+// Reuse the existing briefing within the original route, scoped to the active identity.
+function ScopedToday(){
+  const scope=usePrivateScope();
+  const query=usePrivateQuery('research-observations',{},readScopedResearch);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(null);
+  async function trackStock(symbol){
+    if(busy||query.isError)return;
+    setBusy(true);setError(null);
+    try{
+      const next=await writeAccountWatchlist(scope,'add',{symbol});
+      await confirmPrivateWrite(scope,'watchlist',{},next,['today','research-observations']);
+    }catch(err){
+      setError(err.message==='saved_refresh_failed'?'Stock saved; refresh to confirm it.':'Could not track this stock. Refresh and retry.');
+      await invalidatePrivateFeatures(scope,['watchlist','today','research-observations']);
+    }finally{setBusy(false);}
+  }
+  return <Box>
+    <Box sx={{display:'flex',justifyContent:'flex-end',mb:1}}>
+      <Button variant="outlined" size="small" startIcon={<Refresh/>} disabled={query.isFetching||busy} onClick={()=>{setError(null);void query.refetch();}}>Refresh</Button>
+    </Box>
+    {(error||query.isError)&&<Alert severity="warning" sx={{mb:2}}>{error||'Could not load the saved research universe. Refresh to retry.'}</Alert>}
+    {query.data&&!query.isError?<TodayBrief embedded holdings={query.data.holdings} watchlist={query.data.watchlist} market={query.data.market} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
+    <AdvancedTools />
+  </Box>;
 }
 
 function IntelligenceView({verified}) {
-  const navigate = useNavigate();
   const [showMore, setShowMore] = useState(false);
-  const [showTools, setShowTools] = useState(false);
   const [reviewed, setReviewed] = useState(false);
-  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject,mode }) => {
-    if(verified)return accountToday(await readAccountWatchlist(subject,signal,mode));
+  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject }) => {
     const response = await apiService.get('/today', { profile: subject }, { signal, timeout: 20000 });
     if (!signal.aborted) track('today_opened', { needAttention: response.data?.data?.needAttention?.length });
     return response.data?.data || null;
@@ -724,6 +750,15 @@ function IntelligenceView({verified}) {
         </Collapse>
       </Box>}
 
+      <AdvancedTools />
+    </Box>
+  );
+}
+
+function AdvancedTools(){
+  const navigate=useNavigate();
+  const [showTools,setShowTools]=useState(false);
+  return <Box sx={{mt:2}}>
       <Button size="small" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} endIcon={showTools ? <ExpandLess /> : <ExpandMore />}>Advanced tools</Button>
       <Collapse in={showTools} unmountOnExit><Grid container spacing={1.5} sx={{ mt: .5 }}>
         {[
@@ -744,6 +779,5 @@ function IntelligenceView({verified}) {
           </Grid>
         ))}
       </Grid></Collapse>
-    </Box>
-  );
+  </Box>;
 }

@@ -15,6 +15,7 @@ const mockService = require('./mock.service');
 const evidenceService = require('./evidence.service');
 const { holdingsFile } = require('../utils/profile-paths');
 const { computeMarketState } = require('../utils/market-state');
+const { datedReturns } = require('../utils/portfolio-returns');
 
 const PROFILES_DIR = path.join(__dirname, '../../profiles');
 // Demo and live snapshots are kept apart so sample candles can never reach live users.
@@ -106,6 +107,8 @@ class SnapshotService {
       technicals: ev.technicals,
       keyLevels: ev.keyLevels,
       sector: ev.sector,
+      // Raw live history is not independently verified for corporate actions.
+      ...(demo?{returnHistory:datedReturns(candles)}:{}),
     };
   }
 

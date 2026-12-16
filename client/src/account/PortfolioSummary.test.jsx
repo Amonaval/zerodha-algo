@@ -11,3 +11,14 @@ describe('portfolio intelligence',()=>{
     expect(screen.getByText(/1 of 1 holdings not on My Stocks/)).toBeTruthy();
   });
 });
+
+it('shows supplied valuation and refuses to label a partial mark as a portfolio total',()=>{
+ const holdings=[{symbol:'INFY',quantity:'2',avgPrice:'100'},{symbol:'TCS',quantity:'1',avgPrice:'100'}];
+ const market={stale:false,synthetic:true,source:'Fixture',session:'2026-12-15',stocks:[{symbol:'INFY',close:'120',comparable:false},{symbol:'TCS',close:'110'}]};
+ const {rerender}=render(<PortfolioSummary holdings={holdings} watchlist={[]} market={market} embedded/>);
+ expect(screen.getByText('₹350.00')).toBeTruthy();
+ expect(screen.getByText('+₹50.00')).toBeTruthy();
+ rerender(<PortfolioSummary holdings={holdings} watchlist={[]} market={{...market,stocks:market.stocks.slice(0,1)}} embedded/>);
+ expect(screen.queryByText('₹350.00')).toBeNull();
+ expect(screen.getByText(/Partial coverage only/)).toBeTruthy();
+});

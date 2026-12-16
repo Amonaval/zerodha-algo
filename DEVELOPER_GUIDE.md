@@ -4,7 +4,7 @@ For exact CI runs and unresolved acceptance checks, see the [implementation log]
 
 Updated 16 Dec 2026. Read [AGENTS](AGENTS.md), [architecture](ARCHITECTURE.md), [master roadmap](.plans/MASTER_ROADMAP.md), [next mission](.product/03_NEXT_MISSION.md), [handover](.plans/HANDOVER_NEXT_SESSION.md).
 ## CI cadence
-Founder-approved target: ordinary pushes run one pinned Linux verification pipeline (syntax, backend/client tests, lint, typecheck and production build); targeted RLS or dependency/image checks when relevant, full matrix before milestone closure. Batch related work into a single push. The proposed workflow configuration change was blocked; existing three workflows remain active, and the full exact-SHA verification remains mandatory until a reviewed change is installed. No CI or deployment secrets are needed for this local candidate.
+Founder-approved target: ordinary pushes run one pinned Linux verification pipeline (syntax, backend/client tests, lint, typecheck and production build); targeted RLS or dependency/image checks when relevant, full matrix before milestone closure. Batch related work into a single push. Workflow consolidation installed at ab78bab. Ordinary feature-branch pushes run the pinned Linux gate; relevant changes enable extended checks. Use [full-ci] in milestone commit messages or manually dispatch Verify application for full verification. No CI or deployment secrets are needed for this local candidate.
 
 ## Setup (verified baseline)
 For user-facing workflows, environment reference and verification see [user guide](docs/USER_GUIDE.md), [setup](docs/SETUP_AND_CONFIGURATION.md) and [validation](docs/VALIDATION_GUIDE.md).

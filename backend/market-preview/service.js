@@ -41,22 +41,51 @@ function project(snapshot,symbols){
   const wanted=new Set(symbols);
   return {...snapshot,stocks:snapshot.stocks.filter(row=>wanted.has(row.symbol)),events:projectEvents(snapshot.events,wanted)};
 }
+// Cache the shared approved source, never the requesting user's projection.
+function createSharedPreview(load,{clock=Date.now,refreshMs=60000,failureMs=15000}={}){
+  let cached=null,cachedDate=null,nextCheck=0,pending=null,failed=false;
+  async function read(symbols){
+    if(!Array.isArray(symbols)||symbols.length>125||symbols.some(s=>typeof s!=='string'||!SYMBOL.test(s)))throw new Error('invalid projection');
+    if(clock()>=nextCheck){
+      if(!pending){
+        pending=(async()=>{
+          try{
+            const raw=await load();
+            const at=clock();
+            cached=validateSnapshot(raw,{now:at});cachedDate=istDate(at);
+            failed=false;nextCheck=at+refreshMs;
+          }catch{failed=true;nextCheck=clock()+failureMs;}
+        })().finally(()=>{pending=null;});
+      }
+      await pending;
+    }
+    if(!cached)return null;
+    // Only sanitized observations are retained. Fresh hits require no source read or parse.
+    const at=clock();
+    if(cachedDate!==istDate(at)){
+      try{cached=validateSnapshot(cached,{now:at});cachedDate=istDate(at);}catch{return null;}
+    }
+    const snapshot=failed?{...cached,stale:true,events:cached.events?{...cached.events,stale:true}:null,refreshFailed:true}:cached;
+    return structuredClone(project(snapshot,symbols));
+  }
+  return Object.freeze({read});
+}
 function configureMarketPreview(env){
   if(env.HOSTED_EOD_FILE===undefined&&!env.HOSTED_EOD_APPROVED_ACK)return null;
   if(env.HOSTED_EOD_APPROVED_ACK!=='true'||!env.HOSTED_EOD_FILE||env.NODE_ENV==='production')throw new Error('Approved local EOD file requires explicit rights acknowledgement and non-production mode');
   const file=env.HOSTED_EOD_FILE;
-  return Object.freeze({async read(symbols){
+  return createSharedPreview(async()=>{
     let handle;
     try{
       handle=await fs.open(file,'r');
       const info=await handle.stat();
-      if(!info.isFile()||info.size>MAX_BYTES||info.size===0)return null;
+      if(!info.isFile()||info.size>MAX_BYTES||info.size===0)throw new Error('invalid source file');
       const buffer=Buffer.alloc(info.size+1);
       const {bytesRead}=await handle.read(buffer,0,buffer.length,0);
-      if(bytesRead!==info.size)return null;
+      if(bytesRead!==info.size)throw new Error('source changed during read');
       const raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,bytesRead)));
-      return project(validateSnapshot(raw),symbols);
-    }catch{return null;}finally{if(handle)await handle.close().catch(()=>{});}
-  }});
+      return raw;
+    }finally{if(handle)await handle.close().catch(()=>{});}
+  });
 }
-module.exports={validateSnapshot,project,configureMarketPreview};
+module.exports={validateSnapshot,project,configureMarketPreview,createSharedPreview};

@@ -4,7 +4,7 @@ export const signedMoney=value=>signed(value,rupees);
 export const pct=(change,base)=>base>0n?Number((change<0n?-1n:1n)*((change<0n?-change:change)*10000n+base/2n)/base)/100:null;
 export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
 export function buildPulse(holdings,brief,market){
-  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],indices:[],ownedCovered:0,ownedTotal:holdings.length,change:null,value:null,returnPct:null};
+  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null};
   if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
   const observations=new Map(market.stocks.map(row=>[row.symbol,row]));
   const parse=row=>{
@@ -28,6 +28,9 @@ export function buildPulse(holdings,brief,market){
     const row=rows.find(x=>x.symbol===holding.symbol),q=units(holding.quantity);
     return row&&q!==null?[{symbol:holding.symbol,change:q*(row.close-row.previous)}]:[];
   }).sort((a,b)=>a.change===b.change?a.symbol.localeCompare(b.symbol):a.change>b.change?-1:1);
+  const returnPct=complete?pct(value-prior,prior):null;
+  const benchmark=indices.find(row=>row.symbol==='NIFTY50');
   return {available:true,contributions,covered:rows.length,total:brief.uniqueCount,rows,indices,ownedCovered,ownedTotal:holdings.length,
-    value:complete?value:null,change:complete?value-prior:null,returnPct:complete?pct(value-prior,prior):null};
+    value:complete?value:null,change:complete?value-prior:null,returnPct,
+    benchmarkGap:returnPct!==null&&benchmark?returnPct-benchmark.changePct:null};
 }
