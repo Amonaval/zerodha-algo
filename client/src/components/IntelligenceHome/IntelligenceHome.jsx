@@ -1,4 +1,5 @@
 import ScopedPage from '../Access/ScopedPage';
+import { readAccountWatchlist,accountToday } from '../../services/accountWatchlist';
 import React, { useState } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, Chip, Divider,
@@ -184,15 +185,15 @@ function AttentionSection({ data }) {
     <Box sx={{ mb: 3 }}>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
         <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Tracked" value={data.watchlistCount} /></Grid>
-        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Needs review" value={attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
-        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="No material change" value={unchanged.length} detail="Monitored daily signals" /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Needs review" value={data.comparisonUnavailable ? '—' : attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="No material change" value={data.comparisonUnavailable ? '—' : unchanged.length} detail="Monitored daily signals" /></Grid>
         <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Incomplete coverage" value={pending.length} /></Grid>
       </Grid>
       {data.freshness?.stale && <Alert severity="warning" sx={{ mb: 1.5 }}>{data.freshness.reason}</Alert>}
       <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h6" component="h2">{attention.length ? 'Needs your attention' : 'Your watchlist review'}</Typography>
         {!attention.length && <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
-          {pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material change across the monitored daily signals.'}
+          {data.comparisonUnavailable ? 'Market comparison is unavailable. No conclusions can be drawn yet.' : pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material change across the monitored daily signals.'}
         </Typography>}
         {attention.map((it, i) => <React.Fragment key={it.symbol}>{i > 0 && <Divider />}<AttentionItem item={it} /></React.Fragment>)}
         {!!unchanged.length && <Box sx={{ mt: 2 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>No material change for {unchanged.length} stocks</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>{unchanged.join(' · ')}</Typography></Box>}
@@ -652,22 +653,23 @@ function WhatChangedCard() {
 
 // ── Main page ───────────────────────────────────────────────────────────────
 
-export default function IntelligenceHome({ verified = false }) {
-  return verified ? <ScopedPage title="Today" /> : <LocalIntelligenceHome />;
+export default function IntelligenceHome({ verified = false,storageReady=false }) {
+  return verified&&!storageReady ? <ScopedPage title="Today" /> : <IntelligenceView verified={verified} />;
 }
 
-function LocalIntelligenceHome() {
+function IntelligenceView({verified}) {
   const navigate = useNavigate();
   const [showMore, setShowMore] = useState(false);
   const [showTools, setShowTools] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject }) => {
+    if(verified)return accountToday(await readAccountWatchlist(subject,signal));
     const response = await apiService.get('/today', { profile: subject }, { signal, timeout: 20000 });
     if (!signal.aborted) track('today_opened', { needAttention: response.data?.data?.needAttention?.length });
     return response.data?.data || null;
   });
   const briefQuery = usePrivateQuery('morning-brief', {}, async ({ signal }) =>
-    (await apiService.get('/morning-brief', {}, { signal, timeout: 20000 })).data?.data || null, showMore);
+    (await apiService.get('/morning-brief', {}, { signal, timeout: 20000 })).data?.data || null, showMore&&!verified);
   const data = todayQuery.data ?? null;
   const loading = todayQuery.isFetching;
   const error = todayQuery.error && (todayQuery.error.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.');
@@ -685,7 +687,7 @@ function LocalIntelligenceHome() {
       <PageHeader title="Today" description={`Your daily watchlist briefing · ${dateStr} · ${timeStr} IST`}
         actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
 
-      <BrokerConnection compact />
+      {!verified&&<BrokerConnection compact />}
       {error && <Alert severity="warning" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ mb: 2.5 }}>{error}</Alert>}
 
       {loading && !data && (
@@ -701,13 +703,13 @@ function LocalIntelligenceHome() {
         <>
           {data.watchlistCount === 0 ? <EmptyWatchlist /> : <AttentionSection data={data} />}
           {data.marketAvailable === false && <Alert severity="info" sx={{ mb: 2 }}>Market overview is temporarily unavailable. Your watchlist results remain available.</Alert>}
-          <MarketStrip market={data.market} />
-          <ResearchSection research={data.research} />
-          {data.watchlistCount > 0 && <Button variant="outlined" disabled={reviewed || loading} onClick={() => { track('today_reviewed', { tracked: data.watchlistCount, evaluated: data.watchlistCount - (data.pending?.length || 0), complete: data.complete === true }); setReviewed(true); }} sx={{ mb: 2 }}>{reviewed ? 'Reviewed' : 'Mark briefing reviewed'}</Button>}
+          {!verified&&<MarketStrip market={data.market} />}
+          {!verified&&<ResearchSection research={data.research} />}
+          {!verified&&data.watchlistCount > 0 && <Button variant="outlined" disabled={reviewed || loading} onClick={() => { track('today_reviewed', { tracked: data.watchlistCount, evaluated: data.watchlistCount - (data.pending?.length || 0), complete: data.complete === true }); setReviewed(true); }} sx={{ mb: 2 }}>{reviewed ? 'Reviewed' : 'Mark briefing reviewed'}</Button>}
         </>
       )}
 
-      <Box sx={{ mb: 2.5 }}>
+      {!verified&&<Box sx={{ mb: 2.5 }}>
         <Button size="small" onClick={() => setShowMore(v => !v)} sx={{ textTransform: 'none' }}
           endIcon={showMore ? <ExpandLess /> : <ExpandMore />}>
           More market detail (sectors, setups, scans, what changed)
@@ -720,7 +722,7 @@ function LocalIntelligenceHome() {
             <Grid size={{ xs: 12 }}><WhatChangedCard /></Grid>
           </Grid>
         </Collapse>
-      </Box>
+      </Box>}
 
       <Button size="small" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} endIcon={showTools ? <ExpandLess /> : <ExpandMore />}>Advanced tools</Button>
       <Collapse in={showTools} unmountOnExit><Grid container spacing={1.5} sx={{ mt: .5 }}>

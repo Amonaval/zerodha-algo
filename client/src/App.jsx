@@ -219,7 +219,7 @@ function AppShell({ identity }) {
     }
   };
 
-  const queryMode = !verified && modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
+  const queryMode = verified ? (identity.storageReady ? 'account' : 'unknown') : modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
   const safeRoute = (title, element) => verified ? <ScopedPage title={title} /> : element;
   const privateRoute = element => queryMode !== 'unknown' ? element : (
     <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => window.location.reload()}>Retry</Button>}>
@@ -345,8 +345,8 @@ function AppShell({ identity }) {
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
               <PrivateQueryProvider key={JSON.stringify([verified ? identity.sessionKey : activeProfile, queryMode])} subject={verified ? identity.sessionKey : activeProfile} mode={queryMode}>
               <Routes>
-                <Route path="/" element={verified ? <IntelligenceHome verified /> : privateRoute(<IntelligenceHome />)} />
-                <Route path="/my-stocks" element={verified ? <MyStocks verified /> : privateRoute(<MyStocks />)} />
+                <Route path="/" element={verified ? <IntelligenceHome verified storageReady={identity.storageReady} /> : privateRoute(<IntelligenceHome />)} />
+                <Route path="/my-stocks" element={verified ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
                 <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />

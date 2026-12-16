@@ -1,5 +1,5 @@
 'use strict';
-const { exactObject, holding, symbol, revision, fail } = require('./contract');
+const { exactObject, holding, symbol, revision, fail, MAX_WATCHLIST } = require('./contract');
 const { previewCsv } = require('./csv');
 function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const prefix = '/api/account/workspace';
@@ -21,6 +21,9 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     if(marketPreview)try{market=await marketPreview.read([...new Set([...data.holdings,...data.watchlist].map(row=>row.symbol))]);}catch{/* optional source must not block private workspace */}
     return {...data,brokerStatus:brokerStatus(session),...(adminAccess(session)?{adminAccess:true}:{}),...(marketPreview?{market}: {})};
   });
+  get('/watchlist', async repo => ({
+    rows:await repo.readWatchlist(),cap:MAX_WATCHLIST,
+  }));
   get('/broker/status', (repo,body,session) => brokerStatus(session));
   if (brokerPreview) {
     post('/broker/start', (repo,body,session) => { exactObject(body,[]); return brokerPreview.start(session); });

@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — recovery verified; M1.2 account watchlist source
+724b0f0 application CI 49784031269 all six jobs passed; dependency and container security passed. Real mail/redirect allowlist not verified. M1.2 reuses original My Stocks and Today, dedicated watchlist-only read with existing RLS repository, per-login query scope, revision-bound removal and confirmed read after mutation; no private legacy calls. Today shows tracked stocks with unavailable comparisons rather than false quiet. Tests extend canonical A/B switching, stale write, reload and removal. No new schema/provider calls. CI pending. Founder requests continuous sequence, consolidated functional acceptance rather than repeated manual checks.
+
 ## 16 Dec 2026 — original-shell identity verified; recovery source
 [1a3ca08](https://github.com/Amonaval/zerodha-algo/commit/1a3ca080ff3925b76ebc202bfb6aeec9709a9919) [application CI 49781435441](https://github.com/Amonaval/zerodha-algo/actions/runs/49781435441) all six jobs green, 15/15 browser, literal dev:all startup both loopback hosts; audit/container security green. Founder saw expected scoped placeholder. Remaining M1.1 recovery uses existing server-side flow cookies, PKCE recover/exchange, recovery-only token, same-browser ten-minute deadline, no ordinary session, password update, local subject-session invalidation and provider global logout attempt. Dedicated original SPA reset screen, exact callback on 3000, synthetic backend and browser tests. Supabase Auth API reference reviewed; changelog markdown unavailable. No real provider calls/email/cloud changes. New CI pending; M1.2 gated.
 

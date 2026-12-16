@@ -7,7 +7,8 @@ import {
 import { Delete, ExpandMore, ExpandLess } from '@mui/icons-material';
 import axios from 'axios';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
-import { confirmPrivateWrite } from '../../services/privateQuery';
+import { readAccountWatchlist,writeAccountWatchlist } from '../../services/accountWatchlist';
+import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
@@ -29,7 +30,7 @@ function Row({ item, onRemove, busy }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
@@ -73,14 +74,14 @@ function Row({ item, onRemove, busy }) {
   );
 }
 
-export default function MyStocks({ verified = false }) {
-  return verified ? <ScopedPage title="My Stocks" /> : <LocalMyStocks />;
+export default function MyStocks({ verified = false,storageReady=false }) {
+  return verified&&!storageReady ? <ScopedPage title="My Stocks" /> : <StocksView verified={verified} />;
 }
 
-function LocalMyStocks() {
+function StocksView({verified}) {
   const scope = usePrivateScope();
   const profile = encodeURIComponent(scope.subject);
-  const query = usePrivateQuery('watchlist', {}, async ({ signal }) =>
+  const query = usePrivateQuery('watchlist', {}, async ({ signal,subject }) => verified ? readAccountWatchlist(subject,signal) :
     (await axios.get(`${API}/profiles/${profile}/watchlist`, { signal, timeout: 20000 })).data);
   const data = query.data ?? null;
   const [input, setInput] = useState('');
@@ -88,19 +89,28 @@ function LocalMyStocks() {
   const [busy, setBusy] = useState(false);
   const error = writeError || (query.error && (query.error.response?.data?.error || 'Could not load your stocks'));
 
-  useEffect(() => { track('my_stocks_opened'); }, []);
+  useEffect(() => { if(!verified)track('my_stocks_opened'); }, [verified]);
+  const reportWriteError=async(err,fallback)=>{
+    if(err.message==='saved_refresh_failed'){
+      setError('Change saved, but the watchlist could not be refreshed. Retry before editing again.');
+      await invalidatePrivateFeatures(scope,['watchlist','today']);
+    }else if(err.message==='conflict'){
+      setError('Watchlist changed or symbol already exists. Refresh and retry.');
+      await invalidatePrivateFeatures(scope,['watchlist','today']);
+    }else setError(err.response?.data?.error||fallback);
+  };
 
   const add = async (e) => {
     e.preventDefault();
     if (!input.trim() || busy) return;
     setBusy(true); setError(null);
     try {
-      const next = (await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data;
+      const next = verified ? await writeAccountWatchlist(scope,'add',{symbol:input.trim().toUpperCase()}) : (await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data;
       if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief'])) {
-        setInput(''); track('stocks_added', { symbol: input.toUpperCase() });
-        if (next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
+        setInput(''); if(!verified)track('stocks_added', { symbol: input.toUpperCase() });
+        if (!verified && next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
       }
-    } catch (err) { setError(err.response?.data?.error || 'Could not add that stock'); }
+    } catch (err) { await reportWriteError(err,'Could not add that stock'); }
     finally { setBusy(false); }
   };
 
@@ -108,9 +118,9 @@ function LocalMyStocks() {
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const next = (await axios.delete(`${API}/profiles/${profile}/watchlist/${encodeURIComponent(symbol)}`)).data;
-      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief'])) track('stocks_removed', { symbol });
-    } catch (err) { setError(err.response?.data?.error || 'Could not remove that stock'); }
+      const next = verified ? await writeAccountWatchlist(scope,'remove',{symbol,revision:data.items.find(row=>row.symbol===symbol)?.revision}) : (await axios.delete(`${API}/profiles/${profile}/watchlist/${encodeURIComponent(symbol)}`)).data;
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief']) && !verified) track('stocks_removed', { symbol });
+    } catch (err) { await reportWriteError(err,'Could not remove that stock'); }
     finally { setBusy(false); }
   };
 
@@ -121,7 +131,7 @@ function LocalMyStocks() {
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
           onChange={(e) => setInput(e.target.value.toUpperCase())} slotProps={{ htmlInput: { maxLength: 20 } }} />
-        <Button type="submit" variant="contained" disabled={busy || !input.trim() || (data && data.symbols.length >= data.cap)}>
+        <Button type="submit" variant="contained" disabled={busy || !input.trim() || (verified&&(!data||query.isError)) || (data && data.symbols.length >= data.cap)}>
           {busy ? <CircularProgress size={20} /> : 'Add'}
         </Button>
       </Box>
@@ -143,7 +153,7 @@ function LocalMyStocks() {
                 <TableCell>As of</TableCell><TableCell />
               </TableRow>
             </TableHead>
-            <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy} />)}</TableBody>
+            <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy||query.isError} />)}</TableBody>
           </Table>
         </FinancialTable>
       )}

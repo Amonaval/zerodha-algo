@@ -1,9 +1,9 @@
 const BASE = '/api/account';
-async function call(path, body, workspaceSession) {
+async function call(path, body, workspaceSession, signal) {
   const response = await fetch(BASE + path, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-    signal: AbortSignal.timeout(10000),
+    signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
     headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(workspaceSession ? { 'x-workspace-session': workspaceSession } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -30,6 +30,7 @@ export const accountApi = {
   updatePassword: password => call('/recovery/update', { password }),
   admin: session => call('/admin', undefined, session),
   workspace: session => call('/workspace', undefined, session),
+  watchlist: (session, signal) => call('/workspace/watchlist', undefined, session, signal),
   workspaceAction: (session, action, body) => call('/workspace/' + action, body, session),
   signOut: () => call('/sign-out', {}),
 };
