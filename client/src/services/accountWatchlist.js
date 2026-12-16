@@ -1,18 +1,20 @@
 import { accountApi } from '../account/api';
 import { ensureCurrent } from './privateQuery';
+import { readBrowserProfile,changeBrowserProfile } from './browserWorkspace';
 
-export async function readAccountWatchlist(subject,signal){
-  const result=await accountApi.watchlist(subject,signal);
+export async function readAccountWatchlist(subject,signal,mode='account'){
+  const result=mode==='browser'?{rows:(await readBrowserProfile(subject)).watchlist,cap:25}:await accountApi.watchlist(subject,signal);
   if(!Array.isArray(result.rows)||result.cap!==25||result.rows.length>result.cap||new Set(result.rows.map(row=>row.symbol)).size!==result.rows.length)throw new Error('Invalid watchlist');
   return {cap:result.cap,symbols:result.rows.map(row=>row.symbol),
-    items:result.rows.map(row=>({...row,pending:true,status:'account_pending'}))};
+    items:result.rows.map(row=>({...row,pending:true,status:mode==='browser'?'browser_pending':'account_pending'}))};
 }
 export async function writeAccountWatchlist(scope,action,body){
   ensureCurrent(scope);
-  if(scope.mode!=='account')throw new Error('Invalid account scope');
-  await accountApi.workspaceAction(scope.subject,'watchlist/'+action,body);
+  if(!['account','browser'].includes(scope.mode))throw new Error('Invalid workspace scope');
+  if(scope.mode==='browser')await changeBrowserProfile(scope.subject,'watchlist',action,body);
+  else await accountApi.workspaceAction(scope.subject,'watchlist/'+action,body);
   ensureCurrent(scope);
-  try{return await readAccountWatchlist(scope.subject);}
+  try{return await readAccountWatchlist(scope.subject,undefined,scope.mode);}
   catch{throw new Error('saved_refresh_failed');}
 }
 export function accountToday(watchlist){

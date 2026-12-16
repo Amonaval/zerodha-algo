@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — M1.2 verified; M2.1 browser persistence foundation SOURCE
+eb69bc5 application CI 49785153076 all six jobs passed; dependency/container security green. Explicit named browser profiles use IndexedDB transactional CRUD, no legacy token, strict versioned watchlist/holdings backup and non-overwriting restore. Original My Stocks/Today use same scoped query boundary. Existing local profile access preserved. Browser test and validation added. Holdings editor/paper/virtual/preferences and remaining M2 not yet connected. No actual cloud migration or provider activation. New CI pending.
+
 ## 16 Dec 2026 — recovery verified; M1.2 account watchlist source
 724b0f0 application CI 49784031269 all six jobs passed; dependency and container security passed. Real mail/redirect allowlist not verified. M1.2 reuses original My Stocks and Today, dedicated watchlist-only read with existing RLS repository, per-login query scope, revision-bound removal and confirmed read after mutation; no private legacy calls. Today shows tracked stocks with unavailable comparisons rather than false quiet. Tests extend canonical A/B switching, stale write, reload and removal. No new schema/provider calls. CI pending. Founder requests continuous sequence, consolidated functional acceptance rather than repeated manual checks.
 

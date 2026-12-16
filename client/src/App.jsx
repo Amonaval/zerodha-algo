@@ -53,6 +53,7 @@ import { ListSubheader } from '@mui/material';
 import PageHelp from './components/Help/PageHelp';
 import socketService from './services/socket.service';
 import SignIn from './components/Access/SignIn';
+import { leaveBrowserProfile } from './services/browserWorkspace';
 import CommonIdentity, { signOutAccount } from './services/CommonIdentity';
 import ScopedPage from './components/Access/ScopedPage';
 import { PageHeader } from './design-system/components';
@@ -102,10 +103,14 @@ function AccountSection({ identity }) {
 
 function AppShell({ identity }) {
   const verified = identity.kind === 'verified';
-  const activeProfile = verified ? null : getActiveProfile();
+  const browser=identity.kind==='browser';
+  const scoped=verified||browser;
+  const activeProfile = scoped ? null : getActiveProfile();
+  const subject=verified?identity.sessionKey:browser?identity.profileId:activeProfile;
   const [signOutError, setSignOutError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const signOut = async () => {
+    if(browser){leaveBrowserProfile();window.location.reload();return;}
     if (!verified) { clearActiveProfile(); window.location.reload(); return; }
     setSigningOut(true); setSignOutError(false);
     try { await signOutAccount(); }
@@ -137,7 +142,7 @@ function AppShell({ identity }) {
   });
 
   useEffect(() => {
-    if (verified) return;
+    if (scoped) return;
     // return_session: first load on a calendar day after the previous one (D1/D7 retention is derived from these)
     if (getActiveProfile()) {
       const day = new Date().toLocaleDateString('en-CA');
@@ -182,7 +187,7 @@ function AppShell({ identity }) {
     });
 
     return () => { socketService.disconnect(); };
-  }, [activeProfile, verified]);
+  }, [activeProfile, scoped]);
 
   useEffect(() => {
     const onStorage = event => {
@@ -219,8 +224,8 @@ function AppShell({ identity }) {
     }
   };
 
-  const queryMode = verified ? (identity.storageReady ? 'account' : 'unknown') : modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
-  const safeRoute = (title, element) => verified ? <ScopedPage title={title} /> : element;
+  const queryMode = browser?'browser':verified ? (identity.storageReady ? 'account' : 'unknown') : modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
+  const safeRoute = (title, element) => scoped ? <ScopedPage title={title} /> : element;
   const privateRoute = element => queryMode !== 'unknown' ? element : (
     <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => window.location.reload()}>Retry</Button>}>
       {modeError ? 'Could not confirm the server data mode. Retry before loading private data.' : 'Confirming data mode…'}
@@ -271,7 +276,7 @@ function AppShell({ identity }) {
     },
   ];
 
-  if (!activeProfile && !verified) {
+  if (!activeProfile && !scoped) {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
@@ -296,11 +301,11 @@ function AppShell({ identity }) {
                 <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
-              {verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
+              {browser?<Chip label="Browser profile" size="small" variant="outlined" />:verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
               </Tooltip>}
-              {!verified && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
-              {!verified && <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>}
+              {!scoped && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
+              {!scoped && <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>}
               <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
               <Tooltip title={verified ? 'Sign out of account' : `Sign out of ${activeProfile}`}><span><IconButton aria-label="Sign out" disabled={signingOut} onClick={signOut}><Logout /></IconButton></span></Tooltip>
             </Toolbar>
@@ -310,7 +315,7 @@ function AppShell({ identity }) {
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
-              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{verified ? 'Verified account' : `${activeProfile?.startsWith('guest-') ? 'Guest' : 'Local profile'} · ${activeProfile}`}</Typography>}
+              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{browser?identity.profileName:verified ? 'Verified account' : `${activeProfile?.startsWith('guest-') ? 'Guest' : 'Local profile'} · ${activeProfile}`}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
@@ -340,17 +345,17 @@ function AppShell({ identity }) {
             <Toolbar sx={{ minHeight: 64 }} />
             <Container maxWidth="xl" disableGutters>
               {signOutError && <Alert severity="warning" sx={{ mb: 2 }}>Sign-out could not be confirmed. Retry before switching identity.</Alert>}
-              {!verified && <MarketModeNotice mode={operatingMode} />}
+              {!scoped && <MarketModeNotice mode={operatingMode} />}
               <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
-              <PrivateQueryProvider key={JSON.stringify([verified ? identity.sessionKey : activeProfile, queryMode])} subject={verified ? identity.sessionKey : activeProfile} mode={queryMode}>
+              <PrivateQueryProvider key={JSON.stringify([subject, queryMode])} subject={subject} mode={queryMode}>
               <Routes>
-                <Route path="/" element={verified ? <IntelligenceHome verified storageReady={identity.storageReady} /> : privateRoute(<IntelligenceHome />)} />
-                <Route path="/my-stocks" element={verified ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
+                <Route path="/" element={scoped ? <IntelligenceHome verified storageReady={identity.storageReady} /> : privateRoute(<IntelligenceHome />)} />
+                <Route path="/my-stocks" element={scoped ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
                 <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
-                <Route path="/settings" element={safeRoute("Profile & settings", <Settings />)} />
+                <Route path="/settings" element={browser?<Settings browser />:safeRoute("Profile & settings", <Settings />)} />
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
                 <Route path="/trades" element={safeRoute("Trade history", <TradeHistory />)} />
                 <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />
@@ -360,7 +365,7 @@ function AppShell({ identity }) {
                 <Route path="/journal" element={safeRoute("Trade journal", <TradeJournal />)} />
                 <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
                 <Route path="/opportunities" element={safeRoute("Research priority", <OpportunityRanking />)} />
-                <Route path="/portfolio" element={verified ? <ScopedPage title="Portfolio intelligence" /> : privateRoute(<PortfolioIntelligence />)} />
+                <Route path="/portfolio" element={scoped ? <ScopedPage title="Portfolio intelligence" /> : privateRoute(<PortfolioIntelligence />)} />
                 <Route path="/attribution" element={safeRoute("Performance attribution", <Attribution />)} />
                 {!import.meta.env.PROD && <Route path="/design-system" element={safeRoute("Design system", <Playground />)} />}
               </Routes>
@@ -381,5 +386,5 @@ function AppShell({ identity }) {
 }
 
 export default function App() {
-  return <CommonIdentity renderApp={identity => <AppShell key={identity.sessionKey || identity.kind} identity={identity} />} />;
+  return <CommonIdentity renderApp={identity => <AppShell key={identity.sessionKey || identity.profileId || identity.kind} identity={identity} />} />;
 }

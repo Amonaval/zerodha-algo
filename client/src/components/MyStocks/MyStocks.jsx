@@ -30,7 +30,7 @@ function Row({ item, onRemove, busy }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
@@ -81,7 +81,7 @@ export default function MyStocks({ verified = false,storageReady=false }) {
 function StocksView({verified}) {
   const scope = usePrivateScope();
   const profile = encodeURIComponent(scope.subject);
-  const query = usePrivateQuery('watchlist', {}, async ({ signal,subject }) => verified ? readAccountWatchlist(subject,signal) :
+  const query = usePrivateQuery('watchlist', {}, async ({ signal,subject,mode }) => verified ? readAccountWatchlist(subject,signal,mode) :
     (await axios.get(`${API}/profiles/${profile}/watchlist`, { signal, timeout: 20000 })).data);
   const data = query.data ?? null;
   const [input, setInput] = useState('');

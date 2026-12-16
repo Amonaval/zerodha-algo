@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import BrokerConnection from './BrokerConnection';
+import BrowserProfiles from '../Access/BrowserProfiles';
 import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -26,7 +27,7 @@ function TabPanel({ children, value, index }) {
   );
 }
 
-const Settings = () => {
+const Settings = ({browser=false}) => {
   const [tabValue, setTabValue] = useState(0);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileConfig, setProfileConfig] = useState(null);
@@ -40,7 +41,8 @@ const Settings = () => {
     <Box>
       <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
-      <BrokerConnection />
+      <BrowserProfiles active={browser} />
+      {!browser&&<><BrokerConnection />
       <MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>
@@ -80,7 +82,7 @@ const Settings = () => {
             />
           </TabPanel>
         </Box>
-      </Paper>
+      </Paper></>}
     </Box>
   );
 };

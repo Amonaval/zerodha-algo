@@ -11,7 +11,7 @@ export function privateQueryKey(subject, mode, feature, params = {}) {
 }
 
 export function createPrivateScope(subject, mode) {
-  if (!subject || !['demo', 'live', 'account', 'unknown'].includes(mode)) throw new Error('Invalid private query scope');
+  if (!subject || !['demo', 'live', 'account', 'browser', 'unknown'].includes(mode)) throw new Error('Invalid private query scope');
   const client = new QueryClient({
     defaultOptions: {
       queries: {

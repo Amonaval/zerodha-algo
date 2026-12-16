@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography, Alert } from '@mui/material';
 import { APP_NAME, APP_TAGLINE } from '../../design-system/brand';
 import { setActiveProfile } from '../../services/activeProfile';
+import BrowserProfiles from './BrowserProfiles';
 
 const BASE = __EQUITYSAAR_API_BASE__;
 
@@ -12,6 +13,7 @@ const BASE = __EQUITYSAAR_API_BASE__;
  */
 export default function SignIn({ onDone, inline = false }) {
   const [name, setName] = useState('');
+  const [browser,setBrowser]=useState(false);
   const [code, setCode] = useState('');
   const [sample, setSample] = useState(true);
   const [error, setError] = useState(null);
@@ -64,6 +66,7 @@ export default function SignIn({ onDone, inline = false }) {
       {cfg.guestEnabled && (
         <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
       )}
+      {!inline&&<Button onClick={()=>setBrowser(v=>!v)}>{browser?'Hide browser profiles':'Use browser profiles'}</Button>}
       {!inline&&<Button href="/account" variant="text" disabled={busy}>Sign in or create a verified account</Button>}
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Market intelligence for research. Not investment advice. No real money is traded.
@@ -73,7 +76,7 @@ export default function SignIn({ onDone, inline = false }) {
   if (inline) return form;
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, maxWidth: 440, width: '100%' }}>{form}</Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, maxWidth: 440, width: '100%' }}>{form}{browser&&<BrowserProfiles />}</Paper>
     </Box>
   );
 }

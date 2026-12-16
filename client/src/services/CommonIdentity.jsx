@@ -6,11 +6,18 @@ import ResetPassword from '../account/ResetPassword';
 import { createAlgoTheme } from '../design-system/theme';
 import { StatePanel } from '../design-system/components';
 import { invalidateActiveRequests } from './activeProfile';
+import { selectedBrowserProfile,readBrowserProfile,BROWSER_SELECTION } from './browserWorkspace';
 import socketService from './socket.service';
 import { IDENTITY_MARKER, hasAccountMarker, markAccountTransition, recordVerifiedSession, allowLocalEntry } from './identityMarker';
 
 // Only the server's verified identity response authorizes account mode.
 // A local marker can prohibit fallback but cannot establish a verified identity.
+async function browserIdentity(){
+  const id=selectedBrowserProfile();
+  if(!id)return {kind:'local'};
+  try{const profile=await readBrowserProfile(id);return {kind:'browser',profileId:id,profileName:profile.name,storageReady:true};}
+  catch{return {kind:'unavailable'};}
+}
 export async function resolveIdentity(api = accountApi) {
   try {
     const result = await api.identity();
@@ -18,9 +25,10 @@ export async function resolveIdentity(api = accountApi) {
         /^[A-Za-z0-9_-]{43}$/.test(result.sessionKey) && Number.isFinite(result.expiresAt) && result.expiresAt > Date.now()) {
       return result;
     }
-    if (result?.kind === 'local') return { kind: hasAccountMarker() ? 'entry' : 'local' };
+    if (result?.kind === 'local') return hasAccountMarker()?{kind:'entry'}:await browserIdentity();
     return { kind: 'unavailable' };
   } catch (error) {
+    if(error.message!=='signed_out'&&!hasAccountMarker()&&selectedBrowserProfile()&&!window.location.pathname.startsWith('/account'))return browserIdentity();
     return { kind: error.message === 'signed_out' ? 'entry' : 'unavailable' };
   }
 }
@@ -82,7 +90,7 @@ export default function CommonIdentity({ renderApp }) {
       if (active) setIdentity(result);
     });
     const changed = event => {
-      if (event.key === null || event.key === IDENTITY_MARKER) {
+      if (event.key === null || event.key === IDENTITY_MARKER || event.key === BROWSER_SELECTION) {
         stopLegacy();
         window.location.reload();
       }
@@ -108,7 +116,7 @@ export default function CommonIdentity({ renderApp }) {
   // Recovery remains an entry route even without an ordinary session.
   if (window.location.pathname.replace(/\/$/, '') === '/account/reset-password') return <ThemeProvider theme={createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark')}><CssBaseline /><Container maxWidth="sm" sx={{pt:4}}><ResetPassword /></Container></ThemeProvider>;
   if (identity.kind === 'verified') return renderApp(identity);
-  if (identity.kind === 'local' && window.location.pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
+  if (['local','browser'].includes(identity.kind) && window.location.pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
   const theme = createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');
   return <ThemeProvider theme={theme}><CssBaseline /><Container maxWidth="md" sx={{ pt: 4, pb: 4 }}>
     {identity.kind === 'checking' ? <StatePanel kind="loading" title="Checking access…" /> :

@@ -662,8 +662,8 @@ function IntelligenceView({verified}) {
   const [showMore, setShowMore] = useState(false);
   const [showTools, setShowTools] = useState(false);
   const [reviewed, setReviewed] = useState(false);
-  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject }) => {
-    if(verified)return accountToday(await readAccountWatchlist(subject,signal));
+  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject,mode }) => {
+    if(verified)return accountToday(await readAccountWatchlist(subject,signal,mode));
     const response = await apiService.get('/today', { profile: subject }, { signal, timeout: 20000 });
     if (!signal.aborted) track('today_opened', { needAttention: response.data?.data?.needAttention?.length });
     return response.data?.data || null;

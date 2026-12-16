@@ -124,3 +124,35 @@ test('password recovery stays on canonical entry and returns to Today only after
   await expect(page).toHaveURL(origin+'/');
   await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
 });
+
+test('browser profiles reuse original Today and My Stocks, isolate and restore',async({page,context})=>{
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.addInitScript(()=>{if(!localStorage.getItem('activeProfile'))localStorage.setItem('signedOut','1');});
+  await page.goto(origin);
+  await page.getByRole('button',{name:'Use browser profiles'}).click();
+  await page.getByLabel('New browser profile name').fill('Family');
+  await page.getByRole('button',{name:'Create browser profile'}).click();
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await page.goto(origin+'/my-stocks');
+  await page.getByLabel(/Add NSE symbol/).fill('INFY');
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+  await page.goto(origin+'/settings');
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export browser backup'}).click();
+  const file=await (await download).path();
+  await page.getByLabel('New browser profile name').fill('Other');
+  await page.getByRole('button',{name:'Create browser profile'}).click();
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await page.goto(origin+'/my-stocks');
+  await expect(page.getByText('Build your watchlist')).toBeVisible();
+  await page.goto(origin+'/settings');
+  await page.locator('input[type=file]').setInputFiles(file);
+  await expect(page.getByText(/Import as a new profile: Family/)).toBeVisible();
+  await page.getByRole('button',{name:'Confirm import'}).click();
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await page.goto(origin+'/my-stocks');
+  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+});
