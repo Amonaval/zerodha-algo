@@ -50,6 +50,7 @@ export default function VirtualPortfolios(){
   const scope=usePrivateScope();
   const query=usePrivateQuery('virtual',{},context=>readPersonal('virtual',context));
   const [name,setName]=useState('');
+  const [draftId,setDraftId]=useState(()=>crypto.randomUUID());
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function write(action,body){
@@ -62,15 +63,15 @@ export default function VirtualPortfolios(){
   async function create(e){
     e.preventDefault();setError('');
     try{
-      const portfolio=validateVirtual({id:crypto.randomUUID(),name:name.trim(),positions:[],observations:[]});
-      if(await write('save',{portfolio,revision:null}))setName('');
+      const portfolio=validateVirtual({id:draftId,name:name.trim(),positions:[],observations:[]});
+      if(await write('save',{portfolio,revision:null})){setName('');setDraftId(crypto.randomUUID());}
     }catch(e){setError(e.message);}
   }
   return <Paper variant="outlined" sx={{p:2,mb:3}}>
     <Typography component="h2" variant="h6" gutterBottom>Virtual portfolios and tracker</Typography>
     <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Build up to 10 named hypothetical baskets, separate from your actual holdings and paper trades. Enter dated valuations manually. Observations are not investment returns and do not account for cash flows.</Typography>
     {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Virtual portfolio storage unavailable. Existing data is unchanged.</Alert>:!query.data?<Typography>Loading virtual portfolios…</Typography>:<>
-      <Box component="form" onSubmit={create} sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}><TextField required size="small" label="Virtual portfolio name" value={name} onChange={e=>setName(e.target.value)} slotProps={{htmlInput:{maxLength:60}}}/><Button type="submit" variant="contained" disabled={busy||!name.trim()||query.data.rows.length>=10}>Create virtual portfolio</Button></Box>
+      <Box component="form" onSubmit={create} sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}><TextField required size="small" label="Virtual portfolio name" value={name} onChange={e=>setName(e.target.value)} slotProps={{htmlInput:{maxLength:60}}}/><Button type="submit" variant="contained" disabled={busy||!name.trim()||query.data.rows.length>=10||query.data.rows.some(row=>row.id===draftId)}>Create virtual portfolio</Button></Box>
       {error&&<Alert severity="error" sx={{mb:2}}>{error}</Alert>}
       {query.data.rows.map(row=><VirtualEditor key={row.id+row.revision} row={row} busy={busy} save={(portfolio,revision)=>write('save',{portfolio,revision})} remove={item=>write('remove',{id:item.id,revision:item.revision})}/>)}
     </>}

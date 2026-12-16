@@ -288,3 +288,5 @@ TECH00 — documentation/decision milestone: Node26 primary/24 fallback, CRA->Vi
 
 ## M2 — virtual portfolio UI and backup v3 source
 Original Portfolio hosts named hypothetical baskets with add/edit/remove positions and dated valuation observations. Separate actual holdings and paper ledger; no false performance calculations. Browser records lazily upgrade v1/v2, backups include virtual baskets. Synthetic canonical A/B and backup round-trip tests extended. CI pending, not M2 closure.
+
+Initial virtual backend CI 49797933528: isolated PostgreSQL RLS passed, backend 92/93 (invalid-date contract was mapped to generic 503 because error code not allowlisted). Corrected to existing safe input codes, kept validation, and stable client creation ID prevents duplicate basket on uncertain write. Reverify combined exact HEAD before next mission.
