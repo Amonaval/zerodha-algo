@@ -54,10 +54,19 @@ export function filterPaper(rows,{symbol='',status='all',from='',to=''}={}){
   if(from&&to&&from>to)return [];
   return rows.filter(row=>{
     const day=row.openedAt.slice(0,10);
-    if(symbol&&row.symbol!==symbol||from&&day<from||to&&day>to)return false;
+    if(symbol&&row.symbol!==symbol)return false;
+    if(from&&day<from)return false;
+    if(to&&day>to)return false;
     const pnl=realizedUnits(row);
-    return status==='all'||status==='open'&&pnl===null||status==='closed'&&pnl!==null||
-      status==='win'&&pnl!==null&&pnl>0n||status==='loss'&&pnl!==null&&pnl<0n||status==='flat'&&pnl===0n;
+    switch(status){
+      case 'all':return true;
+      case 'open':return pnl===null;
+      case 'closed':return pnl!==null;
+      case 'win':return pnl!==null&&pnl>0n;
+      case 'loss':return pnl!==null&&pnl<0n;
+      case 'flat':return pnl===0n;
+      default:return false;
+    }
   }).sort((a,b)=>b.openedAt.localeCompare(a.openedAt)||a.id.localeCompare(b.id));
 }
 // Only validated paper fields. Prevent spreadsheet interpretation of text cells,
