@@ -19,4 +19,4 @@ Seven owner-scoped tables; three functions at the final schema state. All seven 
 4. Verify actual persistence after restart, fresh login, second browser, and backup/transfer round trip. Compare exact cost/quantity, dates and rules. Confirm guest data and any prior legacy files remain unchanged.
 5. Release only after explicit approval and final acceptance. Roll back application activation without destroying user data; retain backup and reconciliation evidence.
 
-This manifest is not an executable migration, deployment authorization or production-ready declaration. The [consolidated acceptance checklist](../../docs/M2_ACCEPTANCE.md) owns user validation.
+This manifest is not an executable migration, deployment authorization or production-ready declaration. The [consolidated acceptance checklist](../../docs/VALIDATION.md) owns user validation.

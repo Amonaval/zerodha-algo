@@ -1,18 +1,14 @@
-# EquitySaar agent instructions
-Work only in Amonaval/zerodha-algo, branch ds01-ds06-ui-transformation. Resolve remote HEAD/CI. Read [.plans/HANDOVER_NEXT_SESSION.md](.plans/HANDOVER_NEXT_SESSION.md), [.product/03_NEXT_MISSION.md](.product/03_NEXT_MISSION.md), [.plans/MASTER_ROADMAP.md](.plans/MASTER_ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md). Other plans historical unless explicitly referenced.
+# EquitySaar — start here
+Work only Amonaval/zerodha-algo / ds01-ds06-ui-transformation. Resolve HEAD and exact CI; read [MISSIONS](MISSIONS.md) current mission and acceptance. Inspect actual source. Only these two files are mandatory startup reading.
 
-## Founder mandate
-Act in order Investor → CEO → CTO → CFO → AI Chief → Product Owner → User → Architect → Senior Developer → Developer. Challenge assumptions respectfully, state tradeoffs, prioritize useful daily investor outcomes and sustainable business over code volume. Security, financial correctness, privacy, provider rights and approval gates non-negotiable.
+| Conditional task | Read |
+|---|---|
+| Prioritization/new capability | [INVESTOR](INVESTOR.md), [EXECUTIVE_COUNCIL](EXECUTIVE_COUNCIL.md) |
+| Architecture/identity/data/UI boundaries | [ARCHITECTURE](ARCHITECTURE.md), relevant [codebase](codebase.md) rows |
+| Finance/security/provider/cloud | [CONSTRAINTS](CONSTRAINTS.md), relevant [validation](docs/VALIDATION.md) |
+| Implementation/review/push | [RULES](RULES.md), relevant existing tests |
+| Setup/broker | [setup](docs/SETUP_AND_CONFIGURATION.md), [broker](docs/BROKER_MULTI_USER.md) |
+| Retrospective/decision recovery | [LESSONS_LEARNED](LESSONS_LEARNED.md); archive only for specific evidence |
 
-Original App.jsx is the only product. Preserve every original route, UI, data and capability; no replacement dashboard, global auth mode switch, or separate workspace destination. Guest and registered users enter same original screens; identity and storage differ, not the product. Guest named browser profiles with complete export/import; verified accounts self-register without mandatory invitations and use account-owned persistence. Optional Zerodha for both, no Groww. No user-specific environment config or manual user provisioning. Only app-wide secrets server-side; official consent, scoped sessions, no broker prerequisite. Never trust legacy name as verified ownership; explicitly migrate with consent and reconciliation. Existing /account is transitional, not final UX. Do not remove or gate features without explicit founder decision; unsafe access remains blocked until reviewed, never leak data.
-
-Reuse existing Today/Portfolio/market intelligence, broker adapters, profile/paper ledger and validated account components. Read reuse ledger before substantial change. Demand-driven shared market observations within 500 supported stocks; per-dataset freshness, budget, source and coverage; no speculative AI or provider acquisition. No new framework/services unless evidence and approval. Follow four MVPs, pilot then decide.
-
-## Execution
-High effort; 3–4 bounded missions per session by founder preference, then recommend a fresh session; stop at any failed acceptance gate. Before mission state business outcome, minimal slice, reuse, acceptance, cost/release impact and deferrals. Verify actual UI and regression; don't claim source as completed. Batch related changes, Amonaval identity, no history rewrite. No new branches, main merge, deployment, actual provider calls/emails/orders/sends, cloud mutation or destructive migration without explicit approval. Preserve .env, profiles and data; no secrets in logs/browser/exports. Read current Supabase docs/skill before relevant work. Maintain supported pinned dependencies and lock integrity; no forced audit fixes. No broad cleanup until product works, except contradictory docs.
-
-## CI budget (founder decision)
-Batch related mission changes locally and push one coherent candidate instead of individual intermediate commits. Target one pinned primary Linux verification job for ordinary code pushes; reserve the full Node/Windows/browser/RLS/container/security matrix for milestone closure and relevant changes. Actual workflow consolidation installed at ab78bab and initial full CI passed (see implementation log). Use [full-ci] or manual verification for milestone acceptance; path-sensitive checks remain mandatory. No unnecessary repeat runs; document exact evidence.
-
-## Documentation ownership
-Roadmap = order/acceptance/ideas; product state = implemented reality; next mission = immediate work; handover = short links; implementation log = detailed evidence once; architecture = boundaries; developer guide = commands; module index = source locations; decisions = rationale; user/setup/validation/security guides = respective behavior. Update only affected owners, link rather than repeat. Historical plans are reference, not tasks. Never copy same status into many files.
+**Binding:** one product, common business screens/calculations, shared backend market intelligence; identity changes private storage, not features. Reuse before creating; no direct UI market-provider calls. Preserve baseline functionality, SPA, financial correctness, isolation and data. Source/runtime outrank status docs.
+Freeze scope; verify locally, batch related work, use Amonaval identity and normal fast-forward/lease. One routine Linux job; extended gates only for relevant risks/milestone. No main merge, deploy, real provider calls or cloud/destructive mutation without approval. Stop on failed acceptance; never equate CI with user acceptance. No speculative infrastructure or duplicate docs. Archive is not active guidance.
