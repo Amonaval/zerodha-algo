@@ -1,4 +1,4 @@
-import { createPrivateScope, privateQueryKey, privateReadOptions, clearPrivateScope, retryPrivateRead, confirmPrivateWrite } from './privateQuery';
+import { createPrivateScope, privateQueryKey, privateReadOptions, clearPrivateScope, retryPrivateRead, confirmPrivateWrite, invalidatePrivateFeatures } from './privateQuery';
 
 const deferred = () => {
   let resolve;
@@ -74,4 +74,22 @@ test('unknown mode fails closed before making a private request', async () => {
   await expect(scope.client.fetchQuery(privateReadOptions(scope, 'today', {}, read))).rejects.toMatchObject({ name: 'AbortError' });
   expect(read).not.toHaveBeenCalled();
   clearPrivateScope(scope);
+});
+
+test('holding edits and transfers invalidate reconciliation for only the current identity', async () => {
+  for (const [mode, feature] of [['account','broker-workspace'],['browser','guest-broker-workspace']]) {
+    const scope = createPrivateScope('fixture-a',mode);
+    const other = createPrivateScope('fixture-b',mode);
+    const key = privateQueryKey(scope.subject,mode,feature);
+    const otherKey = privateQueryKey(other.subject,mode,feature);
+    scope.client.setQueryData(key,{holdings:[]});
+    other.client.setQueryData(otherKey,{holdings:[]});
+    await confirmPrivateWrite(scope,'holdings',{},[{symbol:'INFY'}]);
+    expect(scope.client.getQueryState(key).isInvalidated).toBe(true);
+    expect(other.client.getQueryState(otherKey).isInvalidated).toBe(false);
+    scope.client.setQueryData(key,{holdings:[]});
+    await invalidatePrivateFeatures(scope,['holdings','today']);
+    expect(scope.client.getQueryState(key).isInvalidated).toBe(true);
+    clearPrivateScope(scope);clearPrivateScope(other);
+  }
 });

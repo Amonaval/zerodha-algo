@@ -33,7 +33,7 @@ export default function GuestImport(){
     if(!['imported','already_imported'].includes(done.state))throw new Error('Unconfirmed transfer');
     setPending(null);
     setMessage(done.state==='imported'?'Workspace copied to your account. Your browser source is unchanged.':'This backup was already imported. No duplicate records were created.');
-    await invalidatePrivateFeatures(scope,['today','watchlist','holdings','preferences','paper','virtual','rules','research-observations']);
+    await invalidatePrivateFeatures(scope,['today','watchlist','holdings','portfolio','preferences','paper','virtual','rules','research-observations']);
   }
   return <Paper variant="outlined" sx={{p:2,mb:2}}><Stack spacing={1.5}>
     <Typography component="h2" variant="h6">Copy a guest workspace to this account</Typography>

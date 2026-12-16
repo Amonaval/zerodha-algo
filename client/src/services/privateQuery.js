@@ -49,7 +49,11 @@ export function privateReadOptions(scope, feature, params, read) {
 
 export async function invalidatePrivateFeatures(scope, features) {
   if (scope.revoked) return;
-  await Promise.all(features.map(feature => scope.client.invalidateQueries({
+  // Reconciliation embeds holdings in a separate private query. Invalidate it
+  // on every confirmed holdings write/transfer, in both storage modes.
+  const affected = new Set(features);
+  if (affected.has('holdings')) affected.add(scope.mode === 'browser' ? 'guest-broker-workspace' : 'broker-workspace');
+  await Promise.all([...affected].map(feature => scope.client.invalidateQueries({
     queryKey: ['private', scope.subject, scope.mode, feature],
   })));
 }
@@ -62,6 +66,7 @@ export async function confirmPrivateWrite(scope, feature, params, data, related 
   await scope.client.cancelQueries({ queryKey, exact: true });
   if (scope.revoked) return false;
   scope.client.setQueryData(queryKey, data);
-  await invalidatePrivateFeatures(scope, related);
+  const affected = feature === 'holdings' ? [...related, scope.mode === 'browser' ? 'guest-broker-workspace' : 'broker-workspace'] : related;
+  await invalidatePrivateFeatures(scope, affected);
   return !scope.revoked;
 }
