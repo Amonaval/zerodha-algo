@@ -103,6 +103,18 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByRole('heading',{name:'Performance attribution',exact:true})).toBeVisible();
   await expect(page.getByText('100%',{exact:true})).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true})).toBeVisible();
+  await page.goto(origin+'/scanner');
+  await expect(page.getByText('Personal research universe: 2 distinct stocks')).toBeVisible();
+  await expect(page.getByText('Evaluated 2 / 2 saved stocks for this rule.')).toBeVisible();
+  const matches=page.getByRole('table',{name:'Observed scanner matches'});
+  await expect(matches.getByRole('row',{name:/INFY/})).toBeVisible();
+  await expect(matches.getByRole('row',{name:/WIPRO|TCS/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Volume ≥ 2× average'}).click();
+  await expect(page.getByText('Evaluated 1 / 2 saved stocks for this rule.')).toBeVisible();
+  await expect(page.getByText('Matches are partial; unevaluated stocks may also meet this condition.')).toBeVisible();
+  await page.goto(origin+'/opportunities');
+  await expect(page.getByRole('heading',{name:'Research priority',exact:true})).toBeVisible();
+  await expect(page.getByText('1 stock crossed at least one threshold.')).toBeVisible();
   expect(legacyReads).toEqual([]);
   expect(sockets.filter(url => url.includes('socket.io'))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('activeProfile'))).toBe(legacy.name);
@@ -139,6 +151,11 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByText('No paper trades yet.')).toBeVisible();
   await page.goto(origin+'/attribution');
   await expect(page.getByText('No completed paper trades to evaluate.')).toBeVisible();
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/scanner');
+  await expect(page.getByText('Personal research universe: 0 distinct stocks')).toBeVisible();
+  await expect(page.getByText('No threshold matches confirmed; evaluation is incomplete.')).toBeVisible();
+  await expect(page.getByRole('table',{name:'Observed scanner matches'})).toHaveCount(0);
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);

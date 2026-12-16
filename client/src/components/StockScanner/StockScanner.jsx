@@ -33,7 +33,11 @@ import {
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
 
-export default function StockScanner() {
+import ScopedResearch from './ScopedResearch';
+
+export default function StockScanner({scoped=false}){return scoped?<ScopedResearch/>:<LegacyStockScanner/>;}
+
+function LegacyStockScanner() {
   const [templates, setTemplates] = useState([]);
   const [results, setResults] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState(null);

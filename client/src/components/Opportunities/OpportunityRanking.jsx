@@ -14,6 +14,7 @@ import {
 import { PageHeader, PriceDisplay } from '../../design-system/components';
 import { useTheme, alpha } from '@mui/material/styles';
 import apiService from '../../services/api.service';
+import ScopedResearch from '../StockScanner/ScopedResearch';
 
 // Factor metadata
 const FACTORS = [
@@ -630,7 +631,9 @@ function OpportunityCard({ opp, rank }) {
   );
 }
 
-export default function OpportunityRanking() {
+export default function OpportunityRanking({scoped=false}){return scoped?<ScopedResearch priority/>:<LegacyOpportunityRanking/>;}
+
+function LegacyOpportunityRanking() {
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState(null);

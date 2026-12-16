@@ -25,7 +25,7 @@ export default function HoldingsEditor({scoped=false}) {
   const reportError=async(err,message)=>{
     if(scoped&&['conflict','saved_refresh_failed'].includes(err.message)){
       setError(err.message==='conflict'?'Holding changed. Refresh and edit again.':'Change saved, but refresh failed. Retry before editing.');
-      await invalidatePrivateFeatures(scope,['holdings','portfolio']);
+      await invalidatePrivateFeatures(scope,['holdings','portfolio','research-observations']);
     }else setError(err.response?.data?.message||message);
   };
   const save = async (e) => {
@@ -36,14 +36,14 @@ export default function HoldingsEditor({scoped=false}) {
       if(scoped){
         const current=holdings?.find(row=>row.symbol===form.symbol);
         const next=await writeScopedHolding(scope,current?'update':'add',{symbol:form.symbol,quantity:form.qty,avgPrice:form.avgPrice,...(current?{revision:current.revision}:{})});
-        if(await confirmPrivateWrite(scope,'holdings',{},next,['portfolio','today']))setForm({symbol:'',qty:'',avgPrice:''});
+        if(await confirmPrivateWrite(scope,'holdings',{},next,['portfolio','today','research-observations']))setForm({symbol:'',qty:'',avgPrice:''});
         return;
       }
       const res = await apiService.post('/portfolio/holdings', {
         profile, symbol: form.symbol, qty: Number(form.qty), avgPrice: Number(form.avgPrice),
       });
       if (!Array.isArray(res.data?.holdings)) throw new Error('Holdings response unavailable');
-      if (await confirmPrivateWrite(scope, 'holdings', {}, res.data.holdings, ['portfolio', 'today', 'morning-brief'])) {
+      if (await confirmPrivateWrite(scope, 'holdings', {}, res.data.holdings, ['portfolio', 'today', 'morning-brief','research-observations'])) {
         setForm({ symbol: '', qty: '', avgPrice: '' });
       }
     } catch (err) { await reportError(err,'Could not save holding'); }
@@ -54,10 +54,10 @@ export default function HoldingsEditor({scoped=false}) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      if(scoped){const next=await writeScopedHolding(scope,'remove',{symbol,revision:holdings?.find(row=>row.symbol===symbol)?.revision});await confirmPrivateWrite(scope,'holdings',{},next,['portfolio','today']);return;}
+      if(scoped){const next=await writeScopedHolding(scope,'remove',{symbol,revision:holdings?.find(row=>row.symbol===symbol)?.revision});await confirmPrivateWrite(scope,'holdings',{},next,['portfolio','today','research-observations']);return;}
       const res = await apiService.delete(`/portfolio/holdings/${encodeURIComponent(symbol)}?profile=${encodeURIComponent(profile)}`);
       if (!Array.isArray(res.data?.holdings)) throw new Error('Holdings response unavailable');
-      await confirmPrivateWrite(scope, 'holdings', {}, res.data.holdings, ['portfolio', 'today', 'morning-brief']);
+      await confirmPrivateWrite(scope, 'holdings', {}, res.data.holdings, ['portfolio', 'today', 'morning-brief','research-observations']);
     } catch (err) { await reportError(err,'Could not remove holding'); }
     finally { setBusy(false); }
   };

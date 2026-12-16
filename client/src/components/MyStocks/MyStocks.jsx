@@ -93,10 +93,10 @@ function StocksView({verified}) {
   const reportWriteError=async(err,fallback)=>{
     if(err.message==='saved_refresh_failed'){
       setError('Change saved, but the watchlist could not be refreshed. Retry before editing again.');
-      await invalidatePrivateFeatures(scope,['watchlist','today']);
+      await invalidatePrivateFeatures(scope,['watchlist','today','research-observations']);
     }else if(err.message==='conflict'){
       setError('Watchlist changed or symbol already exists. Refresh and retry.');
-      await invalidatePrivateFeatures(scope,['watchlist','today']);
+      await invalidatePrivateFeatures(scope,['watchlist','today','research-observations']);
     }else setError(err.response?.data?.error||fallback);
   };
 
@@ -106,7 +106,7 @@ function StocksView({verified}) {
     setBusy(true); setError(null);
     try {
       const next = verified ? await writeAccountWatchlist(scope,'add',{symbol:input.trim().toUpperCase()}) : (await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data;
-      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief'])) {
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief','research-observations'])) {
         setInput(''); if(!verified)track('stocks_added', { symbol: input.toUpperCase() });
         if (!verified && next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
       }
@@ -119,7 +119,7 @@ function StocksView({verified}) {
     setBusy(true); setError(null);
     try {
       const next = verified ? await writeAccountWatchlist(scope,'remove',{symbol,revision:data.items.find(row=>row.symbol===symbol)?.revision}) : (await axios.delete(`${API}/profiles/${profile}/watchlist/${encodeURIComponent(symbol)}`)).data;
-      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief']) && !verified) track('stocks_removed', { symbol });
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief','research-observations']) && !verified) track('stocks_removed', { symbol });
     } catch (err) { await reportWriteError(err,'Could not remove that stock'); }
     finally { setBusy(false); }
   };
