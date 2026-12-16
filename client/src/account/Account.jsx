@@ -4,10 +4,13 @@ import { accountApi } from './api';
 import { APP_NAME } from '../design-system/brand';
 import Workspace from './Workspace';
 
-export default function Account({ api = accountApi, renderWorkspace = null, inline=false }) {
+export default function Account({ api = accountApi, renderWorkspace = null, onVerified = null, onSignedOut = null, inline=false }) {
   const [config, setConfig] = useState(null);
   const [workspaceSession, setWorkspaceSession] = useState(null);
-  const acceptSession = useCallback(result => setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null), []);
+  const acceptSession = useCallback(result => {
+    setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null);
+    if (result.verified === true) onVerified?.();
+  }, [onVerified]);
   const onSessionLost = useCallback(() => { setWorkspaceSession(null); setStatus('unavailable'); setNotice('Your account session changed. Sign in again.'); }, []);
   const [status, setStatus] = useState('loading');
   const [email, setEmail] = useState('');
@@ -96,10 +99,11 @@ export default function Account({ api = accountApi, renderWorkspace = null, inli
     const result = await api.signOut();
     if (!result.signedOut) throw new Error('sign out failed');
     notifySessionChanged();
+    onSignedOut?.();
     setWorkspaceSession(null); setStatus('entry'); setRegistering(false); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
     setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
   });
-  if (status === 'verified' && workspaceSession) {
+  if (status === 'verified' && workspaceSession && !onVerified) {
     const workspace={api,session:workspaceSession,onSessionLost,onSignOut:signOut,signingOut:busy};
     return renderWorkspace?renderWorkspace(workspace):<Workspace key={workspaceSession} {...workspace}/>;
   }
@@ -113,8 +117,8 @@ export default function Account({ api = accountApi, renderWorkspace = null, inli
             <Typography color="text.secondary">Research what you own, understand what changed, and make informed decisions at your own pace.</Typography>
             <Divider />
             <Stack spacing={1}>
-              <Typography fontWeight={600}>{renderWorkspace?'Secure account access':'Account access preview'}</Typography>
-              <Typography variant="body2" color="text.secondary">{renderWorkspace?'Sign in to your existing EquitySaar investment workspace. Your saved holdings and watchlist stay private. No broker is required.':'Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.'}</Typography>
+              <Typography fontWeight={600}>{renderWorkspace||onVerified?'Secure account access':'Account access preview'}</Typography>
+              <Typography variant="body2" color="text.secondary">{renderWorkspace||onVerified?'Sign in to the original EquitySaar dashboard. Your account data stays separate from local profiles. No broker is required.':'Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.'}</Typography>
               <Chip label="Research only · No real trading" sx={{ alignSelf: 'flex-start' }} />
             </Stack>
           </Stack>

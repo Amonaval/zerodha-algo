@@ -53,8 +53,8 @@ import { ListSubheader } from '@mui/material';
 import PageHelp from './components/Help/PageHelp';
 import socketService from './services/socket.service';
 import SignIn from './components/Access/SignIn';
-import Account from './account/Account.jsx';
-import Workspace from './account/Workspace.jsx';
+import CommonIdentity, { signOutAccount } from './services/CommonIdentity';
+import ScopedPage from './components/Access/ScopedPage';
 import { PageHeader } from './design-system/components';
 import { getActiveProfile, clearActiveProfile, invalidateActiveRequests } from './services/activeProfile';
 import { PrivateQueryProvider } from './services/PrivateQueryProvider';
@@ -92,16 +92,25 @@ function MarketModeNotice({ mode }) {
   return <Alert severity="info" sx={{ mb: 2 }}>Daily-data mode: scanner, ticker, strategy engine, radar and alerts are not running. These tools remain accessible, but live results or triggers may be unavailable.</Alert>;
 }
 
-function AccountSection() {
-  return <Box sx={{minWidth:0}}><PageHeader title="My account" description="Optional verified account and private investment workspace. Your existing profile and its data remain separate until you explicitly migrate them."/>
-    <Account inline renderWorkspace={props=><WorkspaceSection {...props}/>}/>
+function AccountSection({ identity }) {
+  return <Box sx={{ minWidth: 0 }}>
+    <PageHeader title="My account" description="Verified account access in the original EquitySaar dashboard." />
+    <Alert severity="success" sx={{ mb: 2 }}>Your account has been verified. No broker or invitation is required.</Alert>
+    <Alert severity="info">{identity.storageReady ? 'Account storage is configured; original-screen data adapters are being verified.' : 'Account storage is not configured. Your existing local profile remains separate.'}</Alert>
   </Box>;
 }
 
-function WorkspaceSection(props) {return <Workspace key={props.session} {...props} embedded section="all"/>;}
-
-function App() {
-  const activeProfile = getActiveProfile();
+function AppShell({ identity }) {
+  const verified = identity.kind === 'verified';
+  const activeProfile = verified ? null : getActiveProfile();
+  const [signOutError, setSignOutError] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = async () => {
+    if (!verified) { clearActiveProfile(); window.location.reload(); return; }
+    setSigningOut(true); setSignOutError(false);
+    try { await signOutAccount(); }
+    catch { setSignOutError(true); setSigningOut(false); }
+  };
   useEffect(() => { document.title = APP_NAME + ' · Investment intelligence'; }, []);
   const mobile = useMediaQuery('(max-width:899.95px)');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -128,6 +137,7 @@ function App() {
   });
 
   useEffect(() => {
+    if (verified) return;
     // return_session: first load on a calendar day after the previous one (D1/D7 retention is derived from these)
     if (getActiveProfile()) {
       const day = new Date().toLocaleDateString('en-CA');
@@ -172,7 +182,7 @@ function App() {
     });
 
     return () => { socketService.disconnect(); };
-  }, [activeProfile]);
+  }, [activeProfile, verified]);
 
   useEffect(() => {
     const onStorage = event => {
@@ -209,7 +219,8 @@ function App() {
     }
   };
 
-  const queryMode = modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
+  const queryMode = !verified && modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
+  const safeRoute = (title, element) => verified ? <ScopedPage title={title} /> : element;
   const privateRoute = element => queryMode !== 'unknown' ? element : (
     <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => window.location.reload()}>Retry</Button>}>
       {modeError ? 'Could not confirm the server data mode. Retry before loading private data.' : 'Confirming data mode…'}
@@ -260,12 +271,12 @@ function App() {
     },
   ];
 
-  if (!activeProfile) {
+  if (!activeProfile && !verified) {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <Box sx={{ position: "fixed", top: 12, right: 12, zIndex: 1 }}><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === "dark" ? <LightMode /> : <DarkMode />}</IconButton></Box>
-        {window.location.pathname==='/account'?<Container maxWidth="md" sx={{pt:4,pb:4}}><Button href="/" sx={{mb:2}}>Back to guest or profile access</Button><AccountSection/></Container>:<SignIn />}
+        <SignIn />
       </ThemeProvider>
     );
   }
@@ -285,13 +296,13 @@ function App() {
                 <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
-              <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
+              {verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
-              </Tooltip>
-              {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
-              <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
+              </Tooltip>}
+              {!verified && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
+              {!verified && <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>}
               <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
-              <Tooltip title={`Sign out of ${activeProfile}`}><IconButton aria-label="Sign out" onClick={() => { clearActiveProfile(); window.location.reload(); }}><Logout /></IconButton></Tooltip>
+              <Tooltip title={verified ? 'Sign out of account' : `Sign out of ${activeProfile}`}><span><IconButton aria-label="Sign out" disabled={signingOut} onClick={signOut}><Logout /></IconButton></span></Tooltip>
             </Toolbar>
           </AppBar>
           <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
@@ -299,7 +310,7 @@ function App() {
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
-              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
+              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{verified ? 'Verified account' : `${activeProfile?.startsWith('guest-') ? 'Guest' : 'Local profile'} · ${activeProfile}`}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
@@ -310,7 +321,7 @@ function App() {
                       {section.items.map(item => (
                         <ListItem key={item.path} disablePadding sx={{ mb: .25 }}>
                           <Tooltip title={rail ? item.text : ''} placement="right">
-                            <ListItemButton component={NavLink} to={item.path} end aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
+                            <ListItemButton component={!verified && item.path === '/account' ? 'a' : NavLink} {...(!verified && item.path === '/account' ? { href: item.path } : { to: item.path, end: true })} aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
                               sx={{ minHeight: 38, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
                               <ListItemIcon sx={{ minWidth: rail ? 0 : 32, color: 'text.secondary', '& svg': { fontSize: '1.15rem' } }}>{item.icon}</ListItemIcon>
                               {!rail && <ListItemText primary={item.text} slotProps={{ primary: { sx: { fontSize: '.82rem', fontWeight: 'inherit' } } }} />}
@@ -328,36 +339,37 @@ function App() {
           <Box component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
             <Toolbar sx={{ minHeight: 64 }} />
             <Container maxWidth="xl" disableGutters>
-              <MarketModeNotice mode={operatingMode} />
+              {signOutError && <Alert severity="warning" sx={{ mb: 2 }}>Sign-out could not be confirmed. Retry before switching identity.</Alert>}
+              {!verified && <MarketModeNotice mode={operatingMode} />}
               <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
-              <PrivateQueryProvider key={JSON.stringify([activeProfile, queryMode])} subject={activeProfile} mode={queryMode}>
+              <PrivateQueryProvider key={JSON.stringify([verified ? identity.sessionKey : activeProfile, queryMode])} subject={verified ? identity.sessionKey : activeProfile} mode={queryMode}>
               <Routes>
-                <Route path="/" element={privateRoute(<IntelligenceHome />)} />
-                <Route path="/my-stocks" element={privateRoute(<MyStocks />)} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/filter" element={<StockFilter />} />
-                <Route path="/strategies" element={<StrategyBuilder />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/account" element={<AccountSection/>} />
-                <Route path="/trades" element={<TradeHistory />} />
-                <Route path="/radar" element={<RadarDashboard />} />
-                <Route path="/scanner" element={<StockScanner />} />
-                <Route path="/heatmap" element={<SectorHeatmap />} />
-                <Route path="/alerts" element={<AlertManager />} />
-                <Route path="/journal" element={<TradeJournal />} />
-                <Route path="/backtest" element={<Backtest />} />
-                <Route path="/opportunities" element={<OpportunityRanking />} />
-                <Route path="/portfolio" element={privateRoute(<PortfolioIntelligence />)} />
-                <Route path="/attribution" element={<Attribution />} />
-                {!import.meta.env.PROD && <Route path="/design-system" element={<Playground />} />}
+                <Route path="/" element={verified ? <IntelligenceHome verified /> : privateRoute(<IntelligenceHome />)} />
+                <Route path="/my-stocks" element={verified ? <MyStocks verified /> : privateRoute(<MyStocks />)} />
+                <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
+                <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
+                <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
+                <Route path="/settings" element={safeRoute("Profile & settings", <Settings />)} />
+                <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
+                <Route path="/trades" element={safeRoute("Trade history", <TradeHistory />)} />
+                <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />
+                <Route path="/scanner" element={safeRoute("Market scanner", <StockScanner />)} />
+                <Route path="/heatmap" element={safeRoute("Sector heatmap", <SectorHeatmap />)} />
+                <Route path="/alerts" element={safeRoute("Alerts", <AlertManager />)} />
+                <Route path="/journal" element={safeRoute("Trade journal", <TradeJournal />)} />
+                <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
+                <Route path="/opportunities" element={safeRoute("Research priority", <OpportunityRanking />)} />
+                <Route path="/portfolio" element={verified ? <ScopedPage title="Portfolio intelligence" /> : privateRoute(<PortfolioIntelligence />)} />
+                <Route path="/attribution" element={safeRoute("Performance attribution", <Attribution />)} />
+                {!import.meta.env.PROD && <Route path="/design-system" element={safeRoute("Design system", <Playground />)} />}
               </Routes>
               </PrivateQueryProvider>
               </Suspense>
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
                 {FEEDBACK_URL && (
-                  <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')} style={{ color: 'inherit' }}>Send feedback</a></>
+                  <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => { if (!verified) track('feedback_clicked'); }} style={{ color: 'inherit' }}>Send feedback</a></>
                 )}
               </Typography>
             </Container>
@@ -368,4 +380,6 @@ function App() {
   );
 }
 
-export default App;
+export default function App() {
+  return <CommonIdentity renderApp={identity => <AppShell key={identity.sessionKey || identity.kind} identity={identity} />} />;
+}

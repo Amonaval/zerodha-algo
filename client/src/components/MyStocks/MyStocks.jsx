@@ -1,3 +1,4 @@
+import ScopedPage from '../Access/ScopedPage';
 import { useState, useEffect } from 'react';
 import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
@@ -72,7 +73,11 @@ function Row({ item, onRemove, busy }) {
   );
 }
 
-export default function MyStocks() {
+export default function MyStocks({ verified = false }) {
+  return verified ? <ScopedPage title="My Stocks" /> : <LocalMyStocks />;
+}
+
+function LocalMyStocks() {
   const scope = usePrivateScope();
   const profile = encodeURIComponent(scope.subject);
   const query = usePrivateQuery('watchlist', {}, async ({ signal }) =>

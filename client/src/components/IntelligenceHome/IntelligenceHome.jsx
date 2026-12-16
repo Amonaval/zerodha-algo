@@ -1,3 +1,4 @@
+import ScopedPage from '../Access/ScopedPage';
 import React, { useState } from 'react';
 import {
   Box, Grid, Card, CardContent, Typography, Chip, Divider,
@@ -651,7 +652,11 @@ function WhatChangedCard() {
 
 // ── Main page ───────────────────────────────────────────────────────────────
 
-export default function IntelligenceHome() {
+export default function IntelligenceHome({ verified = false }) {
+  return verified ? <ScopedPage title="Today" /> : <LocalIntelligenceHome />;
+}
+
+function LocalIntelligenceHome() {
   const navigate = useNavigate();
   const [showMore, setShowMore] = useState(false);
   const [showTools, setShowTools] = useState(false);

@@ -2,6 +2,7 @@
 // Optional additive account APIs. The existing legacy dashboard and profile
 // routes are never dispatched into this app. Local trusted development only.
 const { createHostedAuthApp }=require('./app');
+const { SESSION, hasAccountCookie }=require('./account-cookie');
 const { createProvider }=require('./provider');
 const { configureWorkspace }=require('../workspace/config');
 const { configureMarketPreview }=require('../market-preview/service');
@@ -9,8 +10,21 @@ const { configureConsentBroker }=require('../broker-preview/personal');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|broker-preview\/callback)\/?$/i.test(path);
 function mountAccountSection(app,accountApp){
   app.use((req,res,next)=>{
-    if(!isAccountPath(req.path))return next();
-    return accountApp(req,res,()=>res.status(404).set('Cache-Control','no-store').json({code:'route_unavailable'}));
+    if(isAccountPath(req.path)){
+      if(accountApp)return accountApp(req,res,()=>res.status(404).set('Cache-Control','no-store').json({code:'route_unavailable'}));
+      if(req.method==='GET'&&/^\/api\/account\/identity\/?$/i.test(req.path)){
+        res.set('Cache-Control','no-store');
+        if(hasAccountCookie(req)){
+          res.clearCookie(SESSION,{httpOnly:true,sameSite:'lax',path:'/'});
+          return res.status(401).json({code:'authentication_required'});
+        }
+        return res.json({kind:'local'});
+      }
+      return next();
+    }
+    if(/^\/api(?:\/|$)/i.test(req.path)&&hasAccountCookie(req))
+      return res.status(409).set('Cache-Control','no-store').json({code:'identity_conflict'});
+    return next();
   });
 }
 function createLocalAccountSection(env=process.env,logger=console){

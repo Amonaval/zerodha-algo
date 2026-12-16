@@ -18,6 +18,7 @@ async function call(path, body, workspaceSession) {
 }
 export const accountApi = {
   config: () => call('/config'),
+  identity: () => call('/identity'),
   session: () => call('/session'),
   password: (email, password) => call('/password', { email, password }),
   email: email => call('/email', { email }),

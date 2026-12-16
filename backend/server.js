@@ -47,7 +47,7 @@ const server = http.createServer({ headersTimeout: 15_000, requestTimeout: 60_00
 const io = createSockets(server);
 const {createLocalAccountSection,mountAccountSection}=require('./hosted-auth/local-section');
 const accountSection=createLocalAccountSection(process.env,logger);
-if(accountSection)mountAccountSection(app,accountSection);
+mountAccountSection(app,accountSection);
 configureHttp(app);
 
 // Serve static files from public directory

@@ -1,12 +1,14 @@
 import axios from 'axios';
 import { isTrustedApiRequest } from './apiTrust';
 import { createRequestScope } from './requestScope';
+import { hasAccountMarker } from './identityMarker';
 
 // Active profile for this browser (localStorage).
 // Dev builds fall back to 'amol' until you sign out; production builds always require sign-in.
 // The per-profile secret token (issued at sign-up) is sent on every API call; the server enforces it
 // in production, so choosing a name here is NOT authentication.
 export const getActiveProfile = () => {
+  if (hasAccountMarker()) return null;
   const stored = localStorage.getItem('activeProfile');
   if (stored) return stored;
   if (!import.meta.env.PROD && !localStorage.getItem('signedOut')) return 'amol';
@@ -43,6 +45,7 @@ const trustedRequest = config => isTrustedApiRequest(
 );
 axios.interceptors.request.use((config) => {
   if (!trustedRequest(config)) return config;
+  if (hasAccountMarker()) throw new axios.CanceledError('Legacy access is not active');
   requestScope.capture(config);
   const token = localStorage.getItem('profileToken');
   if (token) {
@@ -51,7 +54,7 @@ axios.interceptors.request.use((config) => {
     config.headers['X-Profile'] = localStorage.getItem('activeProfile') || '';
   }
   return config;
-}, undefined, { synchronous: true });
+}, error => { throw error; }, { synchronous: true });
 axios.interceptors.response.use(r => {
   if (!requestScope.isCurrent(r.config)) throw new axios.CanceledError('Session changed');
   return r;

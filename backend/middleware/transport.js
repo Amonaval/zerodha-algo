@@ -4,6 +4,7 @@ const compression = require('compression');
 const helmet = require('helmet');
 const { Server } = require('socket.io');
 const safeError = require('../utils/safe-error');
+const { hasAccountCookie } = require('../hosted-auth/account-cookie');
 
 function allowedOrigin(req, env) {
   const origin = req.headers.origin;
@@ -64,7 +65,7 @@ function createSockets(server, env = process.env) {
     maxHttpBufferSize: 100_000,
     cors: (req, cb) => cb(null, { origin: allowedOrigin(req, env), methods: ['GET', 'POST'] }),
     // CORS alone does not cover WebSocket upgrades.
-    allowRequest: (req, cb) => cb(null, allowedOrigin(req, env)),
+    allowRequest: (req, cb) => cb(null, allowedOrigin(req, env) && !hasAccountCookie(req)),
   });
 }
 

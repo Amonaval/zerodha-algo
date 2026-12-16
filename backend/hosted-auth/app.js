@@ -8,7 +8,7 @@ const { mountWorkspaceRoutes } = require('../workspace/routes');
 
 const random = () => randomBytes(32).toString('base64url');
 const FLOW = 'es_account_flow';
-const SESSION = 'es_account_session';
+const { SESSION, hasAccountCookie } = require('./account-cookie');
 const MAX_ENTRIES = 256;
 const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
@@ -31,6 +31,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   // Cookies are host-specific; return to the same loopback hostname.
   const sectionHome=req=>section&&devOrigin?(req.headers.host.startsWith('localhost:')?'http://localhost:3000/account':'http://127.0.0.1:3000/account'):null;
   const homeFor=req=>sectionHome(req)||accountHome;
+  const signedInHomeFor=req=>sectionHome(req)?.replace(/\/account$/, '/')||accountHome;
   const brokerHomeFor=req=>sectionHome(req)||brokerHome;
   const app = express();
   app.disable('x-powered-by');
@@ -153,6 +154,17 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       return handler(session, id);
     });
   }
+  // Canonical shell bootstrap: no cookie means local access, not a verified user.
+  // The opaque per-login view is a cache scope, not an authorization credential.
+  app.get('/api/account/identity', (req, res) => {
+    if (!hasAccountCookie(req)) return res.json({ kind: 'local' });
+    if (!provider) {
+      res.clearCookie(SESSION, COOKIE);
+      return deny(res, 401, 'authentication_required');
+    }
+    return available(req, res, () => withSession(req, res, session =>
+      res.json({ kind: 'verified', sessionKey: session.viewId, expiresAt: session.expires, storageReady: !!workspaceRepository })));
+  });
   app.get('/api/account/session', available, (req, res) => withSession(req, res, session => res.json(sessionView(session))));
   if (workspaceRepository) mountWorkspaceRoutes(app, async (req, res, action) => available(req, res, () =>
     withSession(req, res, async (session, id) => {
@@ -224,7 +236,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
         get(sessions, readCookie(req, SESSION))) return failed();
     try {
       return await establish(req, res, await provider.exchange(req.query.code, flow.verifier),
-        () => res.redirect(303, homeFor(req)), failed);
+        () => res.redirect(303, signedInHomeFor(req)), failed);
     } catch { return failed(); }
   });
   app.post('/api/account/password', available, limit, async (req, res) => {
