@@ -152,3 +152,26 @@ test('password adapter forwards only to trusted token endpoint', async () => {
   assert.equal(provider.password, true);
   assert.deepEqual(await provider.signInPassword('fixture@example.invalid', 'fixture-password'), issued);
 });
+
+test('canonical development origin is exact and cannot reach legacy routes',async t=>{
+  const app=createHostedAuthApp({provider:fake(),origin:'http://127.0.0.1:5000',canonical:true,devOrigin:'http://127.0.0.1:3000'});
+  const server=createServer(app);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const local='http://127.0.0.1:'+server.address().port;
+  const dev='http://127.0.0.1:3000';
+  const backend='http://127.0.0.1:5000';
+  const request=(route,host,origin,body)=>fetch(local+route,{redirect:'manual',method:body===undefined?'GET':'POST',headers:{host,...(origin?{origin}:{}),...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const host='127.0.0.1:3000';
+  assert.deepEqual(await (await request('/api/app-runtime',host)).json(),{runtime:'account'});
+  assert.equal((await request('/api/account/google',host,'https://evil.invalid',{})).status,403);
+  assert.equal((await request('/api/account/google',host,backend,{})).status,403);
+  assert.equal((await request('/api/account/google','evil.invalid',dev,{})).status,403);
+  const start=await request('/api/account/google',host,dev,{});
+  assert.equal(start.status,200);
+  assert.equal(new URL((await start.json()).redirect).searchParams.get('callback'),backend+'/account/callback');
+  assert.equal((await request('/account/callback?code=fixture-code','127.0.0.1:5000')).headers.get('location'),dev+'/?status=failed');
+  assert.equal((await request('/account',host)).headers.get('location'),dev+'/');
+  for(const route of ['/api/portfolio','/api/today','/api/profiles','/api/broker/status','/socket.io/'])assert.equal((await request(route,host)).status,404);
+  assert.throws(()=>createHostedAuthApp({canonical:true,devOrigin:'http://localhost:3000'}),/Invalid canonical development origin/);
+});

@@ -4,7 +4,7 @@ import { accountApi } from './api';
 import { APP_NAME } from '../design-system/brand';
 import Workspace from './Workspace';
 
-export default function Account({ api = accountApi }) {
+export default function Account({ api = accountApi, renderWorkspace = null }) {
   const [config, setConfig] = useState(null);
   const [workspaceSession, setWorkspaceSession] = useState(null);
   const acceptSession = useCallback(result => setWorkspaceSession(result.storageReady === true && typeof result.workspaceSession === 'string' ? result.workspaceSession : null), []);
@@ -41,6 +41,14 @@ export default function Account({ api = accountApi }) {
     return () => { active = false; };
   }, [api, acceptSession]);
 
+  const notifySessionChanged=()=>{if(renderWorkspace){try{localStorage.setItem('es.account.session.changed',crypto.randomUUID());}catch{/* focus revalidation remains active */}}};
+  useEffect(()=>{
+    if(!renderWorkspace)return;
+    const changed=event=>{if(event.key==='es.account.session.changed')window.location.reload();};
+    window.addEventListener('storage',changed);
+    return ()=>window.removeEventListener('storage',changed);
+  },[renderWorkspace]);
+
   async function run(action) {
     if (busy) return;
     setBusy(true); setNotice('');
@@ -59,6 +67,7 @@ export default function Account({ api = accountApi }) {
         const result = await api.verify(code);
         if (result.verified !== true) throw new Error('unverified');
         acceptSession(result);
+        notifySessionChanged();
         setStatus('verified'); setCode(''); setEmail(''); setSent(false);
       }
     });
@@ -70,6 +79,7 @@ export default function Account({ api = accountApi }) {
         const result = await api.password(passwordEmail, password);
         if (result.verified !== true) throw new Error('unverified');
         acceptSession(result);
+        notifySessionChanged();
         setStatus('verified'); setPasswordEmail(''); setEmail(''); setCode(''); setSent(false);
       } finally { setPassword(''); }
     });
@@ -84,10 +94,14 @@ export default function Account({ api = accountApi }) {
   const signOut = () => run(async () => {
     const result = await api.signOut();
     if (!result.signedOut) throw new Error('sign out failed');
+    notifySessionChanged();
     setWorkspaceSession(null); setStatus('entry'); setCode(''); setEmail(''); setSent(false); setPassword(''); setPasswordEmail('');
     setNotice(result.revoked ? 'Signed out.' : 'Local session ended. Provider revocation could not be confirmed.');
   });
-  if (status === 'verified' && workspaceSession) return <Workspace key={workspaceSession} api={api} session={workspaceSession} onSessionLost={onSessionLost} onSignOut={signOut} signingOut={busy}/>;
+  if (status === 'verified' && workspaceSession) {
+    const workspace={api,session:workspaceSession,onSessionLost,onSignOut:signOut,signingOut:busy};
+    return renderWorkspace?renderWorkspace(workspace):<Workspace key={workspaceSession} {...workspace}/>;
+  }
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, md: 5 } }}>
       <Paper variant="outlined" sx={{ width: '100%', maxWidth: 960, overflow: 'hidden' }}>
@@ -98,8 +112,8 @@ export default function Account({ api = accountApi }) {
             <Typography color="text.secondary">Research what you own, understand what changed, and make informed decisions at your own pace.</Typography>
             <Divider />
             <Stack spacing={1}>
-              <Typography fontWeight={600}>Account access preview</Typography>
-              <Typography variant="body2" color="text.secondary">Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.</Typography>
+              <Typography fontWeight={600}>{renderWorkspace?'Secure account access':'Account access preview'}</Typography>
+              <Typography variant="body2" color="text.secondary">{renderWorkspace?'Sign in to your existing EquitySaar investment workspace. Your saved holdings and watchlist stay private.':'Watchlists, holdings and broker connection will become available only after account storage and isolation are verified.'}</Typography>
               <Chip label="Research only · No real trading" sx={{ alignSelf: 'flex-start' }} />
             </Stack>
           </Stack>

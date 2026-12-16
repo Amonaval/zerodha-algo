@@ -111,6 +111,8 @@ app.locals.scannerService = scannerService;
 app.locals.alertService = alertService;
 app.locals.heatmapService = heatmapService;
 
+// Runtime selection is explicit and contains no user data.
+app.get('/api/app-runtime',(req,res)=>res.set('Cache-Control','no-store').json({runtime:'legacy'}));
 // Routes
 app.use('/api', require('./middleware/profile-auth').middleware); // per-profile token (production)
 const marketPolicy = require('./services/market-policy');

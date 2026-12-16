@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { PageHeader, MetricCard } from '../design-system/components';
 import { APP_NAME } from '../design-system/brand';
 import BrokerPreview from './BrokerPreview.jsx';
 import PortfolioSummary from './PortfolioSummary.jsx';
@@ -21,7 +22,7 @@ const errorText = {
   invalid_decimal:'Enter positive decimal values, up to four decimal places.',
 };
 const sampleCsv = 'symbol,quantity,avgPrice\nINFY,7,1234.50\nTCS,2,1000';
-export default function Workspace({ api, session, onSessionLost, onSignOut, signingOut }) {
+export default function Workspace({ api, session, onSessionLost, onSignOut, signingOut, embedded=false, section='today', unavailablePath='' }) {
   const [data,setData] = useState(null);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
@@ -106,10 +107,16 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
     } catch { setFileError('Unable to read this CSV. Save it as UTF-8 CSV and try again.'); }
     finally { setFileLoading(false); }
   };
+  const showToday=!embedded||section==='today';
+  const showPortfolio=!embedded||section==='portfolio';
+  const showStocks=!embedded||section==='stocks';
+  const showSettings=!embedded||section==='settings';
+  const gatedLabels={'/alerts':'Alerts','/opportunities':'Research Priority','/scanner':'Scanner','/radar':'Order Radar','/heatmap':'Sector Heatmap','/filter':'Stock Filter','/strategies':'Strategies','/backtest':'Backtest','/journal':'Trade Journal','/trades':'Trade History','/attribution':'Attribution','/dashboard':'Dashboard'};
   return (
-    <Box sx={{maxWidth:1200,mx:'auto',p:{xs:2,sm:3,md:4}}}>
+    <Box sx={embedded?{minWidth:0}:{maxWidth:1200,mx:'auto',p:{xs:2,sm:3,md:4}}}>
       <input ref={picker} type="file" accept=".csv,text/csv" aria-label="CSV file" hidden onChange={loadCsv}/>
       <Stack spacing={2.5}>
+        {!embedded&&<>
         <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
           <Typography color="primary.main" fontWeight={700}>{APP_NAME.toUpperCase()}</Typography>
           <Stack direction="row" gap={1} alignItems="center"><Chip label="Account verified" color="success" variant="outlined"/><Button onClick={onSignOut} disabled={signingOut}>Sign out</Button></Stack>
@@ -117,19 +124,26 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
         <Typography variant="h1">Your research workspace</Typography>
         <Typography color="text.secondary">Add the stocks you own and follow. These are manual records, not live market prices or broker balances.</Typography>
         <Alert severity="info">Development workspace. Market observations depend on a separately approved EOD source; legacy data import is not enabled. Multi-user broker connection remains approval-gated.</Alert>
+        </>}
+        {embedded&&section!=='today'&&<PageHeader title={section==='stocks'?'My Stocks':section==='portfolio'?'Portfolio intelligence':section==='settings'?'Profile & settings':gatedLabels[unavailablePath]||'Page unavailable'}/>}
+        {embedded&&section!=='unavailable'&&<Alert severity="info">Account integration: saved holdings and watchlist are authoritative. Legacy research analytics are being connected safely; no unverified market values are substituted.</Alert>}
+        {embedded&&section==='unavailable'&&<Alert severity="info">This existing tool is preserved in the local legacy application. Its account-safe data integration is not available yet. No legacy data is loaded here.</Alert>}
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
-        <Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>
+        {section!=='unavailable'&&<Button sx={{alignSelf:'flex-start'}} variant="outlined" disabled={busy||signingOut} onClick={()=>{setPreview(null);void refresh();}}>Refresh workspace</Button>}
         {!data && !error && <CircularProgress size={28} aria-label="Loading workspace"/>}
         {data && <>
-          <TodayBrief holdings={data.holdings} watchlist={data.watchlist} market={data.market} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
+          {showToday&&<>
+          <TodayBrief embedded={embedded} holdings={data.holdings} watchlist={data.watchlist} market={data.market} receivedAt={data.receivedAt} disabled={disabled} onTrack={symbol=>void addWatch(symbol)}/>
           <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'1fr 1fr'},gap:2}}>
-            <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Holdings</Typography><Typography variant="h3">{data.holdings.length}</Typography></Paper>
-            <Paper variant="outlined" sx={{p:2.5}}><Typography color="text.secondary">Tracked stocks</Typography><Typography variant="h3">{data.watchlist.length}</Typography></Paper>
+            <MetricCard label="Holdings" value={data.holdings.length}/>
+            <MetricCard label="Tracked stocks" value={data.watchlist.length}/>
           </Box>
-          {data.adminAccess===true&&<AdminPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>}
-          <PortfolioSummary holdings={data.holdings} watchlist={data.watchlist} market={data.market}/>
-          <BrokerPreview workspaceHoldings={data.holdings} api={api} session={session} onSessionLost={onSessionLost} disabled={disabled} status={data.brokerStatus} onRefresh={refresh} onStatusChange={result=>{invalidate();setData(old=>old?{...old,brokerStatus:result}:old);}}/>
+          </>}
+          {showSettings&&data.adminAccess===true&&<AdminPreview api={api} session={session} onSessionLost={onSessionLost} disabled={disabled}/>}
+          {showPortfolio&&<PortfolioSummary embedded={embedded} holdings={data.holdings} watchlist={data.watchlist} market={data.market}/>}
+          {showSettings&&<BrokerPreview workspaceHoldings={data.holdings} api={api} session={session} onSessionLost={onSessionLost} disabled={disabled} status={data.brokerStatus} onRefresh={refresh} onStatusChange={result=>{invalidate();setData(old=>old?{...old,brokerStatus:result}:old);}}/>}
+          {showPortfolio&&<>
           <Paper id="account-holdings" variant="outlined" sx={{p:{xs:2,sm:3}}}>
             <Stack spacing={2}>
               <Typography variant="h2">Holdings</Typography>
@@ -168,15 +182,16 @@ export default function Workspace({ api, session, onSessionLost, onSignOut, sign
               <Button variant="contained" sx={{alignSelf:'flex-start'}} disabled={importDisabled||!preview.canImport} onClick={()=>void run('holdings/import',{csv,digest:preview.digest},async result=>{setNotice('Imported '+result.imported+' holdings.');changeCsv('');await refresh();})}>Confirm import</Button>
             </Stack>}
           </Stack></Paper>
-          <Paper id="account-watchlist" variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
-            <Typography variant="h2">My Stocks</Typography>
+          </>}
+          {showStocks&&<Paper id="account-watchlist" variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
+            <Typography variant="h2">{embedded?'Followed stocks':'My Stocks'}</Typography>
             <Typography color="text.secondary">Select stocks to follow (up to 25). Tracking a stock does not create a holding.</Typography>
             <Stack component="form" direction={{xs:'column',sm:'row'}} gap={1} onSubmit={e=>{e.preventDefault();void addWatch(watch);}}>
               <TextField label="Watchlist symbol" required value={watch} onChange={e=>setWatch(e.target.value.toUpperCase())} disabled={disabled}/>
               <Button type="submit" variant="contained" disabled={disabled||!watch}>Add stock</Button>
             </Stack>
             {data.watchlist.map(row=><Stack direction="row" alignItems="center" justifyContent="space-between" key={row.symbol}><Typography>{row.symbol}</Typography><Button color="error" size="small" disabled={disabled} aria-label={'Remove tracked '+row.symbol} onClick={()=>remove('watchlist',row)}>Remove</Button></Stack>)}
-          </Stack></Paper>
+          </Stack></Paper>}
         </>}
         <Divider/><Typography variant="caption" color="text.secondary">Research only. No order execution.</Typography>
       </Stack>

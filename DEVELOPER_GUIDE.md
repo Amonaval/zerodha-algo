@@ -79,7 +79,16 @@ Do not merge main or deploy without approval. Keep feature branch intact. Update
 ## Browser quality gate (TECH05A)
 After frozen root/client install and production build, run `npm run test:e2e:install --prefix client` once and `npm run test:e2e --prefix client`. The Playwright web server creates fresh temporary profiles/data, binds loopback port 5189, disables outbound sockets, locks demo mode and never copies secrets. Do not point tests at an existing application. Browser CI uses the same commands. The [implementation log](.plans/DS_IMPLEMENTATION_LOG.md) owns evidence and remaining acceptance.
 
-## MU01B isolated account preview (source)
+## Canonical account development (MVP01 first slice)
+
+Stop any old process on ports 3000/5000. In PowerShell from the repo root use your EXISTING private account env file (no new credentials or SQL):
+```powershell
+$env:DOTENV_CONFIG_PATH = "D:/path/to/account.env"
+npm run dev:account
+```
+Open http://127.0.0.1:3000/ (not localhost). The command runs Vite and the account API on 5000. If all account variables are already exported, omit DOTENV_CONFIG_PATH; do not load legacy .env into the account runtime. Existing registered callbacks on http://127.0.0.1:5000/account/callback and /account/broker-preview/callback remain valid and return to canonical root or Settings. Use existing credentials; do not run both broker connectors against the same Kite app simultaneously. No production hosting approved. Legacy local mode remains npm run dev:all in a clean environment. For the synthetic canonical test run node scripts/workspace-browser-fixture.cjs --canonical and npm run client in separate terminals; fixture data resets. No real credentials in fixture.
+
+## MU01B isolated account preview (historical test harness)
 After building the client, stop the legacy server if it occupies port 5000, then run:
 ```sh
 APP_AUTH_MODE=supabase npm run start:account-preview

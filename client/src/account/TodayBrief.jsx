@@ -12,7 +12,7 @@ const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:
 function matches(row,filter){
   return filter==='all'||(filter==='owned'&&row.owned)||(filter==='untracked'&&row.owned&&!row.tracked)||(filter==='watch'&&!row.owned);
 }
-export default function TodayBrief({holdings,watchlist,market,receivedAt,disabled,onTrack}){
+export default function TodayBrief({holdings,watchlist,market,receivedAt,disabled,onTrack,embedded=false}){
   const [filter,setFilter]=useState('all');
   const [expanded,setExpanded]=useState(false);
   const [showDetails,setShowDetails]=useState(false);
@@ -26,7 +26,7 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
   return <Paper component="section" aria-labelledby="account-today-heading" variant="outlined" sx={{p:{xs:2,sm:3}}}>
     <Stack spacing={2}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-        <Typography id="account-today-heading" variant="h2">Today</Typography>
+        <Typography id="account-today-heading" variant={embedded?'h4':'h2'} component={embedded?'h1':'h2'}>Today</Typography>
         <Chip size="small" label="90–300 sec target" variant="outlined"/>
       </Stack>
       <Typography color="text.secondary">Your personal research briefing from the stocks you own and follow.</Typography>
@@ -47,7 +47,7 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
           <Typography fontWeight={600}>Start your personal briefing</Typography>
           <Typography variant="body2">Add one stock to follow or import your holdings. Your review list will appear here after saving.</Typography>
           <Stack component="form" direction={{xs:'column',sm:'row'}} gap={1} onSubmit={e=>{e.preventDefault();if(/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)&&!disabled)onTrack(quickSymbol);}}><TextField label="First NSE stock" size="small" value={quickSymbol} disabled={disabled} onChange={e=>setQuickSymbol(e.target.value.toUpperCase())} slotProps={{htmlInput:{maxLength:20}}}/><Button type="submit" variant="contained" disabled={disabled||!/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)}>Track first stock</Button></Stack>
-          <Stack direction="row" flexWrap="wrap" gap={1}><Button component="a" href="#account-holdings" variant="outlined">Go to holdings</Button><Button component="a" href="#account-csv">Go to CSV import</Button><Button component="a" href="#account-watchlist">Go to My Stocks</Button></Stack>
+          <Stack direction="row" flexWrap="wrap" gap={1}><Button component="a" href={embedded?'/portfolio#account-holdings':'#account-holdings'} variant="outlined">Go to holdings</Button><Button component="a" href={embedded?'/portfolio#account-csv':'#account-csv'}>Go to CSV import</Button><Button component="a" href={embedded?'/my-stocks#account-watchlist':'#account-watchlist'}>Go to My Stocks</Button></Stack>
         </Stack>:<>
           <Button variant="outlined" aria-expanded={showDetails} sx={{alignSelf:'flex-start'}} onClick={()=>setShowDetails(!showDetails)}>{showDetails?'Hide stock review list':'Show stock review list'}</Button>
           {showDetails&&<>
@@ -70,7 +70,7 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
           {rows.length>6&&<Button sx={{alignSelf:'flex-start'}} onClick={()=>setExpanded(!expanded)}>{expanded?'Show first 6':'Show all '+rows.length+' stocks'}</Button>}
           {brief.watchCapacity===0&&<Typography variant="body2" color="text.secondary">My Stocks is full (25/25). Remove a followed stock before tracking another.</Typography>}
           </>}
-          <Stack direction="row" gap={1} flexWrap="wrap"><Button component="a" href="#account-holdings">Manage holdings</Button><Button component="a" href="#account-watchlist">Manage My Stocks</Button></Stack>
+          <Stack direction="row" gap={1} flexWrap="wrap"><Button component="a" href={embedded?'/portfolio#account-holdings':'#account-holdings'}>Manage holdings</Button><Button component="a" href={embedded?'/my-stocks#account-watchlist':'#account-watchlist'}>Manage My Stocks</Button></Stack>
         </>}
       </>}
     </Stack>

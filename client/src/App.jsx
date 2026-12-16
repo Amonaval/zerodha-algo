@@ -53,6 +53,8 @@ import { ListSubheader } from '@mui/material';
 import PageHelp from './components/Help/PageHelp';
 import socketService from './services/socket.service';
 import SignIn from './components/Access/SignIn';
+import Account from './account/Account.jsx';
+import Workspace from './account/Workspace.jsx';
 import { getActiveProfile, clearActiveProfile, invalidateActiveRequests } from './services/activeProfile';
 import { PrivateQueryProvider } from './services/PrivateQueryProvider';
 import { track, FEEDBACK_URL } from './services/usage';
@@ -89,8 +91,17 @@ function MarketModeNotice({ mode }) {
   return <Alert severity="info" sx={{ mb: 2 }}>Daily-data mode: scanner, ticker, strategy engine, radar and alerts are not running. These tools remain accessible, but live results or triggers may be unavailable.</Alert>;
 }
 
-function App() {
-  const activeProfile = getActiveProfile();
+function AccountRouteContent({ account }) {
+  const {pathname}=useLocation();
+  const sections={'/':'today','/my-stocks':'stocks','/portfolio':'portfolio','/settings':'settings'};
+  const section=sections[pathname];
+  // Keep the account controller mounted across supported route changes.
+  // Unsupported routes must never mount components that use legacy data or sockets.
+  return <Workspace {...account} embedded section={section||'unavailable'} unavailablePath={pathname}/>;
+}
+
+function ApplicationShell({ account = null }) {
+  const activeProfile = account ? 'Verified account' : getActiveProfile();
   useEffect(() => { document.title = APP_NAME + ' · Investment intelligence'; }, []);
   const mobile = useMediaQuery('(max-width:899.95px)');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -117,6 +128,7 @@ function App() {
   });
 
   useEffect(() => {
+    if (account) return;
     // return_session: first load on a calendar day after the previous one (D1/D7 retention is derived from these)
     if (getActiveProfile()) {
       const day = new Date().toLocaleDateString('en-CA');
@@ -161,9 +173,10 @@ function App() {
     });
 
     return () => { socketService.disconnect(); };
-  }, [activeProfile]);
+  }, [activeProfile, account]);
 
   useEffect(() => {
+    if (account) return;
     const onStorage = event => {
       if (event.storageArea === localStorage && (event.key === null || ['activeProfile', 'profileToken', 'signedOut', 'demoMode'].includes(event.key))) {
         invalidateActiveRequests();
@@ -172,7 +185,7 @@ function App() {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [account]);
 
   const toggleDemoMode = async () => {
     if (modeLocked || !modeConfirmed || switchingMode) return;
@@ -273,13 +286,15 @@ function App() {
                 <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
+              {account ? <Chip label="Account verified" size="small" variant="outlined" color="success"/> : <>
               <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
               </Tooltip>
               {vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
               <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>
+              </>}
               <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
-              <Tooltip title={`Sign out of ${activeProfile}`}><IconButton aria-label="Sign out" onClick={() => { clearActiveProfile(); window.location.reload(); }}><Logout /></IconButton></Tooltip>
+              <Tooltip title={account?'Sign out':`Sign out of ${activeProfile}`}><span><IconButton aria-label="Sign out" disabled={account?.signingOut} onClick={account?account.onSignOut:() => { clearActiveProfile(); window.location.reload(); }}><Logout /></IconButton></span></Tooltip>
             </Toolbar>
           </AppBar>
           <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
@@ -287,7 +302,7 @@ function App() {
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
             <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
-              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>Profile · {activeProfile}</Typography>}
+              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{account?'Account':'Profile'} · {activeProfile}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
@@ -316,6 +331,7 @@ function App() {
           <Box component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, p: { xs: 1.5, sm: 2.5, lg: 3 } }}>
             <Toolbar sx={{ minHeight: 64 }} />
             <Container maxWidth="xl" disableGutters>
+              {account ? <AccountRouteContent account={account}/> : <>
               <MarketModeNotice mode={operatingMode} />
               <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
@@ -341,9 +357,10 @@ function App() {
               </Routes>
               </PrivateQueryProvider>
               </Suspense>
+              </>}
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
-                {FEEDBACK_URL && (
+                {!account && FEEDBACK_URL && (
                   <> · <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')} style={{ color: 'inherit' }}>Send feedback</a></>
                 )}
               </Typography>
@@ -355,4 +372,26 @@ function App() {
   );
 }
 
-export default App;
+// The server explicitly identifies the runtime. Missing or malformed replies
+// fail closed rather than silently exposing the legacy application.
+export default function App() {
+  const [runtime,setRuntime]=useState(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/app-runtime',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw new Error('runtime unavailable');
+        const result=await response.json();
+        if(!['legacy','account'].includes(result.runtime))throw new Error('runtime unavailable');
+        if(!controller.signal.aborted)setRuntime(result.runtime);
+      }).catch(()=>{if(!controller.signal.aborted)setRuntime('unavailable');});
+    return ()=>controller.abort();
+  },[]);
+  if(runtime==='legacy')return <ApplicationShell/>;
+  const theme=createAlgoTheme(localStorage.getItem('algox.colorMode')==='light'?'light':'dark');
+  return <ThemeProvider theme={theme}><CssBaseline/>
+    {runtime==='account'?<Account renderWorkspace={account=><ApplicationShell key={account.session} account={account}/>}/>:<Box sx={{p:3}}>
+      {runtime==='unavailable'?<Alert severity="error" action={<Button onClick={()=>window.location.reload()}>Retry</Button>}>Application backend unavailable. No private data has been loaded.</Alert>:<Typography role="status">Connecting to EquitySaar…</Typography>}
+    </Box>}
+  </ThemeProvider>;
+}

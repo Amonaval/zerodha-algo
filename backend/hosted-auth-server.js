@@ -13,8 +13,10 @@ const provider = createProvider();
 const workspaceRepository = configureWorkspace(process.env,provider);
 const brokerPreview = configurePersonalBroker(process.env,workspaceRepository);
 const marketPreview = configureMarketPreview(process.env);
-const app = createHostedAuthApp({ provider, origin, workspaceRepository, brokerPreview, marketPreview });
+const canonical=process.env.HOSTED_CANONICAL_APP==='true';
+const devOrigin=process.env.HOSTED_DEV_ORIGIN||null;
+const app = createHostedAuthApp({ provider, origin, workspaceRepository, brokerPreview, marketPreview, canonical, devOrigin });
 app.listen(port, '127.0.0.1', () => {
-  console.info('Account-only preview: ' + origin + '/account');
+  console.info(canonical?'EquitySaar canonical app: '+(devOrigin||origin)+'/':'Isolated account test preview: '+origin+'/account');
   console.info('Personal Zerodha preview: ' + (brokerPreview ? 'enabled (bound owner only)' : 'disabled'));
 });

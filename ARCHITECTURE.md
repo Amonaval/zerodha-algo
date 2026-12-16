@@ -20,6 +20,8 @@ No Next.js, TanStack Start or framework rewrite in this phase. One declarative B
 
 ## 2. Current runtime (source inventory)
 
+MVP01 canonical integration first slice: one existing React App.jsx shell, explicit `/api/app-runtime` selection and account-mode session-bound workspace routed through original Today/My Stocks/Portfolio/Settings. Local Vite :3000 proxies verified account calls to loopback :5000 with exact Host/Origin preserved; existing callbacks may arrive directly on :5000 and return to :3000. Account mode never mounts legacy API-consuming routes or sockets; unavailable advanced routes are explicitly gated. The standalone account entry is a test harness. Full original screen-content integration and production TLS/session lifecycle remain open. See [reuse ledger](.plans/MVP_REUSE_LEDGER.md).
+
 The separate loopback account entry has password/optional OTP/Google authentication and verified opaque sessions. A synthetic workspace fixture injects an owner-scoped repository into an explicit default-deny route boundary; candidate PostgreSQL tables with owner RLS and request-scoped REST adapter live under database/schema and backend/workspace. The real account startup defaults to no storage repository; opt-in source wiring requires explicit reviewed-schema/isolation acknowledgement and actual acceptance before use. No legacy profile auto-link, global jobs or sockets are mounted in this entry.
 ```mermaid
 flowchart TB

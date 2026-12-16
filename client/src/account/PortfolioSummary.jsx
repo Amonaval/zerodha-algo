@@ -2,10 +2,10 @@ import { Alert, Box, LinearProgress, Paper, Stack, Table, TableBody, TableCell, 
 import { allocation, rupees, summarizePortfolio } from './portfolioCostMath.js';
 
 const percent = value => value===null?'—':value.toFixed(2)+'%';
-export default function PortfolioSummary({holdings,watchlist,market}) {
+export default function PortfolioSummary({holdings,watchlist,market,embedded=false}) {
   const summary=summarizePortfolio(holdings,watchlist);
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
-    <Typography variant="h2">Portfolio intelligence</Typography>
+    <Typography variant="h2">{embedded?'Acquisition-cost overview':'Portfolio intelligence'}</Typography>
     <Typography color="text.secondary">Based on saved workspace quantities and average acquisition prices. Allocation is by acquisition cost, not current market value.</Typography>
     {!summary.available?<Alert severity="warning">Saved holding values need review before totals can be calculated.</Alert>:<>
       <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:2}}>

@@ -14,11 +14,19 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null, canonical = false, devOrigin = null } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
   }
+  // Only the explicitly approved Vite development origin is accepted, with
+  // Host preserved by the proxy. Never trust forwarded or arbitrary origins.
+  if(devOrigin!==null&&(!canonical||devOrigin!=='http://127.0.0.1:3000'||parsed.port!=='5000'))throw new Error('Invalid canonical development origin');
+  const allowedOrigins=new Map([[parsed.host,origin]]);
+  if(devOrigin)allowedOrigins.set(new URL(devOrigin).host,devOrigin);
+  const callbackHome=canonical?(devOrigin||origin):'';
+  const accountHome=canonical?callbackHome+'/':'/account';
+  const brokerHome=canonical?callbackHome+'/settings':'/account';
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
@@ -26,8 +34,9 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     res.set('Referrer-Policy', 'no-referrer');
-    if (req.headers.host !== parsed.host) return res.status(403).json({ code: 'wrong_origin' });
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== origin) {
+    const requestOrigin=allowedOrigins.get(req.headers.host);
+    if (!requestOrigin) return res.status(403).json({ code: 'wrong_origin' });
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin !== requestOrigin) {
       return res.status(403).json({ code: 'wrong_origin' });
     }
     return next();
@@ -101,6 +110,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     res.cookie(SESSION, id, { ...COOKIE, maxAge });
     return onSuccess(get(sessions, id));
   }
+  app.get('/api/app-runtime',(req,res)=>res.json({runtime:'account'}));
   app.get('/api/account/config', (req, res) => res.json({
     configured: !!provider, google: !!provider?.google, email: !!provider?.email,
     password: !!provider?.password, storageReady: !!(provider && workspaceRepository),
@@ -173,7 +183,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     }));
   if (workspaceRepository && brokerPreview) app.get('/account/broker-preview/callback', available, (req,res) =>
     withSession(req,res,async (session,id) => {
-      try { await brokerPreview.complete(session,req.query); if(!get(sessions,id)){brokerPreview.endSession(session);return res.redirect(303,'/account?broker=failed');} return res.redirect(303,'/account'); }
+      try { await brokerPreview.complete(session,req.query); if(!get(sessions,id)){brokerPreview.endSession(session);return res.redirect(303,brokerHome+'?broker=failed');} return res.redirect(303,brokerHome); }
       catch (error) {
         // Never expose provider error messages, callback query values or tokens.
         const reasons={
@@ -187,7 +197,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
           broker_invalid_token:'parameters_invalid',
         };
         const reason=Object.hasOwn(reasons,error?.code)?reasons[error.code]:'failed';
-        return res.redirect(303,'/account?broker='+reason);
+        return res.redirect(303,brokerHome+'?broker='+reason);
       }
     }));
   app.post('/api/account/google', available, limit, (req, res) => {
@@ -200,13 +210,13 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   });
   app.get('/account/callback', async (req, res) => {
     const flow = consumeFlow(req, res);
-    const failed = () => res.redirect(303, '/account?status=failed');
+    const failed = () => res.redirect(303, accountHome+'?status=failed');
     if (!provider?.google || flow?.kind !== 'google' || typeof req.query.code !== 'string' ||
         !req.query.code || req.query.code.length > 1024 || req.query.error ||
         get(sessions, readCookie(req, SESSION))) return failed();
     try {
       return await establish(req, res, await provider.exchange(req.query.code, flow.verifier),
-        () => res.redirect(303, '/account'), failed);
+        () => res.redirect(303, accountHome), failed);
     } catch { return failed(); }
   });
   app.post('/api/account/password', available, limit, async (req, res) => {
@@ -269,8 +279,14 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     try { if (session) revoked = !(await provider.logout(session.token))?.error; } catch { revoked = false; }
     return res.json({ signedOut: true, revoked });
   });
-  app.get('/', (req, res) => res.redirect(302, '/account'));
-  app.get(['/account', '/account.html'], (req, res) => res.sendFile(path.join(buildDir, 'account.html')));
+  if(canonical){
+    const uiRoutes=['/','/my-stocks','/portfolio','/settings','/alerts','/opportunities','/scanner','/radar','/heatmap','/filter','/strategies','/backtest','/journal','/trades','/attribution','/dashboard'];
+    app.get(uiRoutes,(req,res)=>res.sendFile(path.join(buildDir,'index.html')));
+    app.get(['/account','/account.html'],(req,res)=>res.redirect(302,accountHome));
+  }else{
+    app.get('/', (req, res) => res.redirect(302, '/account'));
+    app.get(['/account', '/account.html'], (req, res) => res.sendFile(path.join(buildDir, 'account.html')));
+  }
   app.use('/assets', express.static(path.join(buildDir, 'assets'), { index: false, redirect: false }));
   app.use((req, res) => deny(res, 404, 'route_unavailable'));
   app.use((err, req, res, next) => {

@@ -1,0 +1,67 @@
+import {test,expect} from '@playwright/test';
+const origin='http://127.0.0.1:3000';
+test('canonical Vite root uses verified accounts, original navigation and one private workspace',async({page,context})=>{
+  const unexpected=[];
+  await context.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if((url.pathname.startsWith('/api/')&&!/^\/api\/(?:app-runtime$|account\/)/.test(url.pathname))||url.pathname.startsWith('/socket.io')){
+      unexpected.push(url.pathname);return route.abort();
+    }
+    return route.continue();
+  });
+  const login=async email=>{
+    await page.getByLabel(/Email address/).fill(email);
+    await page.getByLabel(/Password/).fill('fixture-password');
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeVisible();
+  };
+  const nav=name=>page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name,exact:true});
+  await page.goto(origin);
+  await page.evaluate(()=>{localStorage.setItem('activeProfile','legacy-fixture');localStorage.setItem('profileToken','legacy-token-never-send');});
+  await login('alice@example.invalid');
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await nav('My Stocks').click();
+  await page.getByLabel('Watchlist symbol').fill('INFY');
+  await page.getByRole('button',{name:'Add stock',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove tracked INFY'})).toBeVisible();
+  await nav('Portfolio').click();
+  await page.getByLabel('Holding symbol').fill('TCS');
+  await page.getByLabel(/^Quantity/).fill('2');
+  await page.getByLabel(/Average buy price/).fill('1000');
+  await page.getByRole('button',{name:'Add holding',exact:true}).click();
+  await expect(page.getByRole('table',{name:'Holdings',exact:true}).getByText('TCS',{exact:true})).toBeVisible();
+  await nav('Today').click();
+  await page.getByRole('button',{name:'Show stock review list'}).click();
+  await expect(page.getByRole('list',{name:'Personal stock review list'}).getByRole('listitem')).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  await nav('Scanner').click();
+  await expect(page.getByText(/account-safe data integration is not available/)).toBeVisible();
+  await nav('Settings').click();
+  await expect(page.getByRole('heading',{name:'Zerodha connection'})).toBeVisible();
+  await page.getByRole('button',{name:'Connect demo broker'}).click();
+  await expect(page.getByText('Demo broker connected',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Preview demo holdings'}).click();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'})).toBeVisible();
+  await page.getByRole('button',{name:'Disconnect demo broker'}).click();
+  await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
+  const other=await context.newPage();
+  await other.goto(origin+'/my-stocks');
+  await expect(other.getByRole('button',{name:'Remove tracked INFY'})).toBeVisible();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await expect(other.getByRole('heading',{name:'Sign in to EquitySaar'})).toBeVisible();
+  await login('bob@example.invalid');
+  await nav('My Stocks').click();
+  await expect(page.getByRole('heading',{name:'My Stocks',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Remove tracked INFY'})).toHaveCount(0);
+  await nav('Portfolio').click();
+  await expect(page.getByRole('heading',{name:'Portfolio intelligence',exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Holdings',exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Open navigation'}).click();
+  await nav('Today').click();
+  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  expect(unexpected).toEqual([]);
+});
