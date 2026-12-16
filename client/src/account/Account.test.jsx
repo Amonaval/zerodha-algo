@@ -58,7 +58,9 @@ it('registration requests email verification and never requires broker setup',as
   render(<Account api={api}/>);
   const user=userEvent.setup();
   await user.click(await screen.findByRole('button',{name:'Create account with email'}));
-  await user.type(screen.getByLabelText('Email address'),'test@example.invalid');
+  const emailInput = screen.getByRole('textbox', { name: /^Email address\s*\*?$/ });
+  expect(emailInput.required).toBe(true);
+  await user.type(emailInput, 'test@example.invalid');
   await user.click(screen.getByRole('button',{name:'Send verification code'}));
   expect(api.register).toHaveBeenCalledWith('test@example.invalid');
   await user.type(await screen.findByLabelText(/Sign-in code/),'123456');
