@@ -1,3 +1,4 @@
+import HoldingsExchange from './HoldingsExchange';
 import { useState } from 'react';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip,
@@ -5,11 +6,15 @@ import {
   Collapse, IconButton, LinearProgress, Alert,
   CircularProgress, Button
 } from '@mui/material';
-import {
-  KeyboardArrowDown, KeyboardArrowUp, Refresh, Warning, CheckCircle,
-  Visibility, AccountBalance, Hub
-} from '@mui/icons-material';
-import apiService from '../../services/api.service';
+import KeyboardArrowDown from '@mui/icons-material/KeyboardArrowDown';
+import KeyboardArrowUp from '@mui/icons-material/KeyboardArrowUp';
+import Refresh from '@mui/icons-material/Refresh';
+import Warning from '@mui/icons-material/Warning';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Visibility from '@mui/icons-material/Visibility';
+import AccountBalance from '@mui/icons-material/AccountBalance';
+import Hub from '@mui/icons-material/Hub';
+import {analyzePortfolio} from '../../account/portfolioCostMath';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
 import VirtualPortfolios from './VirtualPortfolios';
@@ -105,37 +110,24 @@ function HoldingRow({ h }) {
   );
 }
 
-export default function PortfolioIntelligence({scoped=false}) {
-  const query = usePrivateQuery(scoped?'research-observations':'portfolio', {}, async (context) => {
-    if(scoped)return readScopedResearch(context);
-    const {signal,subject}=context;
-    const res = await apiService.get('/portfolio/intelligence', { profile: subject }, { signal, timeout: 20000 });
-    if (!res.data?.success) throw new Error(res.data?.message || 'Failed to load');
-    return res.data.data ?? null;
-  });
+export default function PortfolioIntelligence() {
+  const query = usePrivateQuery('research-observations',{},readScopedResearch);
   const data = query.data ?? null;
   const loading = query.isFetching;
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
 
-  const { summary, holdings = [], sectors = [], correlations = [] } = scoped?{}:(data || {});
-
-  const isDemo = summary?.dataSource === 'demo';
+  const {summary,holdings=[],sectors=[],correlations=[]}=data?.holdings.length&&!query.isError?
+    analyzePortfolio(data.holdings,data.market):{};
 
   return (
     <Box>
       <PageHeader title="Portfolio intelligence" description="Review holdings, concentration and research flags." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
-
-      {isDemo && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          Demo mode — these are sample holdings on synthetic prices. Switch to Live to enter and analyse your real portfolio.
-        </Alert>
-      )}
-
-      <HoldingsEditor scoped={scoped} />
-      {scoped&&<VirtualPortfolios/>}
-      {scoped&&data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>}
-
+      {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>Synthetic closing prices for practice. Holdings are saved in your active workspace.</Alert>}
+      <HoldingsEditor />
+      {data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>}
+      <HoldingsExchange holdings={data?.holdings} />
+      <VirtualPortfolios/>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {loading && !data && (
@@ -159,28 +151,6 @@ export default function PortfolioIntelligence({scoped=false}) {
             </Grid>
             <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
               <SummaryCard label="HOLD"   value={summary.HOLD} color="success" icon={<CheckCircle />} />
-            </Grid>
-            <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ pb: '12px !important' }}>
-                  <Typography variant="caption" color="textSecondary">Portfolio Value</Typography>
-                  <Typography variant="h6" sx={{ fontWeight: "bold" }}><PriceDisplay value={summary.portfolioValue}/></Typography>
-                  <Typography variant="caption" color="textSecondary">{summary.totalHoldings} holdings</Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <Card sx={{ height: '100%' }}>
-                <CardContent sx={{ pb: '12px !important' }}>
-                  <Typography variant="caption" color="textSecondary">Total P&L</Typography>
-                  <Typography variant="h6" sx={{ color: summary.totalPnL >= 0 ? 'success.main' : 'error.main', fontWeight: "bold" }}>
-                    <PriceDisplay value={summary.totalPnL}/>
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: summary.totalPnLPct >= 0 ? 'success.main' : 'error.main' }}>
-                    <PercentChange value={summary.totalPnLPct}/>
-                  </Typography>
-                </CardContent>
-              </Card>
             </Grid>
             {summary.topRisk && (
               <Grid size={{ xs: 12, md: 2 }}>

@@ -1,3 +1,7 @@
+import ReconciliationPreview from '../../account/ReconciliationPreview';
+import {usePrivateQuery} from '../../services/PrivateQueryProvider';
+import {readScopedHoldings} from '../../services/scopedHoldings';
+import {refreshIdentity} from '../../services/lifecycle';
 import {useCallback,useEffect,useState} from 'react';
 import {Alert,Box,Button,Chip,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,Typography} from '@mui/material';
 import axios from 'axios';
@@ -60,12 +64,19 @@ export default function BrokerConnection({compact=false}) {
       </Alert>
       <Stack direction="row" spacing={1} sx={{mt:1,flexWrap:'wrap'}}>
         <Button size="small" onClick={load}>Check again</Button>
-        {info.reason==='sign_in_required' && !localStorage.getItem('profileToken') && <Button size="small" variant="contained" onClick={()=>{clearActiveProfile();window.location.assign('/');}}>Sign in</Button>}
+        {info.reason==='sign_in_required' && !localStorage.getItem('profileToken') && <Button size="small" variant="contained" onClick={()=>{clearActiveProfile();refreshIdentity('/');}}>Sign in</Button>}
       </Stack>
       {!import.meta.env.PROD && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>From the repository root run npm run broker:check. Restart the backend after changing .env. Never share credentials or tokens.</Typography>}
     </Box>}
     {info?.enabled && <Stack direction="row" spacing={1} sx={{mt:1.5,flexWrap:'wrap'}}><Button variant="contained" size="small" disabled={busy} onClick={()=>action('connect')}>{saved?'Reconnect':'Connect Zerodha'}</Button>{saved&&<><Button size="small" disabled={busy} onClick={()=>action('holdings')}>Read holdings</Button><Button size="small" disabled={busy} onClick={()=>action('disconnect')}>Disconnect</Button></>}</Stack>}
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
     {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
+    {rows&&<CompareHoldings rows={rows}/> }
   </Paper>;
+}
+
+function CompareHoldings({rows}){
+  const query=usePrivateQuery('holdings',{},({subject,signal,mode})=>readScopedHoldings(subject,signal,mode));
+  if(query.isError)return <Alert severity="warning">Manual holdings unavailable for comparison.</Alert>;
+  return query.data?<ReconciliationPreview holdings={rows} workspaceHoldings={query.data} synthetic={false}/>:null;
 }

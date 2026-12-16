@@ -13,7 +13,7 @@ export default function Attention({pulse}){
       {a.items.length===0?<Alert severity={a.complete?'info':'warning'}>{a.complete?'No stock crossed these two observation thresholds.':'No threshold crossings confirmed; evaluation is incomplete.'}</Alert>:<>
         <Typography variant="body2">{a.items.length} stock{a.items.length===1?'':'s'} crossed at least one threshold.</Typography>
         {(expanded?a.items:a.items.slice(0,5)).map(row=><Box key={row.symbol} sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}><Stack spacing={.5}>
-          <Stack direction="row" justifyContent="space-between" flexWrap="wrap" gap={1}><Typography fontWeight={700}>{row.symbol}</Typography><Chip size="small" label={row.owned?'Owned':'Watchlist'} variant="outlined"/></Stack>
+          <Stack direction="row" sx={{justifyContent:'space-between',flexWrap:'wrap',gap:1}}><Typography fontWeight={700}>{row.symbol}</Typography><Chip size="small" label={row.owned?'Owned':'Watchlist'} variant="outlined"/></Stack>
           {row.priceMove&&<Typography variant="body2">Close-to-close move: {signedPct(row.changePct)}.</Typography>}
           {row.impact!==null&&<Typography variant="body2">Impact on saved quantity: {signedMoney(row.impact)} at the supplied closes.</Typography>}
           {row.volumeMove&&<Typography variant="body2">Volume: {row.volumeRatio.toFixed(1)}× the previous 20-session average.</Typography>}

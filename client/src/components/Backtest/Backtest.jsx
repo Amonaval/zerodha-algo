@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useState, useEffect, useMemo } from 'react';
 import { PageHeader, MetricCard as SharedMetricCard } from '../../design-system/components';
 import { useChartPalette } from '../../design-system/charts';
@@ -8,11 +9,16 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Accordion, AccordionSummary, AccordionDetails, Alert, Tabs, Tab
 } from '@mui/material';
-import {
-  PlayArrow, ExpandMore, TrendingUp, TrendingDown,
-  ShowChart, AccountBalance, Speed, Warning,
-  CheckCircle, Science
-} from '@mui/icons-material';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import ShowChart from '@mui/icons-material/ShowChart';
+import AccountBalance from '@mui/icons-material/AccountBalance';
+import Speed from '@mui/icons-material/Speed';
+import Warning from '@mui/icons-material/Warning';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Science from '@mui/icons-material/Science';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
   Tooltip as ReTooltip, ResponsiveContainer, ReferenceLine,
@@ -137,7 +143,7 @@ function TradeTable({ trades = [] }) {
   );
 }
 
-export default function Backtest({scoped=false}){return scoped?<ScopedBacktest/>:<LegacyBacktest/>;}
+export default function Backtest(){return <><ScopedBacktest/><ServerTools><LegacyBacktest/></ServerTools></>;}
 
 function LegacyBacktest() {
   const chart = useChartPalette();

@@ -7,14 +7,12 @@
  * LOW changes stay attached to the stock but never surface it on their own.
  */
 const fs = require('fs');
-const path = require('path');
 const logger = require('../utils/logger');
 const snapshotService = require('./snapshot.service');
 const morningBriefService = require('./morning-brief.service');
 const opportunityService = require('./opportunity.service');
 const { significanceFor, buildDetail } = require('./change-detection.service');
 
-const PROFILES_DIR = path.join(__dirname, '../../profiles');
 const { expectedClose, classify } = require('../utils/today-coverage');
 const { isDemoMode } = require('../config/kite.config');
 const SIG_ORDER = { high: 0, medium: 1, low: 2 };
@@ -24,7 +22,7 @@ const DIMENSIONS = [
 ];
 
 function readWatchlist(name) {
-  try { return JSON.parse(fs.readFileSync(path.join(PROFILES_DIR, name, 'watchlists.json'), 'utf8')).default || []; }
+  try { return JSON.parse(fs.readFileSync(require('../utils/profile-paths').watchlistFile(name), 'utf8')).default || []; }
   catch (_) { return []; }
 }
 
@@ -115,6 +113,7 @@ class TodayService {
   }
 
   async _research(watched) {
+    if(!isDemoMode())return []; // Never include the operator's Kite scanner in a personal brief.
     try {
       const { opportunities = [] } = await opportunityService.getRankedOpportunities();
       const mine = new Set(watched);
@@ -127,3 +126,4 @@ class TodayService {
 }
 
 module.exports = new TodayService();
+module.exports.diffEntry = diffEntry;

@@ -1,3 +1,4 @@
+import ServerTools from '../components/Access/ServerTools';
 import { useState, useEffect, useCallback } from 'react';
 import { PageHeader, MetricCard } from '../design-system/components';
 import {
@@ -5,7 +6,7 @@ import {
   Alert, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Paper, Button, Divider,
 } from '@mui/material';
-import { Refresh } from '@mui/icons-material';
+import Refresh from '@mui/icons-material/Refresh';
 import apiService from '../services/api.service.js';
 import { getActiveProfile } from '../services/activeProfile.js';
 import {usePrivateQuery} from '../services/PrivateQueryProvider';
@@ -114,7 +115,7 @@ function ScopedAttribution(){
     </>}
   </Box>;
 }
-export default function Attribution({scoped=false}){return scoped?<ScopedAttribution/>:<LegacyAttribution/>;}
+export default function Attribution(){return <><ScopedAttribution/><ServerTools><LegacyAttribution/></ServerTools></>;}
 
 function LegacyAttribution() {
   const [loading, setLoading] = useState(true);

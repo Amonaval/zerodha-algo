@@ -3,7 +3,9 @@ const memoryStore = require('../services/memory-store.service');
 const logger = require('../utils/logger');
 
 exports.getMode = (req, res) => {
-  res.json({ success: true, enabled: isDemoMode(), locked: process.env.LOCK_DEMO_MODE === 'true' });
+  const operator=require('../middleware/owner-auth').isOwner(req);
+  res.json({success:true,enabled:isDemoMode(),operator,
+    locked:process.env.LOCK_DEMO_MODE==='true'||!operator&&require('../middleware/profile-auth').enabled()});
 };
 
 exports.setMode = (req, res) => {

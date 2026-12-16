@@ -12,4 +12,12 @@ const profileFile = (name, base) => path.join(PROFILES_DIR, name, `${base}${suff
 const tradesFile = (name) => profileFile(name, 'trades');
 const holdingsFile = (name) => profileFile(name, 'holdings');
 
-module.exports = { PROFILES_DIR, tradesFile, holdingsFile, profileFile };
+// Existing unsuffixed watchlists remain readable until a deliberate edit.
+// Newly created demo lists never populate the real file.
+function watchlistFile(name, write=false){
+  const file=profileFile(name,'watchlists');
+  if(write||!isDemoMode()||require('fs').existsSync(file))return file;
+  return path.join(PROFILES_DIR,name,'watchlists.json');
+}
+
+module.exports = { PROFILES_DIR, watchlistFile, tradesFile, holdingsFile, profileFile };

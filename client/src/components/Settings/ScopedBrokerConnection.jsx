@@ -1,3 +1,4 @@
+import {refreshIdentity} from '../../services/lifecycle';
 import {Alert,Button,Paper,Stack,Typography} from '@mui/material';
 import BrokerPreview from '../../account/BrokerPreview';
 import {accountApi} from '../../account/api';
@@ -20,7 +21,7 @@ function AccountBroker(){
     if(scope.revoked)return;
     clearPrivateScope(scope);
     invalidateActiveRequests();
-    window.location.reload();
+    refreshIdentity();
   }
   if(query.isError)return <Paper variant="outlined" sx={{p:2,mb:2}}><Stack spacing={1}>
     <Typography component="h2" variant="h6">Zerodha connection</Typography>
@@ -39,7 +40,7 @@ function GuestBroker(){
   if(query.isError)return <Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Guest broker status unavailable. Your local portfolio is unchanged.</Alert>;
   if(!query.data)return <Typography>Checking optional guest connection…</Typography>;
   return <BrokerPreview guest canonical api={api} session={scope.subject}
-    onSessionLost={()=>{clearPrivateScope(scope);invalidateActiveRequests();window.location.reload();}}
+    onSessionLost={()=>{clearPrivateScope(scope);invalidateActiveRequests();refreshIdentity();}}
     disabled={scope.revoked||query.isFetching} status={query.data.brokerStatus} workspaceHoldings={query.data.holdings}
     onRefresh={()=>query.refetch()} onStatusChange={status=>void confirmPrivateWrite(scope,'guest-broker-workspace',{}, {...query.data,brokerStatus:status})}/>;
 }

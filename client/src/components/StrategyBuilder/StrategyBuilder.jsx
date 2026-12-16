@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useState, useEffect } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -27,17 +28,15 @@ import {
   DialogActions,
   Autocomplete
 } from '@mui/material';
-import {
-  Add,
-  Delete,
-  Edit,
-  PlayArrow,
-  Pause
-} from '@mui/icons-material';
+import Add from '@mui/icons-material/Add';
+import Delete from '@mui/icons-material/Delete';
+import Edit from '@mui/icons-material/Edit';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Pause from '@mui/icons-material/Pause';
 import apiService from '../../services/api.service';
 import ScopedRules from '../AlertManager/ScopedRules';
 
-function StrategyBuilder({scoped=false}){return scoped?<ScopedRules kind="strategy"/>:<LegacyStrategyBuilder/>;}
+function StrategyBuilder(){return <><ScopedRules kind="strategy"/><ServerTools><LegacyStrategyBuilder/></ServerTools></>;}
 
 function LegacyStrategyBuilder() {
   const [strategies, setStrategies] = useState([]);

@@ -52,7 +52,7 @@ export async function invalidatePrivateFeatures(scope, features) {
   // Reconciliation embeds holdings in a separate private query. Invalidate it
   // on every confirmed holdings write/transfer, in both storage modes.
   const affected = new Set(features);
-  if(['browser','account'].includes(scope.mode)&&[...affected].some(feature=>['holdings','watchlist','portfolio','today'].includes(feature)))affected.add('research-observations');
+  if([...affected].some(feature=>['holdings','watchlist','portfolio','today'].includes(feature)))affected.add('research-observations');
   if (affected.has('holdings')) affected.add(scope.mode === 'browser' ? 'guest-broker-workspace' : 'broker-workspace');
   await Promise.all([...affected].map(feature => scope.client.invalidateQueries({
     queryKey: ['private', scope.subject, scope.mode, feature],

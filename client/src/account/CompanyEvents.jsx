@@ -14,7 +14,7 @@ export default function CompanyEvents({market,brief}){
       {events.stale&&<Alert severity="warning">Event review is historical; current developments may be missing.</Alert>}
       {!rows.length?<Typography variant="body2" color="text.secondary">No relevant items in the supplied event list. Other disclosures may exist.</Typography>:<>
         {(expanded?rows:rows.slice(0,5)).map((row,i)=><Box key={row.symbol+':'+row.eventDate+':'+i} sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}><Stack spacing={.5}>
-          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap"><Typography fontWeight={700}>{row.symbol}</Typography><Chip size="small" variant="outlined" label={labels[row.type]||'Company event'}/></Stack>
+          <Stack direction="row" sx={{gap:1,alignItems:'center',flexWrap:'wrap'}}><Typography fontWeight={700}>{row.symbol}</Typography><Chip size="small" variant="outlined" label={labels[row.type]||'Company event'}/></Stack>
           <Typography variant="body2">{row.title}</Typography>
           <Typography variant="caption" color="text.secondary">Published {row.publishedDate} · Event date {row.eventDate}</Typography>
           {row.url&&!market.synthetic?<Button component="a" href={row.url} target="_blank" rel="noopener noreferrer" size="small" sx={{alignSelf:'flex-start'}}>Original exchange source</Button>:<Typography variant="caption" color="text.secondary">Sample event; no real announcement linked.</Typography>}

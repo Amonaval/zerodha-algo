@@ -3,9 +3,8 @@
  *   POST /api/access/signup  { name, inviteCode, sampleWatchlist? } -> creates (or signs into) profiles/{name}
  *   POST /api/events         { profile, event, meta? }             -> appends to profiles/{name}/usage.jsonl
  *
- * Trusted-tester scope: invite code only, NO passwords. Anyone holding a code can sign in as any
- * existing name unless PROFILE_AUTH is on (production): then each profile has a secret token and an
- * existing name can only be used from the browser holding its token. Codes come from env INVITE_CODES (comma separated); unset = sign-up disabled.
+ * Invite codes enable registration. Existing data requires its issued token.
+ * Only the designated owner can claim a tokenless legacy profile by owner code.
  */
 const express = require('express');
 const fs = require('fs');
@@ -67,8 +66,7 @@ router.post('/access/guest', async (req, res) => {
     if (guests >= MAX_GUESTS) return res.status(503).json({ success: false, message: 'Guest capacity reached. Please use an invite code.' });
     const name = 'guest-' + crypto.randomBytes(3).toString('hex');
     await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
-    await fs.promises.writeFile(path.join(PROFILES_DIR, name, 'watchlists.json'), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
-    require('../services/snapshot.service').refresh().catch(() => {});
+    await fs.promises.writeFile(require('../utils/profile-paths').watchlistFile(name,true), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
     const token = profileAuth.issueToken(name);
     await track(name, 'signed_up', { guest: true });
     res.json({ success: true, data: { name, token, created: true, guest: true } });
@@ -94,17 +92,15 @@ router.post('/access/signup', async (req, res) => {
     const exists = fs.existsSync(path.join(dir, 'config.json'));
     let token = null;
     if (exists) {
-      // Existing name: only claimable if it has no token yet (legacy profile). Otherwise it belongs to whoever holds the token.
-      if ((profileAuth.enabled() || reserved) && profileAuth.hasToken(name)) {
+      if (!reserved || profileAuth.hasToken(name)) {
         return res.status(409).json({ success: false, message: 'That name is already taken. Choose another name. (If it is yours and you lost your browser session, ask the admin to reset it.)' });
       }
-      if (profileAuth.enabled() || reserved) token = profileAuth.issueToken(name);
+      token = profileAuth.issueToken(name);
     } else {
       await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
       token = profileAuth.issueToken(name);
       if (req.body?.sampleWatchlist) {
-        await fs.promises.writeFile(path.join(dir, 'watchlists.json'), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
-        require('../services/snapshot.service').refresh().catch(() => {}); // pull data for the new symbols now
+        await fs.promises.writeFile(require('../utils/profile-paths').watchlistFile(name,true), JSON.stringify({ default: SAMPLE_WATCHLIST }, null, 2));
       }
     }
     await track(name, exists ? 'signed_in' : 'signed_up', { sampleWatchlist: !exists && !!req.body?.sampleWatchlist });

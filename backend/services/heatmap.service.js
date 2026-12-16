@@ -1,3 +1,4 @@
+const {captureDataMode,assertDataMode}=require('../utils/data-mode');
 const kiteService = require('./kite.service');
 const { SECTORS } = require('../config/sector-mapping');
 const { isDemoMode } = require('../config/kite.config');
@@ -59,6 +60,25 @@ class HeatmapService {
     }
   }
 
+  // Equal-weight mean of comparable closing moves in the supplied sample.
+  // This is deliberately distinct from a provider's official sector index.
+  dailyGroups(stocks) {
+    const groups = {};
+    for (const row of stocks) {
+      const { sector, symbol, volume } = row;
+      if (!Object.hasOwn(SECTORS, sector) || !row.comparable) continue;
+      const previous = Number(row.previousClose), close = Number(row.close);
+      if (!(previous > 0 && close > 0 && Number.isFinite(close / previous))) continue;
+      const group = groups[sector] ??= { name: sector, stocks: [], change: 0, stockCount: 0 };
+      const change = (close / previous - 1) * 100;
+      group.change += change;
+      group.stockCount++;
+      group.stocks.push({ symbol, change: Number(change.toFixed(2)), volume });
+    }
+    for (const group of Object.values(groups)) group.change /= group.stockCount;
+    return groups;
+  }
+
   _buildDemoData() {
     const sectorPerformance = {};
 
@@ -87,11 +107,17 @@ class HeatmapService {
   }
 
   async update() {
-    if (!this._inflight) this._inflight = this._update().finally(() => { this._inflight = null; });
-    return this._inflight;
+    const mode=captureDataMode();
+    if (this._inflight?.generation!==mode.generation) {
+      const pending=this._update(mode).finally(()=>{
+        if(this._inflight?.pending===pending)this._inflight=null;
+      });
+      this._inflight={generation:mode.generation,pending};
+    }
+    return this._inflight.pending;
   }
 
-  async _update() {
+  async _update(mode) {
     try {
       if (isDemoMode()) {
         this.sectorData = this._buildDemoData();
@@ -108,11 +134,14 @@ class HeatmapService {
       } catch (kiteErr) {
         logger.warn('Heatmap: Kite quotes unavailable, using Yahoo sector indices:', kiteErr.message);
       }
+      assertDataMode(mode);
       if (kiteData) {
         this.sectorData = kiteData;
         this.source = 'kite';
       } else {
-        this.sectorData = await this._buildYahooData();
+        const yahoo=await this._buildYahooData();
+        assertDataMode(mode);
+        this.sectorData=yahoo;
         this.source = 'yahoo-indices';
       }
       this.lastUpdate = new Date();
@@ -120,7 +149,8 @@ class HeatmapService {
       if (this.io) this.io.emit('heatmap_update', this.getSectorData());
 
     } catch (error) {
-      this.error = error.message || 'Could not load sector data';
+      if(mode.generation!==captureDataMode().generation)return;
+      this.error = 'Could not load sector data';
       logger.error('Heatmap update error:', error.message);
     }
   }
@@ -141,7 +171,8 @@ class HeatmapService {
           const quote = quotes[`NSE:${symbol}`];
           if (!quote) continue;
 
-          const openPrice = quote.ohlc?.open || quote.last_price;
+          const openPrice = quote.ohlc?.open;
+          if(!(openPrice>0&&Number.isFinite(quote.last_price)))continue;
           const changePct = openPrice > 0
             ? ((quote.last_price - openPrice) / openPrice) * 100
             : 0;

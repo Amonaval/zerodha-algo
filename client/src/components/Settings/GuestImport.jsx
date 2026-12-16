@@ -1,5 +1,8 @@
 import {useState} from 'react';
 import {Alert,Box,Button,Paper,Stack,Typography} from '@mui/material';
+import {readPersonal} from '../../services/scopedPersonal';
+import {readWorkspace} from '../../services/scopedResearch';
+import {downloadBackup} from '../../services/browserWorkspace';
 import {accountApi} from '../../account/api';
 import {listBrowserProfiles,readBrowserProfile,portableWorkspace,parsePortable} from '../../services/browserWorkspace';
 import {usePrivateScope} from '../../services/PrivateQueryProvider';
@@ -55,4 +58,29 @@ export default function GuestImport(){
     {error&&<Alert severity="error">{error}</Alert>}
     {message&&<Alert severity="success">{message}</Alert>}
   </Stack></Paper>;
+}
+
+export function WorkspaceBackup(){
+  const scope=usePrivateScope();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(false);
+  async function download(){
+    setBusy(true);setError(false);
+    try{
+      ensureCurrent(scope);
+      const [workspace,preferences,paper,virtual,rules]=await Promise.all([
+        readWorkspace(scope), ...['preferences','paper','virtual','rules'].map(feature=>readPersonal(feature,scope))
+      ]);
+      ensureCurrent(scope);
+      downloadBackup({...workspace,name:'Workspace backup',preferences:preferences.profile,
+        paper:paper.rows,virtual:virtual.rows,rules:rules.rows});
+    }catch{setError(true);}
+    finally{setBusy(false);}
+  }
+  return <Paper variant="outlined" sx={{p:2,mb:2}}>
+    <Typography component="h2" variant="h6">Portable backup</Typography>
+    <Typography variant="body2">Download holdings, watchlist, preferences, paper trades, virtual portfolios and rules. Restore into a new browser profile or preview a copy into an empty account. Keep the file private. Broker access, journal notes and server configuration stay on the server.</Typography>
+    <Button disabled={busy} onClick={download}>Export workspace JSON</Button>
+    {error&&<Alert severity="warning">Could not validate the complete backup. No file was exported.</Alert>}
+  </Paper>;
 }

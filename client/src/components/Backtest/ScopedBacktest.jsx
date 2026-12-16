@@ -32,7 +32,7 @@ export default function ScopedBacktest(){
         {!drafts.length&&<Typography>No saved strategy drafts. Create one in Strategy builder first.</Typography>}
         {draft&&<Typography variant="body2">{draft.condition} {draft.threshold} · Quantity {draft.quantity} · Stop {draft.stopLoss}% · Target {draft.takeProfit}%</Typography>}
         {draft&&!supported&&<Alert severity="warning">This condition requires indicator data and is not supported by the local simulation.</Alert>}
-        <Stack direction="row" gap={1} flexWrap="wrap">
+        <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}>
           {Object.entries({capital:'Starting capital (₹)',slippageBps:'Slippage (basis points per side)',fee:'Fee per fill (₹)'}).map(([key,label])=><TextField key={key} size="small" label={label} value={form[key]} onChange={event=>set(key,event.target.value)}/>)}
         </Stack>
         <Typography variant="body2">Paste daily OHLCV CSV for the selected instrument, using data you are permitted to use. Header: date,open,high,low,close,volume. Dates must be ascending (YYYY-MM-DD). The file stays in this page; its provenance and corporate-action adjustments are not independently verified.</Typography>

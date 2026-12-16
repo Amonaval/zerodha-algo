@@ -1,0 +1,148 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { DailyCache } = require('../services/daily-cache');
+const key = {symbol:'INFY',session:'2026-12-15',demo:false};
+test('overlapping symbol sets coalesce, fresh reads are isolated and cost zero calls', async () => {
+  const cache = new DailyCache();
+  let calls = 0;
+  const load = async () => { calls++; return [{close:100}]; };
+  const read = symbol => cache.read({...key,symbol},load);
+  const [a,b] = await Promise.all([read('INFY'),read('INFY'),read('TCS')]);
+  a.pop();
+  assert.equal(b.length,1);
+  assert.deepEqual(await read('INFY'),[{close:100}]);
+  assert.equal(calls,2);
+});
+test('session, dataset and mode are independent, restricted observations rejected', async () => {
+  const cache = new DailyCache();
+  let calls = 0;
+  for(const options of [{},{demo:true},{session:'2026-12-16'},{dataset:'evidence'}])
+    await cache.read({...key,...options},async()=>++calls);
+  await assert.rejects(cache.read({...key,source:'kite'},async()=>++calls));
+  assert.equal(calls,4);
+});
+test('failed refresh backs off, retains labelled last good and recovers', async () => {
+  let time=0,calls=0;
+  const cache=new DailyCache({now:()=>time,ttl:10,backoff:20});
+  const load=async()=>{ if(++calls===2) throw Error('unavailable'); return calls; };
+  await cache.read(key,load);
+  time=11;
+  for(let i=0;i<2;i++)await assert.rejects(cache.read(key,load),e=>e.stale===true&&e.lastGood===1);
+  assert.equal(calls,2);
+  time=32;
+  assert.equal(await cache.read(key,load),3);
+});
+test('universe and provider request budgets fail closed',async()=>{
+  const cache=new DailyCache({limit:2, budget:1});
+  const load=async()=>1;
+  await cache.read(key,load);
+  await assert.rejects(cache.read({...key,symbol:'TCS'},load),/budget/);
+  await assert.rejects(cache.read({...key,symbol:'SBIN'},load),/universe/);
+  await assert.rejects(cache.read({...key,symbol:'../private'},load));
+});
+
+test('overlapping provider and snapshot calls reuse the same daily observations',async t=>{
+  const provider=require('../services/free-market-data.service');
+  const snapshot=require('../services/snapshot.service');
+  const mock=require('../services/mock.service');
+  const calls=[];
+  t.mock.method(provider,'_loadCandles',async symbol=>{
+    calls.push(symbol);
+    return mock.getHistoricalOHLCV(symbol,180);
+  });
+  const [entry,rows,other]=await Promise.all([
+    snapshot._fetchEntry('INFY',false),provider.getDailyCandles('INFY'),snapshot._fetchEntry('TCS',false)
+  ]);
+  assert.equal(entry.symbol,'INFY');
+  assert.equal(other.symbol,'TCS');
+  rows.pop();
+  assert.deepEqual(await snapshot._fetchEntry('INFY',false),entry);
+  assert.deepEqual(calls.sort(),['INFY','TCS']);
+  assert.equal(entry.returnHistory,undefined);
+});
+test('shared observations are independent of private requests, fail closed across modes and skip missing inputs',async()=>{
+  const {createObservations}=require('../services/observations');
+  const fixture=require('./fixtures/market-fixture').createMarketFixture();
+  let reads=0,demo=true;
+  const read=createObservations({universe:async()=>{reads++;return fixture.universe();}},()=>demo);
+  const [a,b]=await Promise.all([read({notes:'private A'}),read({token:'secret B'})]);
+  assert.deepEqual(a,b);
+  assert.equal(JSON.stringify(a).match(/private A|secret B/),null);
+  assert.equal(a.groups.IT.stockCount,3);
+  assert.equal(a.scans.find(x=>x.id==='vwap_reclaim').evaluated,0);
+  assert.deepEqual(a.scans.find(x=>x.id==='volume_breakout').matches,['INFY']);
+  await read();
+  assert.equal(reads,1);
+  demo=false;
+  assert.equal(await read(),null);
+});
+test('synthetic rankings, sector breadth and dated evidence use one universe with no upstream access',async t=>{
+  const config=require('../config/kite.config');
+  t.mock.method(require('axios'),'get',async()=>{throw Error('provider forbidden');});
+  config.setDemoModeOverride(true);
+  const read=require('../services/observations').createObservations();
+  const data=await read();
+  assert.equal(data.coverage.covered,data.coverage.total);
+  assert.equal(data.brief.breadth.total,Object.keys(data.groups).length);
+  assert.ok(data.rankings.opportunities.length>0);
+  for(const row of data.stocks){
+    assert.ok(row.evidence.summary);
+    assert.equal(row.evidence.returnHistory.at(-1).session,data.session);
+  }
+  assert.equal(require('axios').get.mock.callCount(),0);
+});
+test('index calls coalesce with bounded concurrency, missing comparisons are never flat returns',async t=>{
+  require('../config/kite.config').setDemoModeOverride(false);
+  const axios=require('axios');
+  let active=0,peak=0;
+  const get=t.mock.method(axios,'get',async url=>{
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    const meta={regularMarketPrice:120,regularMarketTime:Date.now()/1000};
+    if(!url.includes('NSEBANK'))meta.previousClose=100;
+    return {data:{chart:{result:[{meta}]}}};
+  });
+  const provider=require('../services/free-market-data.service');
+  const [first,second]=await Promise.all([provider.getMarketData(),provider.getMarketData()]);
+  assert.deepEqual(first,second);
+  assert.equal(first.nifty.changePct,20);
+  assert.equal(first.bankNifty,undefined);
+  assert.equal(first.coverage.total,first.coverage.covered+1);
+  await provider.getMarketData();
+  assert.ok(peak<=4);
+  assert.equal(get.mock.callCount(),first.coverage.total);
+});
+test('ticker verifies operator entitlement, filters delivery and releases shared subscriptions',async t=>{
+  const {authorizeTicker}=require('../middleware/transport');
+  const profile=require('../middleware/profile-auth');
+  process.env.OWNER_PROFILE='owner';
+  t.mock.method(profile,'verify',(name,token)=>name==='owner'&&token==='test');
+  const config=require('../config/kite.config');
+  config.setDemoModeOverride(true);
+  const allowed=(profile,token,cookie='')=>authorizeTicker({handshake:{auth:{profile,token}},request:{headers:{cookie}}},error=>error);
+  assert.ok(allowed('guest','test'));
+  assert.ok(allowed('owner','wrong'));
+  assert.ok(allowed('owner','test','es_account_session=stale'));
+  let denied;
+  authorizeTicker({handshake:{auth:{profile:'owner',token:'test'}},request:{headers:{}}},e=>{denied=!!e;});
+  assert.equal(denied,false);
+  const Ticker=require('../services/ticker.service');
+  const seen=[],calls=[];
+  const ticker=new Ticker({to:id=>({emit:(event,tick)=>seen.push([id,event,tick.instrument_token])})});
+  ticker.updateStockData=async()=>{};
+  ticker.isConnectedFlag=true;
+  ticker.ticker={subscribe:tokens=>calls.push(tokens),setMode(){},unsubscribe(){},disconnect(){}};
+  ticker.addSubscription('a',[1]);
+  ticker.addSubscription('b',[1,2]);
+  assert.deepEqual(calls,[[1],[2]]);
+  await ticker.handleTicks([{instrument_token:2}]);
+  assert.deepEqual(seen,[['b','tick:data',2],['b','tick:update',2]]);
+  ticker.removeClient('b');
+  assert.deepEqual(ticker.getSubscribedTokens(),[1]);
+  ticker.updateStockData=async()=>ticker.disconnect();
+  await ticker.handleTicks([{instrument_token:1}]);
+  assert.equal(seen.length,2);
+  assert.deepEqual(ticker.getSubscribedTokens(),[]);
+});

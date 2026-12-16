@@ -1,3 +1,4 @@
+import {Link} from 'react-router';
 import { useEffect,useState } from 'react';
 import { Alert,Button,Paper,Stack,TextField,Typography } from '@mui/material';
 import { accountApi } from './api';
@@ -41,6 +42,6 @@ export default function ResetPassword(){
       <Button type="submit" variant="contained" disabled={busy||password.length<8||password!==confirmation}>Update password</Button>
     </Stack>}
     {state==='done'&&<Alert severity="success">Password updated. Sign in with your new password.</Alert>}
-    {state!=='checking'&&<Button href="/account" disabled={busy}>Back to sign in</Button>}
+    {state!=='checking'&&<Button component={Link} to="/account" disabled={busy}>Back to sign in</Button>}
   </Stack></Paper>;
 }

@@ -13,11 +13,14 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
   if(!raw||raw.synthetic!==synthetic||typeof raw.source!=='string'||!/^[A-Za-z0-9 ._-]{1,80}$/.test(raw.source)||
     !validDate(raw.session)||!validDate(raw.previousSession)||raw.previousSession>=raw.session||raw.session>istDate(now)||
     !validDate(raw.expectedSession)||raw.expectedSession<raw.session||raw.expectedSession>istDate(now)||
-    !Array.isArray(raw.stocks)||raw.stocks.length>5000||!Array.isArray(raw.indices)||raw.indices.length>3||(raw.sectors!==undefined&&(!Array.isArray(raw.sectors)||raw.sectors.length>SECTORS.size)))throw new Error('invalid snapshot');
+    !Array.isArray(raw.stocks)||raw.stocks.length>500||!Array.isArray(raw.indices)||raw.indices.length>3||(raw.sectors!==undefined&&(!Array.isArray(raw.sectors)||raw.sectors.length>SECTORS.size)))throw new Error('invalid snapshot');
   // A supplied session is an operator assertion, not an exchange calendar.
   // Never accept same-day completed close before 16:00 IST.
   const ist=new Date(now+19800000);
   if(!synthetic&&raw.session===istDate(now)&&ist.getUTCHours()<16)throw new Error('incomplete close');
+  const events=validateEvents(raw.events,{synthetic,referenceDate:istDate(now)});
+  const actions=new Set(events?.items.filter(row=>row.type==='corporate_action'&&
+    row.eventDate>raw.previousSession&&row.eventDate<=raw.session).map(row=>row.symbol));
   const sanitize=(rows,validKey)=>{
     const seen=new Set();
     return rows.map(row=>{
@@ -26,7 +29,23 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
       seen.add(row.symbol);
       const volume=Number.isSafeInteger(row.volume)&&row.volume>=0?row.volume:null;
       const averageVolume20=Number.isSafeInteger(row.averageVolume20)&&row.averageVolume20>0?row.averageVolume20:null;
-      return {symbol:row.symbol,close:row.close,previousClose:row.comparable?row.previousClose:null,comparable:row.comparable&&row.previousClose!==null,volume,averageVolume20};
+      const comparable=row.comparable&&row.previousClose!==null&&
+        (!actions.has(row.symbol)||row.adjustmentsVerified===true);
+      const clean={symbol:row.symbol,close:row.close,previousClose:comparable?row.previousClose:null,
+        comparable,volume,averageVolume20};
+      if(row.adjustmentsVerified===true){
+        clean.adjustmentsVerified=true;
+        if(row.adjustedHistory!==undefined){
+          const history=row.adjustedHistory;
+          if(!Array.isArray(history)||history.length<2||history.length>61||
+            history.some((r,i)=>!validDate(r?.date)||!price(r.close)||(i>0&&history[i-1].date>=r.date))||
+            history.at(-1).date!==raw.session||history.at(-2).date!==raw.previousSession||
+            Number(history.at(-1).close)!==Number(row.close)||
+            !comparable||Number(history.at(-2).close)!==Number(row.previousClose))throw Error('invalid adjusted history');
+          clean.adjustedHistory=history.map(({date,close})=>({date,close}));
+        }
+      }
+      return clean;
     });
   };
   const stocks=sanitize(raw.stocks,s=>typeof s==='string'&&SYMBOL.test(s)),indices=sanitize(raw.indices,s=>INDEXES.has(s));
@@ -35,7 +54,7 @@ function validateSnapshot(raw,{synthetic=false,now=Date.now()}={}){
   // Calendar/rights are not inferred. Treat aged bundles as historical regardless of asserted session.
   const ageDays=(Date.parse(istDate(now))-Date.parse(raw.session))/86400000;
   const stale=raw.session!==raw.expectedSession||ageDays>3;
-  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices,...(sectors===undefined?{}:{sectors}),events:validateEvents(raw.events,{synthetic,referenceDate:istDate(now)})};
+  return {synthetic,source:raw.source,session:raw.session,previousSession:raw.previousSession,expectedSession:raw.expectedSession,stale,stocks,indices,...(sectors===undefined?{}:{sectors}),events};
 }
 function project(snapshot,symbols){
   const wanted=new Set(symbols);
@@ -44,7 +63,7 @@ function project(snapshot,symbols){
 // Cache the shared approved source, never the requesting user's projection.
 function createSharedPreview(load,{clock=Date.now,refreshMs=60000,failureMs=15000}={}){
   let cached=null,cachedDate=null,nextCheck=0,pending=null,failed=false;
-  async function read(symbols){
+  async function read(symbols,all=false){
     if(!Array.isArray(symbols)||symbols.length>125||symbols.some(s=>typeof s!=='string'||!SYMBOL.test(s)))throw new Error('invalid projection');
     if(clock()>=nextCheck){
       if(!pending){
@@ -66,9 +85,9 @@ function createSharedPreview(load,{clock=Date.now,refreshMs=60000,failureMs=1500
       try{cached=validateSnapshot(cached,{now:at});cachedDate=istDate(at);}catch{return null;}
     }
     const snapshot=failed?{...cached,stale:true,events:cached.events?{...cached.events,stale:true}:null,refreshFailed:true}:cached;
-    return structuredClone(project(snapshot,symbols));
+    return structuredClone(all?snapshot:project(snapshot,symbols));
   }
-  return Object.freeze({read});
+  return Object.freeze({read:symbols=>read(symbols),universe:()=>read([],true)});
 }
 function configureMarketPreview(env){
   if(env.HOSTED_EOD_FILE===undefined&&!env.HOSTED_EOD_APPROVED_ACK)return null;

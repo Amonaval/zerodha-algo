@@ -1,3 +1,5 @@
+import {readAccountWatchlist} from './accountWatchlist';
+import {readScopedHoldings} from './scopedHoldings';
 import {accountApi} from '../account/api';
 import {readBrowserProfile} from './browserWorkspace';
 import {buildToday} from '../account/todayBriefModel';
@@ -12,14 +14,40 @@ export function scopedResearchModel(workspace){
   const pulse=buildPulse(holdings,brief,market);
   return {holdings,watchlist,brief,pulse,attention:buildAttention(pulse),market};
 }
-export async function readScopedResearch({subject,mode,signal}){
-  if(mode==='browser'){
-    const profile=await readBrowserProfile(subject);
-    return scopedResearchModel({holdings:profile.holdings,watchlist:profile.watchlist});
-  }
-  if(mode!=='account')throw new Error('Invalid research scope');
-  return scopedResearchModel(await accountApi.workspace(subject,signal));
+export async function readWorkspace({subject,mode,signal}){
+  if(mode==='browser')return readBrowserProfile(subject);
+  if(mode==='account')return accountApi.workspace(subject,signal);
+  const [holdings,list]=await Promise.all([
+    readScopedHoldings(subject,signal,mode),readAccountWatchlist(subject,signal,mode)
+  ]);
+  return {holdings,watchlist:list.symbols.map(symbol=>({symbol}))};
 }
+
+// This request is independent of the workspace. No holding, cost, watchlist
+// or profile credential leaves the browser to obtain observations.
+export async function readScopedResearch(context){
+  const [saved,shared]=await Promise.all([readWorkspace(context),
+    fetch('/api/account/observations',{signal:context.signal,credentials:'omit',redirect:'error'})
+      .then(r=>r.ok?r.json():null).catch(()=>null)]);
+  const wanted=new Set([...saved.holdings,...saved.watchlist].map(row=>row.symbol));
+  const source=shared;
+  const events=source?.events;
+  const market=source?{...source,stocks:source.stocks.filter(row=>wanted.has(row.symbol)),
+    events:events?{...events,items:events.items.filter(row=>wanted.has(row.symbol)),
+      coveredSymbols:events.coveredSymbols.filter(symbol=>wanted.has(symbol))}:null}:null;
+  return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[]};
+}
+
+export function watchEvidence(model,item){
+  const row=model?.market?.stocks.find(stock=>stock.symbol===item.symbol);
+  if(!row)return {...item,pending:true,status:'unavailable'};
+  const {market,pulse}=model;
+  return {...item,...row.evidence,pending:false,status:market.stale?'failed':'available',
+    summary:row.evidence?.summary||'Supplied close ₹'+row.close,
+    sector:row.sector,price:Number(row.close),candleDate:market.session,source:market.source,
+    changePct:pulse.rows.find(stock=>stock.symbol===row.symbol)?.changePct??null};
+}
+
 export function scanObservations(model,rule){
   const {pulse,attention}=model;
   const volume=rule==='volume';
@@ -37,8 +65,18 @@ export function filterObservedStocks(model,filters){
   const {pulse,brief,market}=model;
   const symbol=filters.symbol.trim().toUpperCase();
   if(symbol&&!/^[A-Z0-9&-]{1,20}$/.test(symbol))throw new Error('Invalid stock symbol');
-  const universe=brief.rows.filter(row=>!symbol||row.symbol===symbol);
-  const observations=new Map((market?.stale===false&&Array.isArray(market.stocks)?market.stocks:[]).map(row=>[row.symbol,row]));
+  const rsiBounds=[filters.rsiMin,filters.rsiMax].map(value=>{
+    if(!value)return null;
+    if(!/^\d{1,3}([.]\d{1,2})?$/.test(value)||Number(value)>100)throw Error('Invalid RSI');
+    return Number(value);
+  });
+  const [low,high]=rsiBounds;
+  if(low!==null&&high!==null&&low>high)throw Error('Invalid RSI range');
+  const selected=new Map(brief.rows.map(row=>[row.symbol,row]));
+  const rows=filters.all?model.universe.map(({symbol})=>selected.get(symbol)||{symbol,discovery:true}):brief.rows;
+  const universe=rows.filter(row=>!symbol||row.symbol===symbol);
+  const stocks=filters.all?model.universe:market?.stocks;
+  const observations=new Map((market?.stale===false&&Array.isArray(stocks)?stocks:[]).map(row=>[row.symbol,row]));
   const comparisons=new Map(pulse.rows.map(row=>[row.symbol,row]));
   const matches=[];
   let evaluated=0;
@@ -48,11 +86,15 @@ export function filterObservedStocks(model,filters){
     if(close===null)continue;
     const volume=Number.isSafeInteger(raw.volume)&&raw.volume>=0?raw.volume:null;
     if(volumeMin!==null&&volume===null)continue;
+    const rsi=raw.evidence?.technicals?.rsi;
+    if((low!==null||high!==null)&&!Number.isFinite(rsi))continue;
     evaluated++;
+    if((low!==null&&rsi<low)||(high!==null&&rsi>high))continue;
     if(priceMin!==null&&close<priceMin)continue;
     if(priceMax!==null&&close>priceMax)continue;
     if(volumeMin!==null&&volume<Number(volumeMin))continue;
-    matches.push({...row,close,volume,changePct:comparisons.get(row.symbol)?.changePct??null});
+    const previous=raw.comparable?units(raw.previousClose):null;
+    matches.push({...row,close,volume,rsi,changePct:comparisons.get(row.symbol)?.changePct??(previous?pct(close-previous,previous):null)});
   }
   return {rows:matches.sort((a,b)=>a.symbol.localeCompare(b.symbol)),evaluated,total:universe.length,complete:universe.length>0&&evaluated===universe.length};
 }

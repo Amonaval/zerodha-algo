@@ -1,9 +1,10 @@
 import { useState, useCallback } from 'react';
+import ServerTools from '../Access/ServerTools';
 import BrokerConnection from './BrokerConnection';
 import ScopedBrokerConnection from './ScopedBrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
 import ScopedPreferences from './ScopedPreferences';
-import GuestImport from './GuestImport';
+import GuestImport,{WorkspaceBackup} from './GuestImport';
 import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -13,11 +14,9 @@ import {
   Tab,
   Paper
 } from '@mui/material';
-import {
-  LibraryBooks,
-  Telegram,
-  AccountBalance
-} from '@mui/icons-material';
+import LibraryBooks from '@mui/icons-material/LibraryBooks';
+import Telegram from '@mui/icons-material/Telegram';
+import AccountBalance from '@mui/icons-material/AccountBalance';
 import ProfileSelector from '../ProfileSelector/ProfileSelector';
 import StrategyLibrary from '../StrategyLibrary/StrategyLibrary';
 import TelegramSettings from '../TelegramSettings/TelegramSettings';
@@ -47,9 +46,13 @@ const Settings = ({browser=false,verified=false}) => {
 
       {!verified&&<BrowserProfiles active={browser} />}
       {verified&&<GuestImport/>}
-      {(browser||verified)&&<><ScopedBrokerConnection verified={verified}/><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Saved alert definitions and strategy drafts are available in their original pages. Automated notifications and execution remain pending.</Alert></>}
+      {!browser&&<WorkspaceBackup/>}
+      {(browser||verified)&&<ScopedBrokerConnection verified={verified}/>}
+      <ScopedPreferences/>
+      <PaperTradingDashboard scoped/>
+      <Alert severity="info">Review saved rules under Alerts and Strategy builder. Automatic notifications and execution are unavailable.</Alert>
       {!browser&&!verified&&<><BrokerConnection />
-      <MarketDataSettings />
+      <ServerTools><MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <ProfileSelector onProfileChange={handleProfileChange} />
@@ -88,7 +91,7 @@ const Settings = ({browser=false,verified=false}) => {
             />
           </TabPanel>
         </Box>
-      </Paper></>}
+      </Paper></ServerTools></>}
     </Box>
   );
 };

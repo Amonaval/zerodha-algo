@@ -50,3 +50,23 @@ test('initial source failure is backed off without inventing observations',async
  assert.deepEqual(await Promise.all([service.read(['INFY']),service.read(['TCS'])]),[null,null]);
  assert.equal(reads,1);assert.equal(await service.read(['INFY']),null);assert.equal(reads,1);
 });
+
+test('a split blocks raw comparisons and only verified, date-aligned history enters return analysis',()=>{
+ const row={symbol:'INFY',close:'52',previousClose:'100',comparable:true};
+ const events={reviewedThrough:raw.session,coveredSymbols:['INFY'],items:[
+   {symbol:'INFY',type:'corporate_action',title:'Split',publishedDate:raw.previousSession,eventDate:raw.session,url:'https://www.nseindia.com/filings'}
+ ]};
+ const read=value=>validateSnapshot({...raw,events,stocks:[value]},{now});
+ const before=read(row).stocks[0];
+ assert.equal(before.comparable,false);
+ assert.equal(before.previousClose,null);
+ const adjusted={...row,previousClose:'50',adjustmentsVerified:true,
+   adjustedHistory:[{date:raw.previousSession,close:'50',token:'ignored'},{date:raw.session,close:'52'}]};
+ const {derive}=require('../services/observations');
+ const after=derive(read(adjusted)).stocks[0];
+ assert.equal(after.comparable,true);
+ assert.ok(Math.abs(after.evidence.returnHistory[0].change-0.04)<1e-12);
+ assert.equal(JSON.stringify(after).includes('ignored'),false);
+ assert.throws(()=>read({...adjusted,previousClose:'100'}));
+ assert.throws(()=>read({...adjusted,adjustedHistory:[...adjusted.adjustedHistory].reverse()}));
+});

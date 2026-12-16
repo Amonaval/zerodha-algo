@@ -10,7 +10,7 @@ function isolated(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const dir of ['backend/services', 'backend/utils', 'backend/config', 'profiles/a', 'profiles/b', 'node_modules/kiteconnect'])
     fs.mkdirSync(path.join(root, dir), { recursive: true });
-  for (const file of ['services/paper-portfolio.service.js', 'services/portfolio-intelligence.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'utils/data-mode.js', 'utils/market-state.js', 'utils/portfolio-returns.js', 'config/kite.config.js', 'config/sector-mapping.js'])
+  for (const file of ['services/paper-portfolio.service.js', 'services/portfolio-intelligence.service.js', 'utils/profile-paths.js', 'utils/serial-queue.js', 'utils/data-mode.js', 'utils/market-state.js', 'utils/portfolio-returns.js', 'utils/portfolio-model.mjs', 'config/kite.config.js', 'config/sector-mapping.js'])
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, 'backend', file));
   const put = (file, value) => fs.writeFileSync(path.join(root, file), value);
   put('node_modules/kiteconnect/index.js', 'exports.KiteConnect=class {constructor(){throw Error("Fixture broker disabled")}};');

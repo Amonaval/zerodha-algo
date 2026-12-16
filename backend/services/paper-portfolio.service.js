@@ -66,7 +66,40 @@ async function currentPrice(symbol, scope) {
   return snapshotService.getLatest(scope.demo)?.symbols?.[symbol]?.price ?? null;
 }
 
+// Stable legacy IDs without changing the on-disk format or exposing notes.
+function uuid(value) {
+  const hex=crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  return [hex.slice(0,8),hex.slice(8,12),'4'+hex.slice(13,16),'8'+hex.slice(17,20),hex.slice(20,32)].join('-');
+}
+function portableTrade(t) {
+  return {id:t.workspaceId||uuid(t._id),revision:uuid(t),symbol:t.tradingSymbol,
+    quantity:String(t.quantity),entryPrice:String(t.entryPrice),openedAt:t.createdAt,
+    exitPrice:t.status==='OPEN'?null:String(t.exitPrice),closedAt:t.status==='OPEN'?null:t.closedAt};
+}
+
 class PaperPortfolioService {
+  readPaper(profile) {
+    return read(profile).filter(t=>isPaper(t)&&t.transactionType==='BUY'&&
+      (t.status==='OPEN'||t.status==='COMPLETE')).map(portableTrade);
+  }
+
+  savePaper(profile, value, close) {
+    const scope=captureDataMode();
+    return mutations.run(profile,async()=>{
+      assertDataMode(scope);
+      const trades=read(profile);
+      const trade=trades.find(t=>isPaper(t)&&portableTrade(t).id===value.id);
+      if(close) {
+        if(!trade||!isOpen(trade)||portableTrade(trade).revision!==value.revision)throw fail('conflict',409);
+        this._settle(trade,Number(value.exitPrice));
+        write(profile,trades);
+      } else {
+        if(trade||this.readPaper(profile).length>=100)throw fail('conflict',409);
+        await this._open(profile,{symbol:value.symbol,qty:value.quantity,price:value.entryPrice},null,scope,value.id);
+      }
+    });
+  }
+
   async portfolio(profile) {
     const trades = read(profile);
     const snap = snapshotService.getLatest();
@@ -78,24 +111,25 @@ class PaperPortfolioService {
 
     const positions = trades.filter(isOpen).map(t => {
       const px = snap?.symbols?.[t.tradingSymbol]?.price ?? null;
-      const value = (px ?? t.entryPrice) * t.quantity;
+      const value = px == null ? null : px * t.quantity;
       return {
         id: t._id, symbol: t.tradingSymbol, sector: SECTOR_MAP[t.tradingSymbol] || null,
         qty: t.quantity, entryPrice: t.entryPrice, currentPrice: px,
         pnl: px == null ? null : r2((px - t.entryPrice) * t.quantity),
         pnlPct: px == null ? null : r2((px - t.entryPrice) / t.entryPrice * 100),
-        value: r2(value), stopLoss: t.stopLoss ?? null, target: t.target ?? null, notes: t.notes || '',
+        value: value===null ? null : r2(value), stopLoss: t.stopLoss ?? null, target: t.target ?? null, notes: t.notes || '',
         openedAt: t.createdAt,
       };
     });
+    const complete = positions.every(p=>p.value!==null);
     const openValue = positions.reduce((s, p) => s + p.value, 0);
     const unrealized = positions.reduce((s, p) => s + (p.pnl || 0), 0);
     const capital = capitalOf(profile);
     const totalValue = cash + openValue;
     return {
-      capital, cash: r2(cash), invested: r2(invested), openValue: r2(openValue),
-      unrealizedPnl: r2(unrealized), realizedPnl: r2(realized),
-      totalValue: r2(totalValue), returnPct: r2((totalValue - capital) / capital * 100),
+      capital, cash: r2(cash), invested: r2(invested), openValue: complete?r2(openValue):null,
+      unrealizedPnl: complete?r2(unrealized):null, realizedPnl: r2(realized),
+      totalValue: complete?r2(totalValue):null, returnPct: complete?r2((totalValue - capital) / capital * 100):null,
       positions, priceAsOf: snap?.generatedAt || null,
     };
   }
@@ -104,14 +138,14 @@ class PaperPortfolioService {
     const scope=captureDataMode();
     return mutations.run(profile,()=>this._open(profile,body,intelligence,scope));
   }
-  async _open(profile, body, intelligence, scope) {
+  async _open(profile, body, intelligence, scope, workspaceId) {
     assertDataMode(scope);
     const symbol = String(body.symbol || '').trim().toUpperCase().replace(/\.NS$/, '');
     if (!/^[A-Z0-9&-]{1,20}$/.test(symbol)) throw fail('Invalid symbol');
     const qty = num(body.qty, 'Quantity');
-    if (!Number.isInteger(qty)) throw fail('Quantity must be a whole number');
+    if (!workspaceId && !Number.isInteger(qty)) throw fail('Quantity must be a whole number');
     let price = num(body.price, 'Price', { optional: true });
-    const live = await currentPrice(symbol,scope);   // also validates the symbol exists
+    const live = workspaceId ? null : await currentPrice(symbol,scope);   // also validates the symbol exists
     if (price == null) {
       price = live;
       if (price == null) throw fail('No market price available right now — enter a price');
@@ -133,7 +167,8 @@ class PaperPortfolioService {
       createdAt: now, timestamp: now,
       tradingSymbol: symbol, exchange: 'NSE',
       strategyName: String(body.strategyName || 'Manual paper trade').slice(0, 60),
-      transactionType: 'BUY', quantity: qty, entryPrice: r2(price), exitPrice: null,
+      transactionType: 'BUY', quantity: qty, entryPrice: workspaceId ? price : r2(price),
+      ...(workspaceId?{workspaceId}:{}), exitPrice: null,
       stopLoss, target, status: 'OPEN', pnl: null, pnlPercentage: null,
       isPaperTrade: true, notes: String(body.notes || '').slice(0, 500), source: 'manual',
     };
@@ -165,7 +200,7 @@ class PaperPortfolioService {
   }
 
   _settle(t, exit) {
-    t.exitPrice = r2(exit);
+    t.exitPrice = t.workspaceId ? exit : r2(exit);
     t.status = 'COMPLETE';
     t.pnl = r2((exit - t.entryPrice) * t.quantity);
     t.pnlPercentage = r2((exit - t.entryPrice) / t.entryPrice * 100);

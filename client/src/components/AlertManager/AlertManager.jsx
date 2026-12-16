@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -25,13 +26,11 @@ import {
   Alert,
   Tooltip
 } from '@mui/material';
-import {
-  NotificationsActive,
-  Delete,
-  Add,
-  CheckCircle,
-  Cancel
-} from '@mui/icons-material';
+import NotificationsActive from '@mui/icons-material/NotificationsActive';
+import Delete from '@mui/icons-material/Delete';
+import Add from '@mui/icons-material/Add';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Cancel from '@mui/icons-material/Cancel';
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
 import ScopedRules from './ScopedRules';
@@ -43,7 +42,7 @@ const ALERT_TYPES = [
   { value: 'buyer_imbalance', label: 'Buyer imbalance exceeds %' }
 ];
 
-export default function AlertManager({scoped=false}){return scoped?<ScopedRules kind="alert"/>:<LegacyAlertManager/>;}
+export default function AlertManager(){return <><ScopedRules kind="alert"/><ServerTools><LegacyAlertManager/></ServerTools></>;}
 
 function LegacyAlertManager() {
   const [alerts, setAlerts] = useState([]);

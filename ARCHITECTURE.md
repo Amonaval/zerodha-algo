@@ -16,7 +16,7 @@ Approved shared feeds (broker entitlement is separate)
 - Same features across four identities; only actual data/feed entitlement may limit features. Reuse legacy research and newer scoped capabilities. Never route verified users into legacy private/global write/socket paths to restore parity.
 - SPA internal routes; abort/clear private caches and sockets on identity transition. External auth/broker redirects excepted.
 - Optional official Zerodha consent, guest temporary server session or verified subject, server-only secrets, read-only reconciliation; no real orders/Groww. Restricted broker data stays entitlement/owner scoped; never use one user's broker feed as a public shared feed. REST initial snapshot/recovery; authorized app Socket.IO deltas, subscription caps, generation checks and teardown. Broker snapshot remains separate from manual holdings until explicit reconciliation.
-- Current gap: scopedResearch browser omits market, account supplied-EOD preview is separate, App and screens fork by identity. M3R corrects this, preserving both implementations' useful functionality.
+- The canonical shell reads generic observations from `/api/account/observations` without credentials. Express mounts it ahead of account dispatch. Each private adapter joins the same observations in memory. Only the operator can open legacy global jobs and ticker subscriptions. Restricted broker quotes never enter the daily projection.
 
 ## Private ownership and portability
 | Identity | Authoritative private store |

@@ -1,3 +1,4 @@
+import { refreshIdentity } from './services/lifecycle';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router';
 import {
@@ -23,31 +24,29 @@ import {
   Button,
   useMediaQuery,
 } from '@mui/material';
-import {
-  Dashboard as DashboardIcon,
-  ShowChart,
-  TrendingUp,
-  History,
-  Settings as SettingsIcon,
-  Radar as RadarIcon,
-  Search as SearchIcon,
-  GridView,
-  NotificationsActive,
-  MenuBook as MenuBookIcon,
-  Science as ScienceIcon,
-  Home as HomeIcon,
-  LightbulbOutlined,
-  ChangeHistory,
-  AccountBalance as PortfolioIcon,
-  Analytics,
-  ExpandMore,
-  ExpandLess,
-  Menu as MenuIcon,
-  ChevronLeft,
-  LightMode,
-  DarkMode,
-  Logout,
-} from '@mui/icons-material';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import ShowChart from '@mui/icons-material/ShowChart';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import History from '@mui/icons-material/History';
+import SettingsIcon from '@mui/icons-material/Settings';
+import RadarIcon from '@mui/icons-material/Radar';
+import SearchIcon from '@mui/icons-material/Search';
+import GridView from '@mui/icons-material/GridView';
+import NotificationsActive from '@mui/icons-material/NotificationsActive';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
+import ScienceIcon from '@mui/icons-material/Science';
+import HomeIcon from '@mui/icons-material/Home';
+import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined';
+import ChangeHistory from '@mui/icons-material/ChangeHistory';
+import PortfolioIcon from '@mui/icons-material/AccountBalance';
+import Analytics from '@mui/icons-material/Analytics';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import MenuIcon from '@mui/icons-material/Menu';
+import ChevronLeft from '@mui/icons-material/ChevronLeft';
+import LightMode from '@mui/icons-material/LightMode';
+import DarkMode from '@mui/icons-material/DarkMode';
+import Logout from '@mui/icons-material/Logout';
 import { ListSubheader } from '@mui/material';
 
 import PageHelp from './components/Help/PageHelp';
@@ -110,8 +109,8 @@ function AppShell({ identity }) {
   const [signOutError, setSignOutError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const signOut = async () => {
-    if(browser){leaveBrowserProfile();window.location.reload();return;}
-    if (!verified) { clearActiveProfile(); window.location.reload(); return; }
+    if(browser){leaveBrowserProfile();clearActiveProfile();refreshIdentity('/');return;}
+    if (!verified) { clearActiveProfile(); refreshIdentity('/'); return; }
     setSigningOut(true); setSignOutError(false);
     try { await signOutAccount(); }
     catch { setSignOutError(true); setSigningOut(false); }
@@ -134,6 +133,7 @@ function AppShell({ identity }) {
   const [advancedOpen, setAdvancedOpen] = useState(() =>
     ['/strategies', '/backtest', '/journal', '/trades', '/attribution', '/dashboard'].includes(window.location.pathname)
   );
+  const [operator,setOperator]=useState(false);
   const [modeLocked, setModeLocked] = useState(false);
   const [vixData, setVixData] = useState(null); // { vix, condition }
   const [demoMode, setDemoMode] = useState(() => {
@@ -152,28 +152,33 @@ function AppShell({ identity }) {
     }
     fetch('/health', { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null).then(d => setOperatingMode(d?.operatingMode || null)).catch(() => {});
     if (!activeProfile) return;
-    socketService.connect();
-    socketService.on('ticker:connected', () => setTickerStatus('connected'));
-    socketService.on('ticker:disconnected', () => setTickerStatus('disconnected'));
-    socketService.on('ticker:error', () => setTickerStatus('error'));
-    socketService.on('vix_update', (data) => setVixData(data));
-
-    fetch('/api/market/vix').then(r => r.json()).then(d => {
-      if (d.vix) setVixData({ vix: d.vix, condition: d.condition });
-    }).catch(() => {});
-
     // Sync demo mode state from server on mount
     apiService.getDemoMode()
       .then(res => {
         const serverEnabled = res.data?.enabled;
         if (typeof serverEnabled !== 'boolean') throw new Error('Server mode unavailable');
         setDemoMode(serverEnabled);
+        setOperator(res.data.operator===true);
         setModeLocked(!!res.data.locked);
         setModeConfirmed(true);
         setModeError(false);
         localStorage.setItem('demoMode', serverEnabled);
       })
       .catch(() => setModeError(true));
+
+  }, [activeProfile, scoped]);
+
+  useEffect(()=>{
+    if (!operator || !modeConfirmed || switchingMode || !activeProfile) return;
+    socketService.connect(activeProfile,localStorage.getItem('profileToken'));
+    socketService.on('ticker:connected', () => setTickerStatus('connected'));
+    socketService.on('ticker:disconnected', () => setTickerStatus('disconnected'));
+    socketService.on('ticker:error', () => setTickerStatus('error'));
+    socketService.on('vix_update', (data) => setVixData(data));
+
+    apiService.get('/market/vix').then(({data:d}) => {
+      if (d.vix) setVixData({ vix: d.vix, condition: d.condition });
+    }).catch(() => {});
 
     // Browser notifications for scanner matches
     socketService.on('scanner:new_match', (match) => {
@@ -187,18 +192,7 @@ function AppShell({ identity }) {
     });
 
     return () => { socketService.disconnect(); };
-  }, [activeProfile, scoped]);
-
-  useEffect(() => {
-    const onStorage = event => {
-      if (event.storageArea === localStorage && (event.key === null || ['activeProfile', 'profileToken', 'signedOut', 'demoMode'].includes(event.key))) {
-        invalidateActiveRequests();
-        window.location.reload();
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [activeProfile, operator, modeConfirmed, switchingMode]);
 
   const toggleDemoMode = async () => {
     if (modeLocked || !modeConfirmed || switchingMode) return;
@@ -210,14 +204,13 @@ function AppShell({ identity }) {
       if (response.data?.success !== true || response.data?.enabled !== next) throw new Error('Mode change not confirmed');
       setDemoMode(next);
       localStorage.setItem('demoMode', next);
-      // Reload the page so all components re-fetch with the new mode
-      window.location.reload();
+      refreshIdentity();
     } catch (err) {
       // A lost response does not establish whether the server changed mode.
       setModeConfirmed(false);
       setModeError(true);
       setSwitchingMode(false);
-      console.error('Failed to toggle demo mode:', err);
+      console.error('Could not confirm data mode');
       window.alert(err.response?.data?.error
         ? `Could not switch mode: ${err.response.data.error}`
         : 'Could not switch mode - the backend is not reachable. Start it with "npm run dev" (port 5000) and try again.');
@@ -225,9 +218,9 @@ function AppShell({ identity }) {
   };
 
   const queryMode = browser?'browser':verified ? (identity.storageReady ? 'account' : 'unknown') : modeConfirmed && !switchingMode ? (demoMode ? 'demo' : 'live') : 'unknown';
-  const safeRoute = (title, element) => scoped ? <ScopedPage title={title} /> : element;
+  const safeRoute = (title, element) => scoped && !identity.storageReady ? <ScopedPage title={title} /> : privateRoute(element);
   const privateRoute = element => queryMode !== 'unknown' ? element : (
-    <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => window.location.reload()}>Retry</Button>}>
+    <Alert severity={modeError ? 'warning' : 'info'} action={modeError && <Button onClick={() => refreshIdentity()}>Retry</Button>}>
       {modeError ? 'Could not confirm the server data mode. Retry before loading private data.' : 'Confirming data mode…'}
     </Alert>
   );
@@ -289,7 +282,7 @@ function AppShell({ identity }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Router>
+
         <Box component="a" href="#main-content" sx={{ position: "fixed", top: 8, left: 8, p: 1, bgcolor: "background.paper", zIndex: 2000, transform: "translateY(-150%)", "&:focus": { transform: "none" } }}>Skip to content</Box>
         <Box sx={{ display: 'flex' }}>
           <AppBar position="fixed" sx={{ zIndex: t => mobile ? t.zIndex.appBar : t.zIndex.drawer + 1 }}>
@@ -304,10 +297,10 @@ function AppShell({ identity }) {
               {browser?<Chip label="Browser profile" size="small" variant="outlined" />:verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
               </Tooltip>}
-              {!scoped && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
-              {!scoped && <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>}
+              {operator && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
+              {operator && <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', lg: 'block' } }}>Ticker: {tickerStatus}</Typography>}
               <Tooltip title="Switch colour theme"><IconButton aria-label="Switch colour theme" onClick={toggleTheme}>{colorMode === 'dark' ? <LightMode /> : <DarkMode />}</IconButton></Tooltip>
-              <Tooltip title={verified ? 'Sign out of account' : `Sign out of ${activeProfile}`}><span><IconButton aria-label="Sign out" disabled={signingOut} onClick={signOut}><Logout /></IconButton></span></Tooltip>
+              <Tooltip title={verified ? 'Sign out of account' : 'Sign out of '+(browser?identity.profileName:activeProfile)}><span><IconButton aria-label="Sign out" disabled={signingOut} onClick={signOut}><Logout /></IconButton></span></Tooltip>
             </Toolbar>
           </AppBar>
           <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
@@ -326,7 +319,7 @@ function AppShell({ identity }) {
                       {section.items.map(item => (
                         <ListItem key={item.path} disablePadding sx={{ mb: .25 }}>
                           <Tooltip title={rail ? item.text : ''} placement="right">
-                            <ListItemButton component={!verified && item.path === '/account' ? 'a' : NavLink} {...(!verified && item.path === '/account' ? { href: item.path } : { to: item.path, end: true })} aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
+                            <ListItemButton component={NavLink} to={item.path} end aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
                               sx={{ minHeight: 38, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
                               <ListItemIcon sx={{ minWidth: rail ? 0 : 32, color: 'text.secondary', '& svg': { fontSize: '1.15rem' } }}>{item.icon}</ListItemIcon>
                               {!rail && <ListItemText primary={item.text} slotProps={{ primary: { sx: { fontSize: '.82rem', fontWeight: 'inherit' } } }} />}
@@ -348,25 +341,25 @@ function AppShell({ identity }) {
               {!scoped && <MarketModeNotice mode={operatingMode} />}
               <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
-              <PrivateQueryProvider key={JSON.stringify([subject, queryMode])} subject={subject} mode={queryMode}>
+              <PrivateQueryProvider key={JSON.stringify([subject, queryMode])} subject={subject} mode={queryMode} operator={!scoped&&operator}>
               <Routes>
-                <Route path="/" element={scoped ? <IntelligenceHome verified storageReady={identity.storageReady} /> : privateRoute(<IntelligenceHome />)} />
-                <Route path="/my-stocks" element={scoped ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
-                <Route path="/dashboard" element={scoped&&identity.storageReady?<Dashboard scoped />:safeRoute("Trading dashboard", <Dashboard />)} />
-                <Route path="/filter" element={scoped&&identity.storageReady?<StockFilter scoped />:safeRoute("Stock filter", <StockFilter />)} />
-                <Route path="/strategies" element={scoped&&identity.storageReady?<StrategyBuilder scoped />:safeRoute("Strategy builder", <StrategyBuilder />)} />
-                <Route path="/settings" element={browser?<Settings browser />:verified&&identity.storageReady?<Settings verified />:safeRoute("Profile & settings", <Settings />)} />
+                <Route path="/" element={safeRoute("Today", <IntelligenceHome />)} />
+                <Route path="/my-stocks" element={safeRoute("My Stocks", <MyStocks />)} />
+                <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
+                <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
+                <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
+                <Route path="/settings" element={safeRoute("Profile & settings", <Settings browser={browser} verified={verified} />)} />
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
-                <Route path="/trades" element={scoped&&identity.storageReady?<TradeHistory scoped />:safeRoute("Trade history", <TradeHistory />)} />
-                <Route path="/radar" element={scoped&&identity.storageReady?<RadarDashboard scoped />:safeRoute("Order flow radar", <RadarDashboard />)} />
-                <Route path="/scanner" element={scoped&&identity.storageReady?<StockScanner scoped />:safeRoute("Market scanner", <StockScanner />)} />
-                <Route path="/heatmap" element={scoped&&identity.storageReady?<SectorHeatmap scoped />:safeRoute("Sector heatmap", <SectorHeatmap />)} />
-                <Route path="/alerts" element={scoped&&identity.storageReady?<AlertManager scoped />:safeRoute("Alerts", <AlertManager />)} />
-                <Route path="/journal" element={scoped&&identity.storageReady?<TradeJournal scoped />:safeRoute("Trade journal", <TradeJournal />)} />
-                <Route path="/backtest" element={scoped&&identity.storageReady?<Backtest scoped />:safeRoute("Backtesting", <Backtest />)} />
-                <Route path="/opportunities" element={scoped&&identity.storageReady?<OpportunityRanking scoped />:safeRoute("Research priority", <OpportunityRanking />)} />
-                <Route path="/portfolio" element={scoped ? (identity.storageReady?<PortfolioIntelligence scoped />:<ScopedPage title="Portfolio intelligence" />) : privateRoute(<PortfolioIntelligence />)} />
-                <Route path="/attribution" element={scoped&&identity.storageReady?<Attribution scoped />:safeRoute("Performance attribution", <Attribution />)} />
+                <Route path="/trades" element={safeRoute("Trade history", <TradeHistory />)} />
+                <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />
+                <Route path="/scanner" element={safeRoute("Market scanner", <StockScanner />)} />
+                <Route path="/heatmap" element={safeRoute("Sector heatmap", <SectorHeatmap />)} />
+                <Route path="/alerts" element={safeRoute("Alerts", <AlertManager />)} />
+                <Route path="/journal" element={safeRoute("Trade journal", <TradeJournal />)} />
+                <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
+                <Route path="/opportunities" element={safeRoute("Research priority", <OpportunityRanking />)} />
+                <Route path="/portfolio" element={safeRoute("Portfolio intelligence", <PortfolioIntelligence />)} />
+                <Route path="/attribution" element={safeRoute("Performance attribution", <Attribution />)} />
                 {!import.meta.env.PROD && <Route path="/design-system" element={safeRoute("Design system", <Playground />)} />}
               </Routes>
               </PrivateQueryProvider>
@@ -380,11 +373,11 @@ function AppShell({ identity }) {
             </Container>
           </Box>
         </Box>
-      </Router>
+
     </ThemeProvider>
   );
 }
 
 export default function App() {
-  return <CommonIdentity renderApp={identity => <AppShell key={identity.sessionKey || identity.profileId || identity.kind} identity={identity} />} />;
+  return <Router><CommonIdentity renderApp={identity => <AppShell key={identity.sessionKey || identity.profileId || identity.kind} identity={identity} />} /></Router>;
 }

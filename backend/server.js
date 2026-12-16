@@ -40,7 +40,6 @@ const morningBriefService = require('./services/morning-brief.service');
 const opportunityService = require('./services/opportunity.service');
 const evidenceService = require('./services/evidence.service');
 const changeDetectionService = require('./services/change-detection.service');
-const portfolioIntelligenceService = require('./services/portfolio-intelligence.service');
 
 const app = express();
 const server = http.createServer({ headersTimeout: 15_000, requestTimeout: 60_000 }, app);
@@ -118,6 +117,7 @@ app.locals.heatmapService = heatmapService;
 app.get('/api/app-runtime',(req,res)=>res.set('Cache-Control','no-store').json({runtime:'legacy'}));
 // Routes
 app.use('/api', require('./middleware/profile-auth').middleware); // per-profile token (production)
+require('./workspace/profile').mountProfileWorkspace(app);
 const marketPolicy = require('./services/market-policy');
 const ownerAuth = require('./middleware/owner-auth');
 function applyMarketPolicy() {
@@ -143,6 +143,11 @@ const legacyOwner = (req,res,next) => {
   return res.status(403).json({success:false,error:'Legacy broker functions disabled. Use the in-app connection.'});
 };
 app.use('/api/auth', legacyOwner, authRoutes);
+// These services run for the server operator, not a logged-in workspace.
+// Public daily observations never read these endpoints or their Kite caches.
+app.use(['/api/market','/api/radar','/api/scanner','/api/heatmap','/api/changes',
+  '/api/strategies','/api/orders','/api/alerts','/api/opportunities','/api/morning-brief',
+  '/api/backtest'],ownerAuth.ownerOnly);
 app.use('/api/market', marketRoutes);
 app.use('/api/orders', (req,res,next) => {
   if (isDemoMode()) return next();
@@ -192,6 +197,8 @@ const clientBuild = require('path').join(__dirname, '../client/build');
 require('./middleware/static-client').mountClientRoutes(app, clientBuild);
 
 app.use(handleError(logger));
+// A single-account Kite ticker has exactly one entitled principal.
+io.use(require('./middleware/transport').authorizeTicker);
 io.on('connection', socket => bindTicker(socket, tickerService));
 
 // Graceful shutdown
@@ -253,9 +260,6 @@ server.listen(...listenArgs, () => {
     changeDetectionService.setScannerService(scannerService);
     changeDetectionService.setEvidenceService(evidenceService);
 
-    // Wire PortfolioIntelligenceService
-    portfolioIntelligenceService.setEvidenceService(evidenceService);
-    portfolioIntelligenceService.setScannerService(scannerService);
     changeDetectionService.takeSnapshot().catch(err =>
       logger.warn('[ChangeDetection] Initial snapshot failed:', err.message)
     );

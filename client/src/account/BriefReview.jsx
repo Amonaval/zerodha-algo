@@ -9,7 +9,7 @@ export default function BriefReview({pulse,market}){
     {!reviewed?<Button variant="contained" sx={{alignSelf:'flex-start'}} onClick={()=>setReviewed(true)}>Mark briefing reviewed</Button>:<>
       <Alert severity="info">Briefing reviewed. {pulse.covered}/{pulse.total} stock close comparisons supplied. {market?.events&&!market.events.stale?'Event review is limited to supplied disclosures.':'Current company-event coverage is unavailable or historical.'}</Alert>
       <Typography fontWeight={600}>Was this briefing useful?</Typography>
-      <Stack direction="row" gap={1} flexWrap="wrap">
+      <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}>
         <Button variant={feedback==='useful'?'contained':'outlined'} aria-pressed={feedback==='useful'} onClick={()=>setFeedback('useful')}>Useful</Button>
         <Button variant={feedback==='not_useful'?'contained':'outlined'} aria-pressed={feedback==='not_useful'} onClick={()=>setFeedback('not_useful')}>Not useful</Button>
       </Stack>

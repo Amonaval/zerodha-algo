@@ -1,0 +1,204 @@
+// Workspace acquisition-cost analytics, not live valuation or tax-lot accounting.
+// Inputs follow the server's exact decimal-string contract (four places).
+export function units(value) {
+  if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const result = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'));
+  return result > 0n && result <= 1000000000000n ? result : null;
+}
+const round = (n,d) => (n + d/2n)/d;
+export function rupees(cost) {
+  // Products are scaled by 10^8; round only for display in paise.
+  const paise=round(cost,1000000n);
+  return '₹'+(paise/100n).toLocaleString('en-IN')+'.'+String(paise%100n).padStart(2,'0');
+}
+export function allocation(cost,total) {
+  if (total===0n) return null;
+  const points=round(cost*10000n,total);
+  return Number(points)/100;
+}
+export function summarizePortfolio(holdings,watchlist) {
+  const seen=new Set(), tracked=new Set(watchlist.map(row=>row.symbol));
+  const rows=[];
+  for(const row of holdings){
+    const quantity=units(row?.quantity),price=units(row?.avgPrice);
+    if(quantity===null||price===null||typeof row?.symbol!=='string'||!/^[A-Z0-9&-]{1,20}$/.test(row.symbol)||seen.has(row.symbol)) return {available:false};
+    seen.add(row.symbol);
+    rows.push({symbol:row.symbol,cost:quantity*price,tracked:tracked.has(row.symbol),source:row.source});
+  }
+  rows.sort((a,b)=>a.cost===b.cost?a.symbol.localeCompare(b.symbol):a.cost>b.cost?-1:1);
+  const total=rows.reduce((sum,row)=>sum+row.cost,0n);
+  const topFive=rows.slice(0,5).reduce((sum,row)=>sum+row.cost,0n);
+  return {available:true,total,rows,largestWeight:rows.length?allocation(rows[0].cost,total):null,topFiveWeight:allocation(topFive,total),untracked:rows.filter(row=>!row.tracked).map(row=>row.symbol)};
+}
+
+// Current supplied close valuation is separate from prior-close comparability.
+// Never substitute cost for a missing mark or mix sessions/partial sums into a total.
+export function summarizeValuation(holdings,watchlist,market){
+  const cost=summarizePortfolio(holdings,watchlist);
+  const empty={available:false,covered:0,total:Array.isArray(holdings)?holdings.length:0,value:null,profit:null,coveredValue:null,coveredCost:null,largestWeight:null};
+  if(!cost.available||!market||market.stale!==false||!Array.isArray(market.stocks))return empty;
+  const marks=new Map(market.stocks.map(row=>[row.symbol,units(row.close)]));
+  let value=0n,coveredCost=0n,largest=0n,covered=0;
+  for(const row of holdings){
+    const mark=marks.get(row.symbol),quantity=units(row.quantity);
+    if(mark===null||mark===undefined||quantity===null)continue;
+    const amount=quantity*mark;
+    value+=amount;coveredCost+=quantity*units(row.avgPrice);covered++;
+    if(amount>largest)largest=amount;
+  }
+  const complete=holdings.length>0&&covered===holdings.length;
+  return {available:covered>0,covered,total:holdings.length,value:complete?value:null,profit:complete?value-coveredCost:null,
+    coveredValue:covered?value:null,coveredCost:covered?coveredCost:null,largestWeight:complete?allocation(largest,value):null};
+}
+
+export function validSession(date){
+  return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&
+    new Date(date).toISOString().slice(0,10)===date;
+}
+
+// All amounts are scaled integers. Cash inflows are positive. The caller
+// must know the timing of each flow, including an explicit zero for none.
+export function closeReturn(open,close,atOpen,atClose){
+  if(![open,close,atOpen,atClose].every(value=>typeof value==='bigint'))return null;
+  const base=open+atOpen, end=close-atClose;
+  if(open<0n||base<=0n||close<0n||end<0n)return null;
+  const delta=end-base;
+  return Number((delta<0n?-1n:1n)*round((delta<0n?-delta:delta)*10000n,base))/100;
+}
+
+export function alignedReturnCorrelation(xs=[],ys=[]){
+ const index=rows=>{
+   const result=new Map();
+   for(const row of rows){
+     if(row?.comparable!==true||!Number.isFinite(row.change)||!validSession(row.session)||!validSession(row.previousSession)||row.previousSession>=row.session)continue;
+     const key=row.previousSession+':'+row.session;
+     if(result.has(key))return null;
+     result.set(key,row.change);
+   }
+   return result;
+ };
+ const a=index(xs),b=index(ys);
+ if(!a||!b)return null;
+ const keys=[...a.keys()].filter(key=>b.has(key)).sort().slice(-60);
+ const n=keys.length;
+ if(n<10)return null;
+ const mx=keys.reduce((sum,key)=>sum+a.get(key),0)/n,my=keys.reduce((sum,key)=>sum+b.get(key),0)/n;
+ let cov=0,sx=0,sy=0;
+ for(const key of keys){const x=a.get(key)-mx,y=b.get(key)-my;cov+=x*y;sx+=x*x;sy+=y*y;}
+ const denominator=Math.sqrt(sx*sy);
+ if(!Number.isFinite(denominator)||denominator<=Number.EPSILON)return null;
+ return {r:Math.round(Math.max(-1,Math.min(1,cov/denominator))*100)/100,samples:n};
+}
+
+function deriveHealth(marketState, pnlPct, technicals) {
+  const { rsiZone, trendBias, macdBias } = marketState;
+  const signals = [], riskFlags = [];
+
+  if (technicals.rsi !== null && technicals.rsi !== undefined) {
+    const r = technicals.rsi;
+    if (rsiZone === 'overbought')       riskFlags.push(`RSI ${r.toFixed(1)} — overbought (research cue)`);
+    else if (rsiZone === 'extreme_oversold') riskFlags.push(`RSI ${r.toFixed(1)} — extreme oversold`);
+    else if (rsiZone === 'oversold')    riskFlags.push(`RSI ${r.toFixed(1)} — oversold`);
+    else if (rsiZone === 'momentum' || rsiZone === 'strong') signals.push(`RSI ${r.toFixed(1)} — ${rsiZone} zone`);
+    else signals.push(`RSI ${r.toFixed(1)} — building`);
+  }
+
+  if (trendBias === 'uptrend')      signals.push('Uptrend intact (above SMA20 & SMA50)');
+  else if (trendBias === 'above_sma20') signals.push('Above SMA20');
+  else if (trendBias === 'downtrend')   riskFlags.push('Downtrend — price below SMA20 & SMA50');
+  else if (trendBias === 'below_sma20') riskFlags.push('Below SMA20');
+
+  if (macdBias === 'bullish') signals.push('MACD bullish');
+  else if (macdBias === 'bearish') riskFlags.push('MACD bearish');
+
+  if (pnlPct > 5)        signals.push(`In profit +${pnlPct.toFixed(1)}%`);
+  else if (pnlPct < -5)  riskFlags.push(`Significant loss ${pnlPct.toFixed(1)}%`);
+
+  const urgent = (
+    (rsiZone === 'extreme_oversold' && trendBias === 'downtrend') ||
+    (rsiZone === 'overbought'       && trendBias === 'downtrend') ||
+    pnlPct < -8
+  );
+  const watch = !urgent && (
+    rsiZone === 'overbought' || rsiZone === 'oversold' || rsiZone === 'extreme_oversold' ||
+    trendBias === 'downtrend' || pnlPct < -3
+  );
+  const review = !urgent && !watch && (
+    (trendBias === 'below_sma20' && macdBias === 'bearish') || pnlPct < 0
+  );
+
+  let health, healthReason;
+  if (urgent) {
+    health = 'URGENT';
+    healthReason = riskFlags[0] || 'Multiple risk factors — review immediately';
+  } else if (watch) {
+    health = 'WATCH';
+    healthReason = riskFlags[0] || 'Potential risk — monitor closely';
+  } else if (review) {
+    health = 'REVIEW';
+    healthReason = 'Mixed signals — review before adding to position';
+  } else if (!trendBias || trendBias==='unknown') {
+    health='REVIEW';
+    healthReason='Insufficient comparable indicator history';
+  } else {
+    health = 'HOLD';
+    healthReason = signals[0] ? `${signals[0]} — technical observation, not an investment decision` : 'Setup looks intact';
+  }
+
+  return { health, healthReason, signals, riskFlags };
+}
+
+// Project only after the owner-specific holdings have been read. Decimal
+// products stay in 1e-8 INR until the final presentation boundary.
+function asNumber(value) {
+  return value===null?null:Number(value)/1e8;
+}
+export function analyzePortfolio(rows,market) {
+  const marks=new Map((market?.stale===false?market.stocks:[]).map(row=>[row.symbol,row]));
+  const valuation=summarizeValuation(rows,[],market);
+  const bySector=new Map();
+  const counts={URGENT:0,WATCH:0,REVIEW:0,HOLD:0};
+  const holdings=rows.map(({symbol,quantity,avgPrice})=>{
+    const row=marks.get(symbol);
+    const sector=row?.sector||'Unknown';
+    const base={symbol,sector,qty:Number(quantity),entryPrice:Number(avgPrice)};
+    const close=units(row?.close),qty=units(quantity),price=units(avgPrice);
+    if(close===null||qty===null||price===null){
+      counts.REVIEW++;
+      return {...base,currentPrice:null,pnlAbs:null,pnlPct:null,currentValue:null,health:'REVIEW',
+        healthReason:'A current mark or valid cost is unavailable.',signals:[],riskFlags:[],noData:true};
+    }
+    const bucket=bySector.get(sector)||{sector,symbols:[],total:0n};
+    bucket.total+=qty*close;
+    bucket.symbols.push(symbol);
+    bySector.set(sector,bucket);
+    const delta=close-price;
+    const pnlPct=Number((delta<0n?-1n:1n)*round((delta<0n?-delta:delta)*10000n,price))/100;
+    const marketState=row.evidence?.state||{};
+    const health=deriveHealth(marketState,pnlPct,row.evidence?.technicals||{});
+    counts[health.health]++;
+    return {...base,...health,currentPrice:Number(row.close),pnlAbs:asNumber(delta*qty),pnlPct,
+      currentValue:asNumber(qty*close),marketState};
+  });
+  const sectors=valuation.value===null?[]:[...bySector.values()].map(({sector,symbols,total})=>{
+    const weight=allocation(total,valuation.value);
+    return {sector,symbols,holdingCount:symbols.length,allocation:weight,allocRisk:weight>=40?'HIGH':weight>=25?'MEDIUM':'LOW'};
+  }).sort((a,b)=>b.allocation-a.allocation);
+  const correlations=[];
+  for(const [i,a] of holdings.entries())for(const b of holdings.slice(i+1)){
+    const result=alignedReturnCorrelation(marks.get(a.symbol)?.evidence?.returnHistory,marks.get(b.symbol)?.evidence?.returnHistory);
+    if(!result||Math.abs(result.r)<0.4)continue;
+    const risk=Math.abs(result.r)>=0.7?'HIGH':'MODERATE';
+    const note=[a.sector,b.sector].includes('Unknown')?'Sector unknown':a.sector===b.sector?'Same sector · '+a.sector:'Cross-sector';
+    correlations.push({...result,symbolA:a.symbol,symbolB:b.symbol,risk,note});
+  }
+  correlations.sort((a,b)=>Math.abs(b.r)-Math.abs(a.r));
+  const risk=holdings.find(h=>h.health==='URGENT')||holdings.find(h=>h.health==='WATCH');
+  return {holdings,sectors,correlations,summary:{...counts,totalHoldings:rows.length,
+    portfolioValue:asNumber(valuation.value),totalPnL:asNumber(valuation.profit),
+    totalPnLPct:valuation.profit===null?null:Math.round(Number(valuation.profit)/Number(valuation.coveredCost)*10000)/100,
+    pricedHoldings:valuation.covered,coveredValue:asNumber(valuation.coveredValue),
+    valuationSession:market?.session??null,topRisk:risk?.healthReason??null,
+    dataSource:market?.synthetic?'demo':market?'daily':'unavailable'}};
+}

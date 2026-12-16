@@ -41,4 +41,6 @@ for (const [sym, sector] of Object.entries(SECTOR_MAP)) {
   SECTORS[sector].push(sym);
 }
 
-module.exports = { SECTOR_MAP, SECTORS };
+const dailyUniverse = Object.freeze(Object.keys(SECTOR_MAP)
+  .filter(symbol => /^[A-Z0-9&-]{1,20}$/.test(symbol)).slice(0,500));
+module.exports = { SECTOR_MAP, SECTORS, dailyUniverse };

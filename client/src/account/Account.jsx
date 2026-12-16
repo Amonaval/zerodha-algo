@@ -5,6 +5,7 @@ import { APP_NAME } from '../design-system/brand';
 import Workspace from './Workspace';
 
 export default function Account({ api = accountApi, renderWorkspace = null, onVerified = null, onSignedOut = null, inline=false }) {
+  const [attempt, retry] = useState(0);
   const [config, setConfig] = useState(null);
   const [workspaceSession, setWorkspaceSession] = useState(null);
   const acceptSession = useCallback(async result => {
@@ -44,12 +45,12 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
     }
     load();
     return () => { active = false; };
-  }, [api, acceptSession]);
+  }, [api, acceptSession, attempt]);
 
   const notifySessionChanged=()=>{if(renderWorkspace){try{localStorage.setItem('es.account.session.changed',crypto.randomUUID());}catch{/* focus revalidation remains active */}}};
   useEffect(()=>{
     if(!renderWorkspace)return;
-    const changed=event=>{if(event.key==='es.account.session.changed')window.location.reload();};
+    const changed=event=>{if(event.key==='es.account.session.changed')retry(n => n + 1);};
     window.addEventListener('storage',changed);
     return ()=>window.removeEventListener('storage',changed);
   },[renderWorkspace]);
@@ -128,7 +129,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
             {notice && <Alert severity="info">{notice}</Alert>}
             {status === 'loading' && <CircularProgress aria-label="Checking account access" size={28} />}
             {status === 'disabled' && <Alert severity="info">Account sign-in is not configured. No existing profile or data has been changed.</Alert>}
-            {status === 'unavailable' && <><Alert severity="warning">Account verification is unavailable. Private features remain locked.</Alert><Button onClick={() => window.location.reload()}>Retry</Button>{config?.configured && <Button onClick={signOut} disabled={busy}>Sign out</Button>}</>}
+            {status === 'unavailable' && <><Alert severity="warning">Account verification is unavailable. Private features remain locked.</Alert><Button onClick={() => retry(n => n + 1)}>Retry</Button>{config?.configured && <Button onClick={signOut} disabled={busy}>Sign out</Button>}</>}
             {status === 'entry' && <>
               <Typography color="text.secondary">{config?.registration?'Sign in or create an account by verifying your email. No broker connection is required.':'Sign in to your verified account. New email registration is not enabled.'}</Typography>
               {config?.google && !recovering && <Button variant="outlined" onClick={google} disabled={busy}>Continue with Google</Button>}

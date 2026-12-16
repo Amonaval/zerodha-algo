@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
+const port=process.argv.includes('--canonical')?'5192':'5189';
 const root = fileURLToPath(new URL('../', import.meta.url));
 if (!existsSync(join(root, 'client/build/index.html'))) throw new Error('Build the client first');
 const fixture = mkdtempSync(join(tmpdir(), 'equitysaar-browser-'));
@@ -16,8 +17,8 @@ try {
   child = spawn(process.execPath, ['--require', resolve(root, 'scripts/browser-fixture.cjs'), 'backend/server.js'], {
     cwd: fixture, stdio: 'inherit',
     env: { PATH: process.env.PATH || '', HOME: fixture, NODE_ENV: 'production',
-      PORT: '5189', APP_AUTH_MODE: 'legacy', DEMO_MODE: 'true', DEMO_MODE_DB: 'true',
-      LOCK_DEMO_MODE: 'true', GUEST_ACCESS: 'true', PROFILE_AUTH: 'true',
+      PORT: port, APP_AUTH_MODE: 'legacy', DEMO_MODE: 'true', DEMO_MODE_DB: 'true',
+      LOCK_DEMO_MODE: 'true', GUEST_ACCESS: 'true', INVITE_CODES: 'fixture-invite', PROFILE_AUTH: 'true',
       ENABLE_LEGACY_BROKER: 'false', ENABLE_AUTO_TRADING: 'false',
       ENABLE_STRATEGY_ENGINE: 'false', ENABLE_TELEGRAM_BRIEF: 'false' }
   });

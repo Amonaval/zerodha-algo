@@ -1,4 +1,3 @@
-import ScopedPage from '../Access/ScopedPage';
 import { writeAccountWatchlist } from '../../services/accountWatchlist';
 import { readScopedResearch } from '../../services/scopedResearch';
 import TodayBrief from '../../account/TodayBrief.jsx';
@@ -8,19 +7,30 @@ import {
   Button, Alert, Skeleton, Paper, Collapse, Tooltip, List, ListItem,
   ListItemText, ListItemIcon
 } from '@mui/material';
-import {
-  TrendingUp, TrendingFlat, Search, Radar as RadarIcon,
-  GridView, NotificationsActive, ArrowForward, LightbulbOutlined,
-  WbSunny, Refresh, ErrorOutlineOutlined, WarningAmber,
-  ExpandMore, ExpandLess, ChangeHistory, InfoOutlined, FiberNewOutlined
-} from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingFlat from '@mui/icons-material/TrendingFlat';
+import Search from '@mui/icons-material/Search';
+import RadarIcon from '@mui/icons-material/Radar';
+import GridView from '@mui/icons-material/GridView';
+import NotificationsActive from '@mui/icons-material/NotificationsActive';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined';
+import WbSunny from '@mui/icons-material/WbSunny';
+import Refresh from '@mui/icons-material/Refresh';
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import WarningAmber from '@mui/icons-material/WarningAmber';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import ChangeHistory from '@mui/icons-material/ChangeHistory';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import { useNavigate } from 'react-router';
-import apiService from '../../services/api.service';
+
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
 import { confirmPrivateWrite, invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
-import BrokerConnection from '../Settings/BrokerConnection';
-import { PageHeader, MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
+
+import { MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
 
 // ── small shared atoms ──────────────────────────────────────────────────────
 
@@ -404,7 +414,7 @@ function OpportunitiesCard({ brief, loading }) {
           </Alert>
         ) : noSetup || topOpps.length === 0 ? (
           <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem' }}>
-            No high-conviction setups today. Recommendation: WAIT / MONITOR.
+            No matches in the evaluated sample. Some templates require intraday data.
           </Alert>
         ) : (
           topOpps.map((o, i) => (
@@ -466,7 +476,7 @@ function ScanSummaryCard({ brief, loading }) {
         </Box>
 
         {!brief || scanSummary.length === 0 ? (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>No scanner results yet. Run the scanner or start watch mode.</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>No confirmed matches for the available closing observations.</Typography>
         ) : (
           scanSummary.map((s, i) => (
             <Box key={s.templateId} sx={{ mb: i < scanSummary.length - 1 ? 0.75 : 0 }}>
@@ -522,25 +532,13 @@ const OLD_CHANGE_TYPE_LABEL = {
   vwap_cross:  'VWAP',
 };
 
-function WhatChangedCard() {
-  const scope = usePrivateScope();
-  const [writeError, setWriteError] = useState(null);
-  const query = usePrivateQuery('changes', {}, async ({ signal }) =>
-    (await apiService.get('/changes', {}, { signal, timeout: 20000 })).data.data);
-  const data = query.data ?? null;
-  const loading = query.isFetching;
-  const error = writeError || (query.error && (query.error.response?.data?.message || 'Failed to load changes'));
-  const load = () => { setWriteError(null); void query.refetch(); };
-  const newSession = async () => {
-    try {
-      setWriteError(null);
-      await apiService.post('/changes/snapshot');
-      await invalidatePrivateFeatures(scope, ['changes', 'morning-brief']);
-    } catch (err) {
-      setWriteError('Could not reset snapshot: ' + (err.response?.data?.message || err.message));
-    }
-  };
-
+function WhatChangedCard({model,load}) {
+  const [baseline,setBaseline]=useState(null);
+  const {market}=model;
+  const data={changes:market?.stale?[]:market?.stocks.flatMap(row=>
+    (row.evidence?.events||[]).map(event=>({...event,symbol:row.symbol,sector:row.sector})))||[]};
+  if(baseline?.session===market?.session && baseline)data.changes=[];
+  const newSession=()=>setBaseline({session:market?.session});
   const changes = (data?.changes ?? []).slice(0, 5);
 
   return (
@@ -550,17 +548,7 @@ function WhatChangedCard() {
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <ChangeHistory sx={{ color: 'primary.main', fontSize: '1.1rem' }} />
             <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>What Changed</Typography>
-            {data?.dataSource && (
-              <Chip
-                label={data.dataSource === 'demo' ? '⚡ DEMO' : '● LIVE'}
-                size="small"
-                sx={{
-                  fontSize: '0.62rem',
-                  bgcolor: data.dataSource === 'demo' ? 'rgba(255,180,0,0.15)' : 'rgba(76,175,80,0.15)',
-                  color:   data.dataSource === 'demo' ? 'warning.light' : 'success.light',
-                }}
-              />
-            )}
+            <Typography variant="caption">{market?.source} · {market?.session}</Typography>
           </Box>
           <Box sx={{ display: "flex", gap: 1 }}>
             <Tooltip title="New session — reset baseline to now">
@@ -582,32 +570,7 @@ function WhatChangedCard() {
           </Box>
         </Box>
 
-        {data?.snapshotAt && (
-          <Typography variant="caption" sx={{ color: "text.disabled", display: 'block', mb: 1, fontSize: '0.65rem' }}>
-            Comparing to snapshot taken {new Date(data.snapshotAt).toLocaleTimeString('en-IN')}
-            {data.symbolCount ? ` · ${data.symbolCount} symbols tracked` : ''}
-          </Typography>
-        )}
-
-        {loading && (
-          <Box>
-            {[1, 2, 3].map(i => <Skeleton key={i} variant="text" height={28} sx={{ mb: 0.5 }} animation="wave" />)}
-          </Box>
-        )}
-
-        {!loading && error && (
-          <Alert severity="error" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ fontSize: '0.78rem' }}>
-            {error}
-          </Alert>
-        )}
-
-        {!loading && !error && changes.length === 0 && (
-          <Alert severity="info" sx={{ py: 0.5, fontSize: '0.78rem' }}>
-            No significant changes since last snapshot — market state is stable. Click "New Session" to reset the baseline.
-          </Alert>
-        )}
-
-        {!loading && !error && changes.length > 0 && (
+        {changes.length===0?<Alert severity="info">No confirmed indicator changes for the available daily comparisons. Missing history is excluded.</Alert>:(
           <List dense disablePadding>
             {changes.map((c, i) => (
               <React.Fragment key={`${c.symbol}-${c.changeType}-${i}`}>
@@ -655,12 +618,9 @@ function WhatChangedCard() {
 
 // ── Main page ───────────────────────────────────────────────────────────────
 
-export default function IntelligenceHome({ verified = false,storageReady=false }) {
-  return verified ? (storageReady?<ScopedToday />:<ScopedPage title="Today" />) : <IntelligenceView verified={false} />;
-}
 
 // Reuse the existing briefing within the original route, scoped to the active identity.
-function ScopedToday(){
+export default function IntelligenceHome(){
   const scope=usePrivateScope();
   const query=usePrivateQuery('research-observations',{},readScopedResearch);
   const [busy,setBusy]=useState(false);
@@ -682,77 +642,55 @@ function ScopedToday(){
     </Box>
     {(error||query.isError)&&<Alert severity="warning" sx={{mb:2}}>{error||'Could not load the saved research universe. Refresh to retry.'}</Alert>}
     {query.data&&!query.isError?<TodayBrief embedded holdings={query.data.holdings} watchlist={query.data.watchlist} market={query.data.market} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
+    {query.data&&!query.isError&&<MarketDetail model={query.data} refresh={query.refetch} />}
     <AdvancedTools />
   </Box>;
 }
 
-function IntelligenceView({verified}) {
-  const [showMore, setShowMore] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
-  const todayQuery = usePrivateQuery('today', {}, async ({ signal, subject }) => {
-    const response = await apiService.get('/today', { profile: subject }, { signal, timeout: 20000 });
-    if (!signal.aborted) track('today_opened', { needAttention: response.data?.data?.needAttention?.length });
-    return response.data?.data || null;
-  });
-  const briefQuery = usePrivateQuery('morning-brief', {}, async ({ signal }) =>
-    (await apiService.get('/morning-brief', {}, { signal, timeout: 20000 })).data?.data || null, showMore&&!verified);
-  const data = todayQuery.data ?? null;
-  const loading = todayQuery.isFetching;
-  const error = todayQuery.error && (todayQuery.error.response?.data?.message || 'Could not reach the backend. Make sure the server is running, then retry.');
-  const brief = briefQuery.data ?? null;
-  const briefLoading = briefQuery.isFetching;
-  const load = () => { setReviewed(false); void todayQuery.refetch(); };
-  const loadBrief = () => { void briefQuery.refetch(); };
-
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-  const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
-
-  return (
-    <Box>
-      <PageHeader title="Today" description={`Your daily watchlist briefing · ${dateStr} · ${timeStr} IST`}
-        actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
-
-      {!verified&&<BrokerConnection compact />}
-      {error && <Alert severity="warning" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ mb: 2.5 }}>{error}</Alert>}
-
-      {loading && !data && (
-        <Box>
-          <Skeleton height={56} sx={{ mb: 1 }} />
-          <Skeleton height={140} sx={{ mb: 1 }} />
-          <Skeleton height={100} />
-        </Box>
-      )}
-
-      {!loading && !data && !error && <StatePanel title="No briefing available" detail="Try refreshing when market data is available." />}
-      {data && !error && (
-        <>
-          {data.watchlistCount === 0 ? <EmptyWatchlist /> : <AttentionSection data={data} />}
-          {data.marketAvailable === false && <Alert severity="info" sx={{ mb: 2 }}>Market overview is temporarily unavailable. Your watchlist results remain available.</Alert>}
-          {!verified&&<MarketStrip market={data.market} />}
-          {!verified&&<ResearchSection research={data.research} />}
-          {!verified&&data.watchlistCount > 0 && <Button variant="outlined" disabled={reviewed || loading} onClick={() => { track('today_reviewed', { tracked: data.watchlistCount, evaluated: data.watchlistCount - (data.pending?.length || 0), complete: data.complete === true }); setReviewed(true); }} sx={{ mb: 2 }}>{reviewed ? 'Reviewed' : 'Mark briefing reviewed'}</Button>}
-        </>
-      )}
-
-      {!verified&&<Box sx={{ mb: 2.5 }}>
-        <Button size="small" onClick={() => setShowMore(v => !v)} sx={{ textTransform: 'none' }}
-          endIcon={showMore ? <ExpandLess /> : <ExpandMore />}>
-          More market detail (sectors, setups, scans, what changed)
-        </Button>
-        <Collapse in={showMore} unmountOnExit>
-          <Grid container spacing={2.5} sx={{ mt: 0 }}>
-            <Grid size={{ xs: 12, md: 4 }}><MorningBriefCard brief={brief} loading={briefLoading} onRetry={loadBrief} /></Grid>
-            <Grid size={{ xs: 12, md: 4 }}><OpportunitiesCard brief={brief} loading={briefLoading} /></Grid>
-            <Grid size={{ xs: 12, md: 4 }}><ScanSummaryCard brief={brief} loading={briefLoading} /></Grid>
-            <Grid size={{ xs: 12 }}><WhatChangedCard /></Grid>
-          </Grid>
-        </Collapse>
-      </Box>}
-
-      <AdvancedTools />
-    </Box>
-  );
+function MarketDetail({model,refresh}){
+  const [showMore,setShowMore]=useState(false);
+  const [reviewed,setReviewed]=useState(false);
+  const {market,watchlist}=model;
+  const brief=market?.brief;
+  const tracked=new Set(watchlist.map(row=>row.symbol));
+  const research=(market?.rankings?.opportunities||[]).filter(row=>!tracked.has(row.symbol)).slice(0,3)
+    .map(row=>({symbol:row.symbol,score:row.totalScore,reasons:Object.values(row.breakdown)
+      .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
+  const data={watchlistCount:tracked.size,needAttention:[],unchanged:[],pending:[],coverage:[]};
+  for(const symbol of tracked){
+    const row=market?.stocks.find(stock=>stock.symbol===symbol);
+    const evidence=row?.evidence;
+    if(!row?.comparable||market.stale||!evidence?.state){
+      data.pending.push(symbol);
+      data.coverage.push({symbol,reason:'Comparable technical history unavailable'});
+      continue;
+    }
+    if(!evidence.events.some(e=>e.significance!=='low'))data.unchanged.push(symbol);
+    else data.needAttention.push({...evidence,symbol,price:Number(row.close),sector:row.sector,
+      changePct:model.pulse.rows.find(r=>r.symbol===symbol)?.changePct,source:market.source,
+      asOf:market.session,previousAsOf:market.previousSession});
+  }
+  data.comparisonUnavailable=data.pending.length===tracked.size;
+  return <Box sx={{my:2}}>
+    <MarketStrip market={brief}/>
+    {tracked.size?<AttentionSection data={data}/>:<EmptyWatchlist/>}
+    <ResearchSection research={research}/>
+    {tracked.size>0&&<Button variant="outlined" disabled={reviewed} onClick={()=>{
+      track('today_reviewed',{tracked:tracked.size,evaluated:tracked.size-data.pending.length,complete:!data.pending.length});
+      setReviewed(true);
+    }}>{reviewed?'Reviewed':'Mark briefing reviewed'}</Button>}
+    <Button size="small" onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore}
+      endIcon={showMore?<ExpandLess/>:<ExpandMore/>}>More market detail (sectors, setups, scans, what changed)</Button>
+    <Collapse in={showMore} unmountOnExit>
+      <Grid container spacing={2} sx={{mt:1}}>
+        {brief?<><Grid size={{xs:12,md:4}}><MorningBriefCard brief={brief} onRetry={refresh}/></Grid>
+          <Grid size={{xs:12,md:4}}><OpportunitiesCard brief={brief}/></Grid>
+          <Grid size={{xs:12,md:4}}><ScanSummaryCard brief={brief}/></Grid></>:
+          <Grid size={12}><Alert severity="info">A full market brief requires index breadth, volatility and scan history. See the supplied index moves and saved-stock observations above.</Alert></Grid>}
+        <Grid size={12}><WhatChangedCard model={model} load={refresh}/></Grid>
+      </Grid>
+    </Collapse>
+  </Box>;
 }
 
 function AdvancedTools(){

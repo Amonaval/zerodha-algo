@@ -47,3 +47,9 @@ describe('advisory import review',()=>{
     expect(review([{...clean,averagePrice:801.78125}])).toBe('review');
   });
 });
+
+it('requires review of linked positions even when displayed price and quantity match',()=>{
+ for(const change of [{usedQuantity:1},{collateralQuantity:1},{mtfQuantity:1},{discrepancy:true}]){
+   expect(status([{...broker,...change}])).toEqual(['restricted']);
+ }
+});

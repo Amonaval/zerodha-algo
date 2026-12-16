@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useState, useEffect } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -17,13 +18,14 @@ import {
   CircularProgress,
   Autocomplete
 } from '@mui/material';
-import { Search, Refresh } from '@mui/icons-material';
+import Search from '@mui/icons-material/Search';
+import Refresh from '@mui/icons-material/Refresh';
 import apiService from '../../services/api.service';
 import socketService from '../../services/socket.service';
 
 import ScopedStockFilter from './ScopedStockFilter';
 
-function StockFilter({scoped=false}){return scoped?<ScopedStockFilter/>:<LegacyStockFilter/>;}
+function StockFilter(){return <><ScopedStockFilter/><ServerTools><LegacyStockFilter/></ServerTools></>;}
 
 function LegacyStockFilter() {
   const [filters, setFilters] = useState({

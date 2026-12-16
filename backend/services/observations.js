@@ -1,0 +1,100 @@
+'use strict';
+const {SECTOR_MAP,dailyUniverse:universe}=require('../config/sector-mapping');
+const {expectedClose}=require('../utils/today-coverage');
+const {isDemoMode}=require('../config/kite.config');
+const snapshot=require('./snapshot.service');
+const {diffEntry}=require('./today.service');
+const Scanner=require('./scanner.service');
+const scanner=new Scanner(null);
+
+// Only this fixed, public list may be projected from the snapshot store.
+// Never serialize the union of users' watchlists, failures or broker quotes.
+
+function derive(market) {
+  if(!market)return null;
+  const stocks=market.stocks.map(row=>{
+    const sector=SECTOR_MAP[row.symbol]||'Unknown';
+    if(row.evidence)return {...row,sector};
+    const comparison=row.comparable?'Prior comparable close ₹'+row.previousClose+'.':'No comparable prior close.';
+    const {adjustedHistory,...observation}=row;
+    const returnHistory=adjustedHistory&&require('../utils/portfolio-returns').datedReturns(
+      adjustedHistory.map(({date,close})=>({date,close:Number(close)})));
+    return {...observation,sector,evidence:{returnHistory,summary:'Close ₹'+row.close+'. '+comparison,signals:[],events:[]}};
+  });
+  const scans=scanner.getTemplates().map(({id,name,conditions})=>{
+    let evaluated=0;
+    const matches=[];
+    if(!market.stale)for(const row of stocks){
+      const stock={price:Number(row.close),volume:row.volume??undefined};
+      const indicators={...row.evidence.technicals,stochrsi:row.evidence.technicals?.stochRsi,volumeAvg:row.averageVolume20};
+      if(conditions.some(c=>!Number.isFinite(scanner._resolve(c.indicator,stock,indicators))))continue;
+      evaluated++;
+      if(scanner._checkConditions(conditions,stock,indicators))matches.push(row.symbol);
+    }
+    return {id,name,evaluated,matches};
+  });
+  const groups=market.stale?{}:require('./heatmap.service').dailyGroups(stocks);
+  if(market.brief)market.brief=require('./morning-brief.service').dailyBrief(market.brief,stocks,scans,groups);
+  return {...market,stocks,scans,groups,calculationVersion:2,currency:'INR'};
+}
+function dailyBundle(entries, demo) {
+  const latest=entries.map(row=>row.candleDate).sort().at(-1);
+  if(!latest)return null;
+  const current=entries.filter(row=>row.candleDate===latest);
+  const previousSession=current.map(row=>row.prevCandleDate).sort().at(-1);
+  const expectedSession=demo?latest:expectedClose();
+  const stocks=current.map(row=>{
+    const {symbol,price,previousClose,volume,averageVolume20,signals,summary,technicals,
+      keyLevels,state,returnHistory}=row;
+    const comparable=row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0;
+    return {symbol,close:String(price),previousClose:comparable?String(previousClose):null,
+      comparable,volume,averageVolume20,evidence:{signals,summary,technicals,keyLevels,state,
+        generatedAt:row.fetchedAt,returnHistory,events:comparable?diffEntry(row):[]}};
+  });
+  return {synthetic:demo,source:demo?'Synthetic daily candles':'Yahoo Finance daily',
+    session:latest,previousSession,expectedSession,stale:latest!==expectedSession||current.some(row=>row.failed),
+    stocks,indices:[],coverage:{covered:stocks.length,total:universe.length}};
+}
+
+async function daily(demo) {
+  if(demo){
+    const results=await Promise.allSettled(universe.map(symbol=>snapshot._fetchEntry(symbol,true)));
+    const bundle=dailyBundle(results.filter(r=>r.status==='fulfilled').map(r=>r.value),true);
+    if(!bundle)return null;
+    bundle.brief=await require('./morning-brief.service').assembleBrief();
+    bundle.rankings={dataSource:'demo',vix:16.4,opportunities:results.flatMap(r=>r.value?.ranking?[r.value.ranking]:[])
+      .sort((a,b)=>b.totalScore-a.totalScore||a.symbol.localeCompare(b.symbol)).slice(0,10)};
+    return bundle;
+  }
+  // Publishing an operator's live snapshot requires explicit distribution rights.
+  if(process.env.SHARED_DAILY_APPROVED_ACK!=='true')return null;
+  const snap=snapshot.getPublished();
+  return dailyBundle(universe.flatMap(symbol=>{
+    const row=snap?.symbols?.[symbol];
+    return row?.symbol===symbol && row.source==='Yahoo Finance (daily, ~15-min delayed)' &&
+      !snap.invalid?.includes(symbol)?[{...row,failed:snap.failed?.includes(symbol)}]:[];
+  }),false);
+}
+function createObservations(preview,mode=isDemoMode) {
+  let cached;
+  return async function read() {
+    const demo=mode();
+    const key=JSON.stringify([demo,expectedClose(),new Date(Date.now()+19800000).toISOString().slice(0,10)]);
+    if(!cached||key!==cached.key||Date.now()>=cached.until){
+      const entry={key,until:Infinity};
+      cached=entry;
+      entry.pending=(async()=>{
+        try{
+          const supplied=preview?.universe?await preview.universe():null;
+          const data=supplied?.synthetic===demo?supplied:await daily(demo);
+          if(data&&data.synthetic!==demo)return null;
+          return derive(data);
+        }finally{entry.until=Date.now()+15000;}
+      })();
+    }
+    const value=await cached.pending;
+    if(demo!==mode())throw Error('Market mode changed');
+    return value;
+  };
+}
+module.exports={createObservations,derive,dailyBundle};

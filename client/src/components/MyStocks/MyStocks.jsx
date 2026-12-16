@@ -1,18 +1,19 @@
-import ScopedPage from '../Access/ScopedPage';
 import { useState, useEffect } from 'react';
 import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
   TableBody, IconButton, Collapse, CircularProgress,
 } from '@mui/material';
-import { Delete, ExpandMore, ExpandLess } from '@mui/icons-material';
-import axios from 'axios';
+import Delete from '@mui/icons-material/Delete';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import {readScopedResearch,watchEvidence} from '../../services/scopedResearch';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
 import { readAccountWatchlist,writeAccountWatchlist } from '../../services/accountWatchlist';
 import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
-const API = __EQUITYSAAR_API_BASE__;
+
 
 const TREND = {
   uptrend: ['Uptrend', 'success'], above_sma20: ['Above 20-day avg', 'default'],
@@ -30,7 +31,7 @@ function Row({ item, onRemove, busy }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b></TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'unavailable' ? 'No approved observation for this stock.' : item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
       </TableRow>
     );
@@ -46,7 +47,7 @@ function Row({ item, onRemove, busy }) {
           <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
           <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
         </TableCell>
-        <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Cached · refresh failed" : "Symbol unavailable"} />}</TableCell>
+        <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Historical · not current" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
           <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           <IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
@@ -64,7 +65,7 @@ function Row({ item, onRemove, busy }) {
                 </Box>
               ))}
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
-                Source: {item.source}. Based on daily candles; not a buy/sell signal.
+                Source: {item.source}. Daily observations for research only.
               </Typography>
             </Box>
           </Collapse>
@@ -74,22 +75,17 @@ function Row({ item, onRemove, busy }) {
   );
 }
 
-export default function MyStocks({ verified = false,storageReady=false }) {
-  return verified&&!storageReady ? <ScopedPage title="My Stocks" /> : <StocksView verified={verified} />;
-}
-
-function StocksView({verified}) {
+export default function MyStocks() {
   const scope = usePrivateScope();
-  const profile = encodeURIComponent(scope.subject);
-  const query = usePrivateQuery('watchlist', {}, async ({ signal,subject,mode }) => verified ? readAccountWatchlist(subject,signal,mode) :
-    (await axios.get(`${API}/profiles/${profile}/watchlist`, { signal, timeout: 20000 })).data);
-  const data = query.data ?? null;
+  const research=usePrivateQuery('research-observations',{},readScopedResearch);
+  const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
+  const data=query.data?{...query.data,items:query.data.items.map(row=>watchEvidence(research.data,row))}:null;
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const error = writeError || (query.error && (query.error.response?.data?.error || 'Could not load your stocks'));
 
-  useEffect(() => { if(!verified)track('my_stocks_opened'); }, [verified]);
+  useEffect(() => { track('my_stocks_opened'); }, []);
   const reportWriteError=async(err,fallback)=>{
     if(err.message==='saved_refresh_failed'){
       setError('Change saved, but the watchlist could not be refreshed. Retry before editing again.');
@@ -105,10 +101,10 @@ function StocksView({verified}) {
     if (!input.trim() || busy) return;
     setBusy(true); setError(null);
     try {
-      const next = verified ? await writeAccountWatchlist(scope,'add',{symbol:input.trim().toUpperCase()}) : (await axios.post(`${API}/profiles/${profile}/watchlist`, { symbol: input })).data;
+      const next=await writeAccountWatchlist(scope,'add',{symbol:input.trim().toUpperCase()});
       if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief','research-observations'])) {
-        setInput(''); if(!verified)track('stocks_added', { symbol: input.toUpperCase() });
-        if (!verified && next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
+        setInput(''); track('stocks_added', { symbol: input.toUpperCase() });
+        if (next.symbols?.length >= 5) track('watchlist_ready', { count: next.symbols.length });
       }
     } catch (err) { await reportWriteError(err,'Could not add that stock'); }
     finally { setBusy(false); }
@@ -118,8 +114,8 @@ function StocksView({verified}) {
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const next = verified ? await writeAccountWatchlist(scope,'remove',{symbol,revision:data.items.find(row=>row.symbol===symbol)?.revision}) : (await axios.delete(`${API}/profiles/${profile}/watchlist/${encodeURIComponent(symbol)}`)).data;
-      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief','research-observations']) && !verified) track('stocks_removed', { symbol });
+      const next=await writeAccountWatchlist(scope,'remove',{symbol,revision:data.items.find(row=>row.symbol===symbol)?.revision});
+      if (await confirmPrivateWrite(scope, 'watchlist', {}, next, ['today', 'morning-brief','research-observations'])) track('stocks_removed', { symbol });
     } catch (err) { await reportWriteError(err,'Could not remove that stock'); }
     finally { setBusy(false); }
   };
@@ -131,7 +127,7 @@ function StocksView({verified}) {
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
           onChange={(e) => setInput(e.target.value.toUpperCase())} slotProps={{ htmlInput: { maxLength: 20 } }} />
-        <Button type="submit" variant="contained" disabled={busy || !input.trim() || (verified&&(!data||query.isError)) || (data && data.symbols.length >= data.cap)}>
+        <Button type="submit" variant="contained" disabled={busy || !input.trim() || (!data||query.isError) || (data && data.symbols.length >= data.cap)}>
           {busy ? <CircularProgress size={20} /> : 'Add'}
         </Button>
       </Box>
@@ -143,6 +139,7 @@ function StocksView({verified}) {
         <StatePanel title="Build your watchlist" detail="Add the NSE symbols you already own or follow. For example, INFY, DIXON or CDSL." />
       )}
 
+      {research.data?.market&&<Typography variant="caption">{research.data.market.source} · {research.data.market.session} · {research.data.market.stale?'Historical':'Daily close'}</Typography>}
       {data && data.symbols.length > 0 && (
         <FinancialTable>
           <Table size="small">

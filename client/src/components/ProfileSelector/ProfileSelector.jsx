@@ -12,11 +12,9 @@ import {
   Alert,
   CircularProgress
 } from '@mui/material';
-import {
-  Person,
-  Refresh,
-  CheckCircle
-} from '@mui/icons-material';
+import Person from '@mui/icons-material/Person';
+import Refresh from '@mui/icons-material/Refresh';
+import CheckCircle from '@mui/icons-material/CheckCircle';
 import axios from 'axios';
 
 const API_BASE_URL = __EQUITYSAAR_API_ORIGIN__;

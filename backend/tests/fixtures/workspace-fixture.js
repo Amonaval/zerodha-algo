@@ -5,6 +5,7 @@ const { fail, MAX_HOLDINGS, MAX_WATCHLIST } = require('../../workspace/contract'
 const users = [
   { id: '11111111-1111-4111-8111-111111111111', email: 'alice@example.invalid', token: 'alice.fixture.token' },
   { id: '22222222-2222-4222-8222-222222222222', email: 'bob@example.invalid', token: 'bob.fixture.token' },
+  ...['carol','dave','eve'].map((name,i)=>({id:String(i+3).repeat(8)+'-3333-4333-8333-333333333333',email:name+'@example.invalid',token:name+'.fixture.token'})),
 ];
 function createWorkspaceFixture() {
   const state = new Map();

@@ -346,7 +346,7 @@ class ProfileService {
    * Get watchlists
    */
   async getWatchlists(name) {
-    const watchlistsPath = path.join(this.profilesDir, name, 'watchlists.json');
+    const watchlistsPath = require('../utils/profile-paths').watchlistFile(name);
     const data = await fs.readFile(watchlistsPath, 'utf8');
     return JSON.parse(data);
   }
@@ -355,7 +355,7 @@ class ProfileService {
    * Save watchlists
    */
   async saveWatchlists(name, watchlists) {
-    const watchlistsPath = path.join(this.profilesDir, name, 'watchlists.json');
+    const watchlistsPath = require('../utils/profile-paths').watchlistFile(name,true);
     await fs.writeFile(watchlistsPath, JSON.stringify(watchlists, null, 2));
   }
 

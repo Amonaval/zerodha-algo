@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { refreshIdentity } from './lifecycle';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Container, CssBaseline, ThemeProvider } from '@mui/material';
 import { accountApi } from '../account/api';
 import Account from '../account/Account';
@@ -44,83 +46,83 @@ function accountSignedOut() {
 function returnToLocal() {
   stopLegacy();
   allowLocalEntry();
-  window.location.assign('/');
+  refreshIdentity('/');
 }
 export async function signOutAccount() {
-  stopLegacy();
   const result = await accountApi.signOut();
   if (!result.signedOut) throw new Error('sign out failed');
   accountSignedOut();
-  window.location.replace('/account');
+  refreshIdentity('/account');
 }
 
 // The identity gate is above the original app shell. No legacy API, socket,
 // query cache or component mounts during verification or account entry.
 export default function CommonIdentity({ renderApp }) {
   const [identity, setIdentity] = useState({ kind: 'checking' });
-  const enterAccount = useCallback(async () => {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const generation = useRef(0);
+  const check = useCallback(async (path, requireAccount = false) => {
+    const current = ++generation.current;
     stopLegacy();
-    // Recheck the HttpOnly cookie via the server before mounting any shell.
+    setIdentity({ kind: 'checking' });
     const result = await resolveIdentity();
-    if (result.kind !== 'verified') {
-      if (!hasAccountMarker()) markAccountTransition();
-      setIdentity({ kind: 'entry' });
-      throw new Error('Session could not be restored');
+    if (generation.current !== current) return;
+    try {
+      if (result.kind === 'verified') {
+        await recordVerifiedSession(result.sessionKey, () => generation.current === current);
+      } else if (requireAccount || result.kind === 'entry') {
+        if (!hasAccountMarker()) markAccountTransition();
+        result.kind = 'entry';
+      }
+    } catch {
+      if (generation.current === current) setIdentity({ kind: 'unavailable' });
+      return;
     }
-    await recordVerifiedSession(result.sessionKey);
-    // The parent owns entry/navigation. BrowserRouter is mounted only after
-    // the original Today URL and verified state have both been established.
-    window.history.replaceState(null, '', '/');
+    if (generation.current !== current) return;
+    if (path && (!requireAccount || result.kind === 'verified')) navigate(path, { replace: true });
     setIdentity(result);
-  }, []);
+  }, [navigate]);
+  // Router navigation changes the navigate function. A route change alone
+  // must never restart a session or discard a pending form.
+  const latest = useRef(check);
+  useEffect(() => { latest.current = check; }, [check]);
+  const enterAccount = useCallback(() => latest.current('/', true), []);
   useEffect(() => {
-    let active = true;
-    resolveIdentity().then(async result => {
-      if (!active) return;
-      if (result.kind === 'verified' || result.kind === 'entry') {
-        stopLegacy();
-        try {
-          if (result.kind === 'verified') await recordVerifiedSession(result.sessionKey);
-          else if (!hasAccountMarker()) markAccountTransition();
-        } catch {
-          if (active) setIdentity({ kind: 'unavailable' });
-          return;
-        }
-      }
-      if (active) setIdentity(result);
-    });
+    const lifetime = generation;
+    const recheck = event => { void latest.current(event?.detail); };
     const changed = event => {
-      if (event.key === null || event.key === IDENTITY_MARKER || event.key === BROWSER_SELECTION) {
-        stopLegacy();
-        window.location.reload();
-      }
+      if (event.key === null || [IDENTITY_MARKER, BROWSER_SELECTION, 'activeProfile',
+        'profileToken', 'signedOut', 'demoMode'].includes(event.key)) recheck();
     };
-    const restored = event => { if (event.persisted) { stopLegacy(); window.location.reload(); } };
+    const restored = event => { if (event.persisted) recheck(); };
+    window.addEventListener('equitysaar:identity', recheck);
     window.addEventListener('storage', changed);
     window.addEventListener('pageshow', restored);
+    recheck();
     return () => {
-      active = false;
+      lifetime.current++;
+      window.removeEventListener('equitysaar:identity', recheck);
       window.removeEventListener('storage', changed);
       window.removeEventListener('pageshow', restored);
     };
   }, []);
   useEffect(() => {
     if (identity.kind !== 'verified') return;
-    const recheck = () => { stopLegacy(); window.location.reload(); };
+    const recheck = () => refreshIdentity();
     const timer = setTimeout(recheck, Math.max(0, identity.expiresAt - Date.now()));
-    // Re-verify on focus without trusting a cached identity from an earlier tab.
     const focus = () => { if (document.visibilityState === 'visible') recheck(); };
     document.addEventListener('visibilitychange', focus);
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', focus); };
   }, [identity]);
   // Recovery remains an entry route even without an ordinary session.
-  if (window.location.pathname.replace(/\/$/, '') === '/account/reset-password') return <ThemeProvider theme={createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark')}><CssBaseline /><Container maxWidth="sm" sx={{pt:4}}><ResetPassword /></Container></ThemeProvider>;
+  if (identity.kind !== 'checking' && pathname.replace(/\/$/, '') === '/account/reset-password') return <ThemeProvider theme={createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark')}><CssBaseline /><Container maxWidth="sm" sx={{pt:4}}><ResetPassword /></Container></ThemeProvider>;
   if (identity.kind === 'verified') return renderApp(identity);
-  if (['local','browser'].includes(identity.kind) && window.location.pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
+  if (['local','browser'].includes(identity.kind) && pathname.replace(/\/$/, '') !== '/account') return renderApp(identity);
   const theme = createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');
   return <ThemeProvider theme={theme}><CssBaseline /><Container maxWidth="md" sx={{ pt: 4, pb: 4 }}>
     {identity.kind === 'checking' ? <StatePanel kind="loading" title="Checking access…" /> :
-      identity.kind === 'unavailable' ? <Alert severity="warning" action={<Button onClick={() => window.location.reload()}>Retry</Button>}>Identity could not be verified. No private data has been loaded.</Alert> :
+      identity.kind === 'unavailable' ? <Alert severity="warning" action={<Button onClick={() => refreshIdentity()}>Retry</Button>}>Identity could not be verified. No private data has been loaded.</Alert> :
         <Box>
           <Button onClick={returnToLocal} sx={{ mb: 2 }}>Back to guest or local profile access</Button>
           <Account inline onVerified={enterAccount} onSignedOut={accountSignedOut} />

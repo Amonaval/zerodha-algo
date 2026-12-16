@@ -1,3 +1,4 @@
+import {sessionSignal} from '../services/lifecycle';
 import {selectedBrowserProfile,readBrowserProfile} from './browserWorkspace';
 import {ensureCurrent} from './privateQuery';
 const disabled={available:false,synthetic:false,state:'approval_required',reason:'guest_disabled'};
@@ -6,7 +7,7 @@ async function call(profile,action,signal){
   const status=action==='status';
   const response=await fetch('/api/account/guest-broker/'+action,{method:status?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
     headers:{'x-browser-profile':profile,...(status?{}:{'Content-Type':'application/json'})},
-    ...(status?{}:{body:'{}'}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
+    ...(status?{}:{body:'{}'}),signal: sessionSignal(AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(10000)]))});
   if(selectedBrowserProfile()!==profile)throw Error('workspace_session_changed');
   if(!response.ok){
     if(status&&response.status===404)return disabled;

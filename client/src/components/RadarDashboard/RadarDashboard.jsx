@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -18,7 +19,9 @@ import {
   CardContent,
   Tooltip, Alert, TextField, Stack
 } from '@mui/material';
-import { TrendingUp, Radar as RadarIcon, Settings } from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import RadarIcon from '@mui/icons-material/Radar';
+import Settings from '@mui/icons-material/Settings';
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
@@ -63,7 +66,7 @@ function ScopedRadar(){
     </Paper>}
   </Box>;
 }
-export default function RadarDashboard({scoped=false}){return scoped?<ScopedRadar/>:<LegacyRadar/>;}
+export default function RadarDashboard(){return <><ScopedRadar/><ServerTools><LegacyRadar/></ServerTools></>;}
 
 function LegacyRadar() {
   const [radarStocks, setRadarStocks] = useState([]);

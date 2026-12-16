@@ -10,6 +10,8 @@ export default defineConfig({
     trace: 'off', screenshot: 'off', video: 'off', serviceWorkers: 'block' },
   webServer: [{ command: 'node ../scripts/browser-fixture.mjs',
     url: 'http://127.0.0.1:5189/health', reuseExistingServer: false, timeout: 60_000 },
+  { command: 'node ../scripts/browser-fixture.mjs --canonical',
+    url: 'http://127.0.0.1:5192/health', reuseExistingServer: false, timeout: 60_000 },
   { command: 'node ../scripts/account-browser-fixture.cjs', url: 'http://127.0.0.1:5190/api/account/config',
     reuseExistingServer: false, timeout: 60_000 },
   { command: 'node ../scripts/workspace-browser-fixture.cjs', url: 'http://127.0.0.1:5191/api/account/config',

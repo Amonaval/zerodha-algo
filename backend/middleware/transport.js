@@ -69,6 +69,17 @@ function createSockets(server, env = process.env) {
   });
 }
 
+// The legacy feed has exactly one operator entitlement. A browser account
+// cookie or a second profile can never inherit that entitlement.
+function authorizeTicker(socket,next){
+  const {profile,token}=socket.handshake.auth||{};
+  if(hasAccountCookie(socket.request)||!profile||profile!==process.env.OWNER_PROFILE||
+    !require('./profile-auth').verify(profile,token)||
+    (!require('../config/kite.config').isDemoMode()&&process.env.ENABLE_LEGACY_BROKER!=='true'))
+    return next(Error('Ticker access denied'));
+  next();
+}
+
 const subscriptionLimit = 3000;
 function bindTicker(socket, ticker) {
   const subscribed = new Set();
@@ -89,4 +100,4 @@ function bindTicker(socket, ticker) {
   socket.on('disconnect', () => ticker.removeClient(socket.id));
 }
 
-module.exports = { configureHttp, handleError, createSockets, bindTicker };
+module.exports = { configureHttp, handleError, createSockets, bindTicker, authorizeTicker };

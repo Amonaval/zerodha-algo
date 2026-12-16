@@ -19,16 +19,14 @@ import {
   ListItemText,
   ListItemIcon
 } from '@mui/material';
-import {
-  Telegram,
-  Save,
-  HelpOutlineOutlined,
-  CheckCircle,
-  Send,
-  Notifications,
-  ExpandMore,
-  ExpandLess
-} from '@mui/icons-material';
+import Telegram from '@mui/icons-material/Telegram';
+import Save from '@mui/icons-material/Save';
+import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Send from '@mui/icons-material/Send';
+import Notifications from '@mui/icons-material/Notifications';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
 import axios from 'axios';
 
 const API_BASE_URL = __EQUITYSAAR_API_ORIGIN__;

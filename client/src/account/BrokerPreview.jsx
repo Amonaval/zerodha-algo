@@ -59,7 +59,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
         const allowed=status.synthetic?url.origin===window.location.origin&&url.pathname===(guest?'/account/guest-broker/callback':'/account/broker-preview/callback'):url.origin==='https://kite.zerodha.com'&&url.pathname==='/connect/login';
         if(!allowed||url.username||url.password)throw new Error('invalid redirect');
         window.location.assign(url.href);
-      })}>{status.synthetic?'Connect demo broker':'Connect Zerodha'}</Button>:<Stack direction="row" flexWrap="wrap" gap={1}>
+      })}>{status.synthetic?'Connect demo broker':'Connect Zerodha'}</Button>:<Stack direction="row" sx={{flexWrap:'wrap',gap:1}}>
         <Button variant="outlined" disabled={disabled||busy} onClick={()=>void run('holdings',result=>{if(result.synthetic!==status.synthetic||!Array.isArray(result.holdings))throw new Error('invalid result');setHoldings(result.holdings);})}>{status.synthetic?'Preview demo holdings':'Preview Zerodha holdings'}</Button>
         <Button disabled={disabled||busy} onClick={()=>void run('disconnect',result=>{onStatusChange(result);setHoldings(null);})}>{status.synthetic?'Disconnect demo broker':'Disconnect Zerodha'}</Button>
       </Stack>}

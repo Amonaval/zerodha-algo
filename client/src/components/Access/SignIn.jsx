@@ -1,3 +1,5 @@
+import {refreshIdentity} from '../../services/lifecycle';
+import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography, Alert } from '@mui/material';
@@ -29,7 +31,7 @@ export default function SignIn({ onDone, inline = false }) {
     try {
       const { data } = await axios.post(`${BASE}/access/guest`);
       setActiveProfile(data.data.name, data.data.token);
-      onDone ? onDone(data.data) : window.location.assign('/');
+      onDone ? onDone(data.data) : refreshIdentity('/');
     } catch (err) { setError(err.response?.data?.message || 'Could not reach the server.'); }
     setBusy(false);
   };
@@ -40,7 +42,7 @@ export default function SignIn({ onDone, inline = false }) {
     try {
       const { data } = await axios.post(`${BASE}/access/signup`, { name, inviteCode: code, sampleWatchlist: sample });
       setActiveProfile(data.data.name, data.data.token);
-      onDone ? onDone(data.data) : window.location.assign('/');
+      onDone ? onDone(data.data) : refreshIdentity('/');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not reach the server.');
     }
@@ -67,7 +69,7 @@ export default function SignIn({ onDone, inline = false }) {
         <Button variant="outlined" onClick={guest} disabled={busy}>Just let me explore (guest, no sign-up)</Button>
       )}
       {!inline&&<Button onClick={()=>setBrowser(v=>!v)}>{browser?'Hide browser profiles':'Use browser profiles'}</Button>}
-      {!inline&&<Button href="/account" variant="text" disabled={busy}>Sign in or create a verified account</Button>}
+      {!inline&&<Button component={Link} to="/account" variant="text" disabled={busy}>Sign in or create a verified account</Button>}
       <Typography variant="caption" sx={{ color: "text.secondary" }}>
         Market intelligence for research. Not investment advice. No real money is traded.
       </Typography>

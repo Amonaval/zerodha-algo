@@ -6,8 +6,8 @@ import { clearPrivateScope, createPrivateScope, privateReadOptions } from './pri
 const ScopeContext = createContext(null);
 
 // The parent keys this provider by subject and confirmed mode. No persisted cache.
-export function PrivateQueryProvider({ subject, mode, children }) {
-  const [scope] = useState(() => createPrivateScope(subject, mode));
+export function PrivateQueryProvider({ subject, mode, operator=false, children }) {
+  const [scope] = useState(() => ({...createPrivateScope(subject, mode),operator}));
   useEffect(() => {
     const unsubscribe = subscribeSessionInvalidation(() => clearPrivateScope(scope));
     return () => {

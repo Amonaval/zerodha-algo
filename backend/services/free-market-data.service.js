@@ -15,8 +15,9 @@ const axios = require('axios');
 const logger = require('../utils/logger');
 
 const BASE_URL = 'https://query2.finance.yahoo.com/v8/finance/chart';
-const FALLBACK_URL = 'https://query1.finance.yahoo.com/v8/finance/chart';
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const {DailyCache} = require('./daily-cache');
+const {expectedClose} = require('../utils/today-coverage');
+const {captureDataMode, assertDataMode} = require('../utils/data-mode');
 
 const SYMBOL_MAP = [
   { key: 'nifty',    symbol: '^NSEI',      label: 'NIFTY 50' },
@@ -34,74 +35,55 @@ const SYMBOL_MAP = [
 
 class FreeMarketDataService {
   constructor() {
-    this._cache = null;
-    this._cacheTime = 0;
+    this.indices = new DailyCache({limit:SYMBOL_MAP.length,budget:20});
   }
 
   async _fetchOne(symbol) {
-    const encoded = encodeURIComponent(symbol);
-    const url = `${BASE_URL}/${encoded}?interval=1d&range=1d`;
-    try {
-      const res = await axios.get(url, {
-        timeout: 8000,
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      });
-      const meta = res.data?.chart?.result?.[0]?.meta;
-      if (!meta) throw new Error('no meta in response');
-      const prevClose = meta.chartPreviousClose ?? meta.previousClose ?? meta.regularMarketPrice;
-      return {
-        price: meta.regularMarketPrice,
-        changePct: meta.regularMarketChangePercent ??
-          ((meta.regularMarketPrice - prevClose) / prevClose * 100),
-        change: meta.regularMarketPrice - prevClose,
-        prevClose,
-      };
-    } catch (err) {
-      // Try fallback subdomain
-      const fbUrl = `${FALLBACK_URL}/${encoded}?interval=1d&range=1d`;
-      const res = await axios.get(fbUrl, {
-        timeout: 8000,
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      });
-      const meta = res.data?.chart?.result?.[0]?.meta;
-      if (!meta) throw new Error(`no data for ${symbol}`);
-      const prevClose = meta.chartPreviousClose ?? meta.regularMarketPrice;
-      return {
-        price: meta.regularMarketPrice,
-        changePct: meta.regularMarketChangePercent ??
-          ((meta.regularMarketPrice - prevClose) / prevClose * 100),
-        change: meta.regularMarketPrice - prevClose,
-        prevClose,
-      };
-    }
+    const url = BASE_URL+'/'+encodeURIComponent(symbol)+'?interval=1d&range=1d';
+    const res = await axios.get(url,{timeout:8000,headers:{'User-Agent':'Mozilla/5.0'}});
+    const meta = res.data?.chart?.result?.[0]?.meta;
+    const price = meta?.regularMarketPrice;
+    const prevClose = meta?.chartPreviousClose ?? meta?.previousClose;
+    const time = meta?.regularMarketTime;
+    if(![price,prevClose,time].every(v=>Number.isFinite(v)&&v>0))throw Error('Invalid index observation');
+    return {price,prevClose,change:price-prevClose,changePct:(price-prevClose)/prevClose*100,
+      session:new Date(time*1000+19800000).toISOString().slice(0,10),asOf:new Date(time*1000).toISOString()};
   }
 
-  async getMarketData() {
-    if (!this._inflight) this._inflight = this._getMarketData().finally(() => { this._inflight = null; });
+  getMarketData() {
+    const mode=captureDataMode();
+    if(mode.demo)return Promise.reject(Error('Live indices unavailable in demo'));
+    if(!this._inflight)this._inflight=this._getMarketData().then(data=>{
+      assertDataMode(mode);
+      return data;
+    }).finally(()=>{this._inflight=null;});
     return this._inflight;
   }
 
   async _getMarketData() {
-    const now = Date.now();
-    if (this._cache && (now - this._cacheTime) < CACHE_TTL_MS) {
-      return this._cache;
-    }
-
-    const results = await Promise.allSettled(
-      SYMBOL_MAP.map(({ symbol }) => this._fetchOne(symbol))
-    );
-
-    const raw = {};
-    SYMBOL_MAP.forEach(({ key }, i) => {
-      raw[key] = results[i].status === 'fulfilled' ? results[i].value : null;
-      if (results[i].status === 'rejected') {
-        logger.warn(`FreeMarketData: failed to fetch ${key} — ${results[i].reason?.message}`);
+    const mode=captureDataMode();
+    const session=expectedClose();
+    const queue=SYMBOL_MAP.slice();
+    const raw={},lastGood={};
+    const worker=async()=>{
+      while(queue.length){
+        assertDataMode(mode);
+        const {symbol,key}=queue.shift();
+        try{
+          const row=await this.indices.read({symbol:key.toUpperCase(),session,demo:false,dataset:'indices'},
+            ()=>this._fetchOne(symbol));
+          if(row.session<session)lastGood[key]=row;
+          else raw[key]=row;
+        }catch(error){
+          if(error.stale)lastGood[key]=error.lastGood;
+        }
       }
-    });
+    };
+    await Promise.all(Array.from({length:4},worker));
 
     // Build sector list sorted by change %
     const sectors = SYMBOL_MAP
-      .filter(s => s.isSector && raw[s.key] !== null)
+      .filter(s => s.isSector && raw[s.key])
       .map(s => ({ sector: s.label, changePct: raw[s.key].changePct }))
       .sort((a, b) => b.changePct - a.changePct);
 
@@ -115,7 +97,9 @@ class FreeMarketDataService {
     }
 
     const data = {
-      fetchedAt: new Date().toISOString(),
+      fetchedAt:Object.values(raw).map(row=>row.asOf).sort().at(-1)??null,
+      expectedSession:session, coverage:{covered:Object.keys(raw).length,total:SYMBOL_MAP.length},
+      stale:!Object.keys(raw).length, lastGood,
       source: 'Yahoo Finance (15-min delayed)',
       nifty: raw.nifty,
       bankNifty: raw.bankNifty,
@@ -123,8 +107,6 @@ class FreeMarketDataService {
       sectors,
     };
 
-    this._cache = data;
-    this._cacheTime = now;
     logger.info(`FreeMarketData: fetched — NIFTY ${raw.nifty?.changePct?.toFixed(2)}% | VIX ${raw.vix?.price?.toFixed(2)}`);
     return data;
   }
@@ -134,7 +116,12 @@ class FreeMarketDataService {
    * Throws an error with `.notFound = true` when Yahoo says the symbol doesn't exist.
    * Returns [{ date, open, high, low, close, volume }] oldest → newest.
    */
-  async getDailyCandles(nseSymbol) {
+  getDailyCandles(symbol) {
+    return require('./daily-cache').dailyCache.read({symbol,session:expectedClose(),demo:false},
+      ()=>this._loadCandles(symbol));
+  }
+
+  async _loadCandles(nseSymbol) {
     const path = `${encodeURIComponent(nseSymbol + '.NS')}?interval=1d&range=6mo`;
     let res;
     try {
@@ -143,25 +130,25 @@ class FreeMarketDataService {
       if (err.response?.status === 404) {
         const e = new Error(`${nseSymbol} not found`); e.notFound = true; throw e;
       }
-      res = await axios.get(`${FALLBACK_URL}/${path}`, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+      throw err;
     }
     const r = res.data?.chart?.result?.[0];
     const q = r?.indicators?.quote?.[0];
     if (!r?.timestamp || !q) throw new Error(`no candles for ${nseSymbol}`);
     const out = [];
     r.timestamp.forEach((t, i) => {
-      if (q.close[i] == null || q.volume[i] == null) return;
+      if (![q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i]].every(v=>Number.isFinite(v)&&v>0) ||
+          !Number.isSafeInteger(q.volume?.[i]) || q.volume[i]<0 || (i && t<=r.timestamp[i-1])) throw Error('Invalid candle');
       out.push({
-        date: new Date(t * 1000).toISOString().slice(0, 10),
-        open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i], volume: q.volume[i],
+        date: new Date(t * 1000+19800000).toISOString().slice(0, 10),
+        open: q.open[i], high: q.high[i], low: q.low[i], close: Number(q.close[i].toFixed(4)), volume: q.volume[i],
       });
     });
     return out;
   }
 
   invalidateCache() {
-    this._cache = null;
-    this._cacheTime = 0;
+    this.indices.entries.clear();
   }
 }
 

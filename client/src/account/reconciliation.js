@@ -33,6 +33,8 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     else if (counts.get(row.exchange + ':' + row.symbol) !== 1) status = 'duplicate';
     else if (quantity === null || t1 === null || cost === null || quantity === '0.0000') status = 'incomplete';
     else if (t1 !== '0.0000') status = 'pending';
+    else if (existing && (row.discrepancy===true ||
+      [row.usedQuantity,row.collateralQuantity,row.mtfQuantity].some(value=>value!=null&&value!==0))) status='restricted';
     else if (!existing) status = 'broker_only';
     else if (quantity === decimalKey(existing.quantity) && cost === decimalKey(existing.avgPrice)) status = 'matching';
     else status = 'different';

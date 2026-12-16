@@ -20,11 +20,10 @@ import {
   ListItem,
   ListItemText
 } from '@mui/material';
-import {
-  LibraryBooks,
-  ExpandMore,
-  CheckCircle,
-  Info} from '@mui/icons-material';
+import LibraryBooks from '@mui/icons-material/LibraryBooks';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Info from '@mui/icons-material/Info';
 import axios from 'axios';
 
 const API_BASE_URL = __EQUITYSAAR_API_ORIGIN__;

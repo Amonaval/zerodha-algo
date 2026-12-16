@@ -48,3 +48,14 @@ test('sector index coverage is shared, exact, and excludes stale or invalid comp
  expect(()=>sectorObservations({...data,sectors:[sectors[0],sectors[0]]})).toThrow();
  expect(()=>sectorObservations({...data,sectors:[{...sectors[0],symbol:'INFY'}]})).toThrow();
 });
+
+test('supplied stock discovery stays separate from private counts and reports missing indicators',()=>{
+ const universe=market.stocks.map(row=>row.symbol==='UNOWNED'?{...row,evidence:{technicals:{rsi:64}}}:row);
+ const model={...scopedResearchModel({holdings,watchlist,market}),universe};
+ const form={all:true,symbol:'',priceMin:'',priceMax:'',volumeMin:'',rsiMin:'60'};
+ const result=filterObservedStocks(model,form);
+ expect(result.evaluated).toBe(1);
+ expect(result.rows[0]).toMatchObject({symbol:'UNOWNED',discovery:true,changePct:50});
+ expect(model.brief.uniqueCount).toBe(3);
+ expect(()=>filterObservedStocks(model,{...form,rsiMax:'30'})).toThrow();
+});

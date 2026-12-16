@@ -13,7 +13,8 @@ const { isDemoMode } = require('../config/kite.config');
 const freeMarketData = require('./free-market-data.service');
 const mockService = require('./mock.service');
 const evidenceService = require('./evidence.service');
-const { holdingsFile } = require('../utils/profile-paths');
+const {dailyUniverse}=require('../config/sector-mapping');
+const { holdingsFile,watchlistFile } = require('../utils/profile-paths');
 const { computeMarketState } = require('../utils/market-state');
 const { datedReturns } = require('../utils/portfolio-returns');
 
@@ -26,7 +27,9 @@ const CONCURRENCY = 4;
 const MIN_CANDLES = 30;
 
 const istDate = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const {captureDataMode,assertDataMode}=require('../utils/data-mode');
+const {dailyCache}=require('./daily-cache');
+const {expectedClose}=require('../utils/today-coverage');
 
 function writeAtomic(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -44,7 +47,7 @@ class SnapshotService {
     if (!fs.existsSync(PROFILES_DIR)) return [];
     for (const name of fs.readdirSync(PROFILES_DIR)) {
       try {
-        const wl = JSON.parse(fs.readFileSync(path.join(PROFILES_DIR, name, 'watchlists.json'), 'utf8'));
+        const wl = JSON.parse(fs.readFileSync(watchlistFile(name), 'utf8'));
         (wl.default || []).forEach(s => out.add(s));
       } catch (_) { /* profile without a watchlist */ }
       try {
@@ -64,19 +67,24 @@ class SnapshotService {
     catch (err) { logger.warn(`[Snapshot] unreadable ${files[files.length - 1]}: ${err.message}`); return null; }
   }
 
-  async _fetchEntry(symbol, demo) {
+  getPublished() {
+    try { return JSON.parse(fs.readFileSync(path.join(snapDir(false),'published.json'),'utf8')); }
+    catch { return null; }
+  }
+
+  _fetchEntry(symbol, demo) {
+    return dailyCache.read({symbol,session:demo?istDate():expectedClose(),demo,dataset:'evidence'},
+      ()=>this._deriveEntry(symbol,demo));
+  }
+
+  async _deriveEntry(symbol, demo) {
     let candles;
     let source;
     if (demo) {
       candles = mockService.getHistoricalOHLCV(symbol, 180);
       source = 'demo';
     } else {
-      let lastErr;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try { candles = await freeMarketData.getDailyCandles(symbol); break; }
-        catch (err) { if (err.notFound) throw err; lastErr = err; await sleep(500 * 2 ** attempt); }
-      }
-      if (!candles) throw lastErr;
+      candles = await freeMarketData.getDailyCandles(symbol);
       source = 'Yahoo Finance (daily, ~15-min delayed)';
       // Yahoo returns today's still-forming candle during the session. Daily "state" must be built on
       // completed closes only, so drop it until ~16:00 IST (close 15:30 + feed delay).
@@ -94,7 +102,11 @@ class SnapshotService {
     const prevEv = evidenceService._computeEvidence(symbol, symbol, history.slice(0, -1), ohlc.slice(0, -1), 'snapshot', { noVwap: true });
     return {
       symbol,
-      price: ev.price,
+      ...(demo?{ranking:require('./opportunity.service')._scoreSymbol(symbol,history,16.4,0.6)}:{}),
+      price: last.close,
+      previousClose: prev.close,
+      volume: last.volume,
+      averageVolume20: Math.round(candles.slice(-21,-1).reduce((sum,row)=>sum+row.volume,0)/20),
       changePct: parseFloat(((last.close - prev.close) / prev.close * 100).toFixed(2)),
       candleDate: last.date,
       fetchedAt: new Date().toISOString(),
@@ -117,28 +129,37 @@ class SnapshotService {
    * previous entry. Returns the written snapshot.
    */
   refresh(symbols) {
-    const demo = isDemoMode();
+    const mode=captureDataMode();
+    const demo=mode.demo;
     const targets = symbols ? [...new Set(symbols)].sort() : null;
-    const key = JSON.stringify([demo, targets]);
+    const key = JSON.stringify([demo,mode.generation,targets]);
     if (this._running.has(key)) return this._running.get(key);
+    if(this._running.size>=32||targets?.length>500)return Promise.reject(Error('Snapshot capacity reached'));
     const p = this._queue.run(demo ? 'demo' : 'live', async () => {
       // Capture the data mode for the whole operation; never write into the other mode's directory.
-      if (demo !== isDemoMode()) throw new Error('Snapshot mode changed before refresh');
-      return this._refresh(targets, demo);
+      assertDataMode(mode);
+      return this._refresh(targets, demo, mode);
     }).finally(() => this._running.delete(key));
     this._running.set(key, p);
     return p;
   }
 
-  async _refresh(symbols, demo) {
-    const targets = [...new Set(symbols || this.getAllWatchlistSymbols())].filter(s => typeof s === 'string' && /^[A-Z0-9&-]{1,20}$/.test(s));
-    const prev = this.getLatest(demo);
-    const entries = { ...(prev?.symbols || {}) };
-    const failed = new Set(prev?.failed || []);
-    const invalid = new Set(prev?.invalid || []);
-    const queue = [...targets];
+  async _refresh(symbols, demo, mode=captureDataMode()) {
+    const publish=!symbols&&!demo&&process.env.SHARED_DAILY_APPROVED_ACK==='true';
+    const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...this.getAllWatchlistSymbols()])]
+      .filter(s=>typeof s==='string'&&/^[A-Z0-9&-]{1,20}$/.test(s)).slice(0,500);
+    const prev=this.getLatest(demo);
+    const entries={...(prev?.symbols || {})};
+    const failed=new Set(prev?.failed || []);
+    const invalid=new Set(prev?.invalid || []);
+    const wanted=new Set([...targets,...(symbols?Object.keys(entries):[])].slice(0,500));
+    for(const key of Object.keys(entries))if(!wanted.has(key))delete entries[key];
+    for(const set of [failed,invalid])for(const key of set)if(!wanted.has(key))set.delete(key);
+    // A partial refresh resumes with the oldest outstanding symbols.
+    const queue=targets.sort((a,b)=>Number(failed.has(b))-Number(failed.has(a)));
     const worker = async () => {
       while (queue.length) {
+        assertDataMode(mode);
         const sym = queue.shift();
         try {
           entries[sym] = await this._fetchEntry(sym, demo);
@@ -151,14 +172,21 @@ class SnapshotService {
       }
     };
     await Promise.all(Array.from({length: Math.min(CONCURRENCY,targets.length)},worker));
-    if (!symbols) {
-      const wanted = new Set(targets);
-      Object.keys(entries).forEach(s=>{if(!wanted.has(s))delete entries[s];});
-      for (const set of [failed,invalid]) for (const sym of set) if(!wanted.has(sym))set.delete(sym);
-    }
+    assertDataMode(mode);
     const snap = {date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
     const dir=snapDir(demo);
     writeAtomic(path.join(dir,`${snap.date}.json`),snap);
+    if(publish){
+      // Only scheduled public refreshes change this projection. An individual
+      // addition to a private list cannot change its membership or timestamps.
+      const previous=this.getPublished();
+      const symbols={};
+      for(const key of dailyUniverse){
+        const row=failed.has(key)?previous?.symbols[key]:entries[key];
+        if(row&&!invalid.has(key))symbols[key]=row;
+      }
+      writeAtomic(path.join(dir,'published.json'),{symbols,failed:dailyUniverse.filter(s=>failed.has(s))});
+    }
     this._prune(dir);
     logger.info(`[Snapshot] ${Object.keys(entries).length} symbols, ${failed.size} failed, ${invalid.size} invalid`);
     return snap;
@@ -176,7 +204,7 @@ class SnapshotService {
   async ensureSymbol(symbol) {
     const demo = isDemoMode();
     const current = this.getLatest(demo);
-    if (current?.symbols?.[symbol] && !current.invalid?.includes(symbol) && !current.failed?.includes(symbol)) return;
+    if (current?.symbols?.[symbol]?.candleDate === expectedClose() && !current.invalid?.includes(symbol) && !current.failed?.includes(symbol)) return;
     const snap = await this.refresh([symbol]);
     if (demo !== isDemoMode()) throw new Error('Snapshot mode changed');
     if (snap.invalid?.includes(symbol)) { const e = new Error(`${symbol} not found`); e.notFound = true; throw e; }

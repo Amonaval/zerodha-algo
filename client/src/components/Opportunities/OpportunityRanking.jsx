@@ -1,19 +1,31 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box, Typography, Grid, Card, CardContent, CardActionArea,
-  Chip, Collapse, LinearProgress, Divider, IconButton,
+  Chip, Collapse, LinearProgress, Divider,
   Tooltip, CircularProgress, Alert, Button, Stack, Tab, Tabs,
-  List, ListItem, ListItemIcon, ListItemText, Skeleton,
+  List, ListItem, ListItemIcon, ListItemText,
   TextField} from '@mui/material';
-import {
-  TrendingUp, Speed, BarChart, CompareArrows, Waves,
-  ExpandMore, ExpandLess, Refresh, InfoOutlined,
-  CheckCircleOutlineOutlined, ErrorOutlineOutlined, RemoveCircleOutlineOutlined,
-  Psychology, AccountTree, FlashOn, CheckCircle
-} from '@mui/icons-material';
-import { PageHeader, PriceDisplay } from '../../design-system/components';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Speed from '@mui/icons-material/Speed';
+import BarChart from '@mui/icons-material/BarChart';
+import CompareArrows from '@mui/icons-material/CompareArrows';
+import Waves from '@mui/icons-material/Waves';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import CheckCircleOutlineOutlined from '@mui/icons-material/CheckCircleOutlineOutlined';
+import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
+import RemoveCircleOutlineOutlined from '@mui/icons-material/RemoveCircleOutlineOutlined';
+import Psychology from '@mui/icons-material/Psychology';
+import AccountTree from '@mui/icons-material/AccountTree';
+import FlashOn from '@mui/icons-material/FlashOn';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import { PriceDisplay } from '../../design-system/components';
 import { useTheme, alpha } from '@mui/material/styles';
-import apiService from '../../services/api.service';
+import {readScopedResearch} from '../../services/scopedResearch';
+import {usePrivateQuery,usePrivateScope} from '../../services/PrivateQueryProvider';
+import {writePersonal} from '../../services/scopedPersonal';
+import {confirmPrivateWrite} from '../../services/privateQuery';
 import ScopedResearch from '../StockScanner/ScopedResearch';
 
 // Factor metadata
@@ -89,48 +101,8 @@ function TechValue({ label, value, unit = '' }) {
   );
 }
 
-function EvidencePanel({ symbol, visible, onEvidence }) {
-  const [evidence, setEvidence] = useState(null);
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState(null);
-  const [fetched, setFetched]   = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiService.get(`/opportunities/${symbol}/evidence`);
-      setEvidence(res.data.data);
-      if (onEvidence) onEvidence(res.data.data);
-      setFetched(true);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load evidence');
-    } finally {
-      setLoading(false);
-    }
-  }, [symbol, onEvidence]);
-
-  // Auto-load when the tab becomes visible for the first time
-  useEffect(() => {
-    if (visible && !fetched && !loading) load();
-  }, [visible, fetched, loading, load]);
-
-  if (loading) return (
-    <Box sx={{ p: 1.5 }}>
-      {[1, 2, 3].map(i => <Skeleton key={i} variant="text" sx={{ mb: 0.5 }} animation="wave" />)}
-    </Box>
-  );
-
-  if (error) return (
-    <Box sx={{ p: 1.5 }}>
-      <Alert severity="error" action={<Button size="small" onClick={load}>Retry</Button>} sx={{ fontSize: '0.72rem' }}>
-        {error}
-      </Alert>
-    </Box>
-  );
-
-  if (!evidence) return null;
-
+function EvidencePanel({evidence}) {
+  if(!evidence)return <Alert severity="info">No evidence supplied for this instrument.</Alert>;
   const t = evidence.technicals || {};
   const kl = evidence.keyLevels || {};
   const positiveSignals = evidence.signals.filter(s => s.type === 'positive');
@@ -259,6 +231,7 @@ function matchStrategies(evidence, price) {
 // ── PaperTradePanel ───────────────────────────────────────────────────────────
 
 function PaperTradePanel({ opp, evidence, visible }) {
+  const scope=usePrivateScope();
   const price = opp.price || 0;
   const kl = evidence?.keyLevels || {};
 
@@ -318,28 +291,10 @@ function PaperTradePanel({ opp, evidence, visible }) {
     setSubmitting(true);
     setError(null);
     try {
-      const payload = {
-        symbol: opp.symbol,
-        quantity: qtyNum,
-        entryPrice: entryNum,
-        stopLoss: slNum || null,
-        target: tgtNum || null,
-        opportunityScore: opp.totalScore,
-        matchedStrategy: matches[0]?.name || null,
-        signals: (evidence.signals || []).slice(0, 3).map(s => s.label),
-        scoreFactors: opp.breakdown || null,
-        sector: evidence.sector || null,
-        evidenceSnapshot: evidence.technicals ? {
-          rsi: evidence.technicals.rsi,
-          macdHistogram: evidence.technicals.macd?.histogram,
-          volumeVsAvg: evidence.technicals.volumeVsAvg,
-          smaTrend: evidence.technicals.smaTrend,
-          stochRsi: evidence.technicals.stochRsi,
-          vwapPosition: evidence.technicals.vwapPosition,
-        } : null,
-      };
-      const res = await apiService.post('/paper-trade/quick', payload);
-      setResult({ success: true, message: res.data.data?.message || 'Trade placed!' });
+      const next=await writePersonal(scope,'paper','open',{
+        id:crypto.randomUUID(),symbol:opp.symbol,quantity:qty,entryPrice:entry
+      });
+      if(await confirmPrivateWrite(scope,'paper',{},next))setResult({success:true,message:'Practice trade saved.'});
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to place trade');
     } finally {
@@ -368,6 +323,7 @@ function PaperTradePanel({ opp, evidence, visible }) {
 
   return (
     <Box sx={{ p: 2, pt: 1 }}>
+      <Typography variant="caption">Stop and target are planning inputs only. The journal records symbol, quantity and entry price.</Typography>
       {/* Strategy matches */}
       {matches.length > 0 && (
         <Box sx={{ mb: 1.5 }}>
@@ -477,10 +433,10 @@ function PaperTradePanel({ opp, evidence, visible }) {
   );
 }
 
-function OpportunityCard({ opp, rank }) {
+function OpportunityCard({ opp, rank, evidence }) {
   const [expanded, setExpanded]   = useState(false);
   const [activeTab, setActiveTab] = useState(0);
-  const [evidence, setEvidence]   = useState(null);
+
   const theme = useTheme();
   const color = scoreColor(opp.totalScore, theme);
 
@@ -619,7 +575,7 @@ function OpportunityCard({ opp, rank }) {
 
         {/* Evidence panel */}
         {activeTab === 1 && (
-          <EvidencePanel symbol={opp.symbol} visible={activeTab === 1} onEvidence={setEvidence} />
+          <EvidencePanel evidence={evidence}/>
         )}
 
         {/* Paper trade panel */}
@@ -631,55 +587,15 @@ function OpportunityCard({ opp, rank }) {
   );
 }
 
-export default function OpportunityRanking({scoped=false}){return scoped?<ScopedResearch priority/>:<LegacyOpportunityRanking/>;}
-
-function LegacyOpportunityRanking() {
-  const [data, setData]       = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError]     = useState(null);
-  const [lastFetch, setLastFetch] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiService.get('/opportunities');
-      setData(res.data.data);
-      setLastFetch(new Date());
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load opportunities');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetch(); }, [fetch]);
-
-  const opportunities = data?.opportunities ?? [];
-
-  return (
-    <Box>
-      {/* Header */}
-      <PageHeader title="Research priority" description="What deserves five minutes of research? Expand the evidence to understand why a candidate surfaced. Not a buy/sell signal." actions={<Stack direction="row" sx={{ alignItems: "center" }} spacing={1}>
-          {data?.dataSource && (
-            <Chip
-              label={data.dataSource === 'demo' ? '⚡ DEMO' : '● LIVE'}
-              size="small"
-              sx={{ fontSize: '0.65rem', bgcolor: data.dataSource === 'demo' ? 'warning.dark' : 'success.dark', color: 'white' }}
-            />
-          )}
-          {data?.vix !== undefined && (
-            <Chip label={`VIX ${data.vix?.toFixed(1)}`} size="small" sx={{ fontSize: '0.65rem' }} variant="outlined" />
-          )}
-          <Tooltip title="Refresh rankings">
-            <span>
-              <IconButton aria-label="Refresh rankings" size="small" onClick={fetch} disabled={loading}>
-                <Refresh sx={{ fontSize: 18 }} />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </Stack>} />
-
+export default function OpportunityRanking(){
+  const query=usePrivateQuery('research-observations',{},readScopedResearch);
+  const data=query.data?.market?.rankings;
+  const opportunities=data?.opportunities||[];
+  return <Box>
+    <ScopedResearch priority/>
+    {opportunities.length>0&&<Box sx={{mt:3}}>
+      <Typography variant="h6">Five-factor research scores</Typography>
+      <Typography variant="body2" sx={{mb:1}}>Synthetic daily history · VIX {data.vix} · sample Nifty change +0.6%. Expand the evidence to review each factor.</Typography>
       {/* Score legend */}
       <Box sx={{ display: 'flex', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
         {[
@@ -705,45 +621,17 @@ function LegacyOpportunityRanking() {
         </Tooltip>
       </Box>
 
-      {/* Loading */}
-      {loading && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress size={32} />
-        </Box>
-      )}
-
-      {/* Error */}
-      {!loading && error && (
-        <Alert severity="error" action={<Button size="small" onClick={fetch}>Retry</Button>}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Empty */}
-      {!loading && !error && opportunities.length === 0 && (
-        <Alert severity="info">
-          No rankings are available. This may mean scanner history is missing or the current operating mode does not support scanning; it is not a confirmed absence of research candidates.
-        </Alert>
-      )}
-
       {/* Cards */}
-      {!loading && opportunities.length > 0 && (
+      {opportunities.length > 0 && (
         <Grid container spacing={1.5}>
           {opportunities.map((opp, idx) => (
             <Grid size={{ xs: 12, md: 6 }} key={opp.symbol}>
-              <OpportunityCard opp={opp} rank={idx + 1} />
+              <OpportunityCard opp={opp} rank={idx + 1} evidence={query.data.universe.find(row=>row.symbol===opp.symbol)?.evidence}/>
             </Grid>
           ))}
         </Grid>
       )}
 
-      {/* Footer */}
-      {lastFetch && !loading && (
-        <Typography variant="caption" sx={{ color: 'text.disabled', mt: 2, display: 'block', textAlign: 'right', fontSize: '0.65rem' }}>
-          Fetched at {lastFetch.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
-          {data?.dataSource === 'demo' && ' · Demo mode — scores derived from scenario price histories'}
-        </Typography>
-      )}
-    </Box>
-  );
+    </Box>}
+  </Box>;
 }

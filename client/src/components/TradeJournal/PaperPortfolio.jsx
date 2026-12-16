@@ -3,7 +3,10 @@ import {
   Box, Paper, Typography, Grid, Button, Table, TableHead, TableRow, TableCell, TableBody,
   IconButton, Tooltip, Alert, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
 } from '@mui/material';
-import { Add, Edit, Delete, CheckCircleOutlineOutlined } from '@mui/icons-material';
+import Add from '@mui/icons-material/Add';
+import Edit from '@mui/icons-material/Edit';
+import Delete from '@mui/icons-material/Delete';
+import CheckCircleOutlineOutlined from '@mui/icons-material/CheckCircleOutlineOutlined';
 import apiService from '../../services/api.service';
 import { getActiveProfile } from '../../services/activeProfile';
 
@@ -54,7 +57,7 @@ export function PaperPortfolioPanel({ refreshKey, onNew, onClose, onEdit, onDele
             </Grid>
             <Grid size={{ xs: 12, md: 2.4 }}>
               <Stat label="Total value" value={inr(data.totalValue)} color={pnlColor(data.returnPct)}
-                sub={`${data.returnPct >= 0 ? '+' : ''}${data.returnPct}% overall`} />
+                sub={data.returnPct==null?'Incomplete marks':`${data.returnPct >= 0 ? '+' : ''}${data.returnPct}% overall`} />
             </Grid>
           </Grid>
 

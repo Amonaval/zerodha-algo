@@ -9,6 +9,11 @@ const { configureMarketPreview }=require('../market-preview/service');
 const { configureConsentBroker }=require('../broker-preview/personal');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback|guest-broker\/callback)\/?$/i.test(path);
 function mountAccountSection(app,accountApp){
+  const read=require('../services/observations').createObservations(accountApp?.locals.sharedMarket);
+  app.get('/api/account/observations',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{res.json(await read());}catch{res.status(503).json({code:'observations_unavailable'});}
+  });
   app.use((req,res,next)=>{
     if(isAccountPath(req.path)){
       if(accountApp)return accountApp(req,res,()=>res.status(404).set('Cache-Control','no-store').json({code:'route_unavailable'}));
@@ -36,6 +41,6 @@ function createLocalAccountSection(env=process.env,logger=console){
   // Existing personal-only environment bindings are intentionally not used here.
   brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
   marketPreview=optional('account market observations',()=>configureMarketPreview(env));
-  return createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
+  return createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
 }
 module.exports={isAccountPath,mountAccountSection,createLocalAccountSection};

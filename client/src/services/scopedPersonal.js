@@ -1,15 +1,17 @@
+import api from './api.service';
 import {validateRules} from './rulesContract';
 import { accountApi } from '../account/api';
 import { ensureCurrent } from './privateQuery';
 import { readBrowserProfile,changeBrowserPersonal } from './browserWorkspace';
 
 export async function readPersonal(feature,{subject,signal,mode}){
-  if(!['preferences','paper','virtual','rules'].includes(feature)||!['browser','account'].includes(mode))throw new Error('Invalid personal scope');
+  if(!['preferences','paper','virtual','rules'].includes(feature)||!['browser','account','demo','live'].includes(mode))throw new Error('Invalid personal scope');
   if(mode==='browser'){
     const data=await readBrowserProfile(subject);
     return feature==='preferences'?{profile:data.preferences}:{rows:data[feature]};
   }
-  const data=await accountApi[feature](subject,signal);
+  const data=mode==='account'?await accountApi[feature](subject,signal):
+    (await api.get('/workspace/'+feature,{profile:subject,mode},{signal})).data;
   if(feature==='rules'){
     if(!Array.isArray(data.rows))throw new Error('Rules unavailable');
     validateRules(data.rows.map(({revision,...row})=>{if(typeof revision!=='string'||!revision.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/))throw new Error('Rule revision unavailable');return row;}));
@@ -23,7 +25,11 @@ export async function writePersonal(scope,feature,action,body){
   ensureCurrent(scope);
   if(scope.mode==='browser')await changeBrowserPersonal(scope.subject,feature,action,body);
   else if(scope.mode==='account')await accountApi.workspaceAction(scope.subject,feature+'/'+action,body);
-  else throw new Error('Invalid personal scope');
+  else if(['demo','live'].includes(scope.mode)){
+    try{
+      await api.post('/workspace/'+feature+'/'+action+'?mode='+scope.mode,{profile:scope.subject,change:body});
+    }catch(error){throw new Error(error.response?.data?.code||'unavailable');}
+  }else throw new Error('Invalid personal scope');
   ensureCurrent(scope);
   return readPersonal(feature,scope);
 }

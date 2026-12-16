@@ -1,3 +1,4 @@
+import {isTrustedApiRequest} from './apiTrust';
 import { io } from 'socket.io-client';
 
 const SOCKET_URL = (__EQUITYSAAR_SOCKET_URL__ || window.location.origin);
@@ -8,12 +9,20 @@ class SocketService {
     this.connected = false;
   }
 
-  connect() {
+  connect(profile,token) {
+    if(!profile || !token || !isTrustedApiRequest({url:SOCKET_URL},window.location.href,
+      !import.meta.env.PROD,({url})=>{
+        const target=new URL('/api',new URL(url,window.location.href));
+        if(target.protocol==='ws:')target.protocol='http:';
+        if(target.protocol==='wss:')target.protocol='https:';
+        return target.href;
+      }))return null;
     if (this.socket) {
       return this.socket;
     }
 
     this.socket = io(SOCKET_URL, {
+      auth:{profile,token},
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 1000,
@@ -22,12 +31,12 @@ class SocketService {
     });
 
     this.socket.on('connect', () => {
-      console.log('Socket connected:', this.socket.id);
+
       this.connected = true;
     });
 
     this.socket.on('disconnect', () => {
-      console.log('Socket disconnected');
+
       this.connected = false;
     });
 
@@ -40,6 +49,7 @@ class SocketService {
 
   disconnect() {
     if (this.socket) {
+      this.socket.removeAllListeners();
       this.socket.disconnect();
       this.socket = null;
       this.connected = false;

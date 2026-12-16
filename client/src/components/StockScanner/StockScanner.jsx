@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useEffect, useState, useCallback } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -22,20 +23,18 @@ import {
   Snackbar,
   Tooltip
 } from '@mui/material';
-import {
-  TrendingUp,
-  TrendingDown,
-  FilterList,
-  Visibility as WatchIcon,
-  VisibilityOff as StopWatchIcon,
-  NotificationsActive
-} from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import FilterList from '@mui/icons-material/FilterList';
+import WatchIcon from '@mui/icons-material/Visibility';
+import StopWatchIcon from '@mui/icons-material/VisibilityOff';
+import NotificationsActive from '@mui/icons-material/NotificationsActive';
 import socketService from '../../services/socket.service';
 import apiService from '../../services/api.service';
 
 import ScopedResearch from './ScopedResearch';
 
-export default function StockScanner({scoped=false}){return scoped?<ScopedResearch/>:<LegacyStockScanner/>;}
+export default function StockScanner(){return <><ScopedResearch/><ServerTools><LegacyStockScanner/></ServerTools></>;}
 
 function LegacyStockScanner() {
   const [templates, setTemplates] = useState([]);

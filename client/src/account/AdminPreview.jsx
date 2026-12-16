@@ -20,7 +20,7 @@ export default function AdminPreview({api,session,onSessionLost,disabled}) {
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
     <Typography variant="h2">Administration preview</Typography>
     <Alert severity="info">Synthetic pilot administration. Read-only demo; no live users, settings, holdings or provider credentials. Registration and integration changes are not enabled.</Alert>
-    <Stack direction="row" gap={1} flexWrap="wrap"><Button variant="outlined" disabled={disabled||busy} onClick={()=>void load()}>{data?'Refresh administration':'Open administration'}</Button>{data&&<Button onClick={()=>setData(null)}>Close administration</Button>}</Stack>
+    <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}><Button variant="outlined" disabled={disabled||busy} onClick={()=>void load()}>{data?'Refresh administration':'Open administration'}</Button>{data&&<Button onClick={()=>setData(null)}>Close administration</Button>}</Stack>
     {error&&<Alert severity="warning">{error}</Alert>}
     {data&&<>
       <Typography variant="body2">{data.counts.members} fixture accounts · {data.counts.admins} administrator</Typography>

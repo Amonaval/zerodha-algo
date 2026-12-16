@@ -65,6 +65,16 @@ export function portableWorkspace(profile){
   const rules=(profile.rules||[]).map(strip);
   return validatePortable(rules.length?{...base,version:4,rules}:base);
 }
+export function downloadBackup(profile){
+  const json=JSON.stringify(portableWorkspace(profile));
+  if(new TextEncoder().encode(json).length>128*1024)throw Error('Backup too large');
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='equitysaar-browser-backup.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function validateRecord(value){
   if(value?.version===1&&exact(value,['id','version','name','watchlist','holdings']))value={...value,version:2,preferences:null,paper:[]};
   if(value?.version===2&&exact(value,['id','version','name','watchlist','holdings','preferences','paper']))value={...value,version:3,virtual:[]};
@@ -193,6 +203,23 @@ export async function changeBrowserPersonal(id,feature,action,body){
           profile.virtual.splice(index,1);
         }else throw new Error('Invalid change');
         validateRecord(profile);store.put(profile);done(profile);
+      }catch(error){abort(error);}
+    };
+  });
+}
+
+export function importBrowserHoldings(id,rows){
+  return tx('readwrite',(store,done,abort)=>{
+    const req=store.get(id);
+    req.onsuccess=()=>{
+      try{
+        if(selectedBrowserProfile()!==id)throw Error('Profile changed');
+        const profile=validateRecord(req.result);
+        for(const {symbol,quantity,avgPrice} of rows)
+          profile.holdings.push({symbol,quantity,avgPrice,revision:crypto.randomUUID()});
+        validateRecord(profile);
+        store.put(profile);
+        done({imported:rows.length});
       }catch(error){abort(error);}
     };
   });

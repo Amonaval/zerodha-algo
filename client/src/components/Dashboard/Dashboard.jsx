@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useEffect, useState, useMemo } from 'react';
 import { PageHeader, MetricCard } from '../../design-system/components';
 import { useChartPalette } from '../../design-system/charts';
@@ -14,11 +15,9 @@ import {
   TableRow,
   Chip
 } from '@mui/material';
-import {
-  TrendingUp,
-  TrendingDown,
-  ShowChart
-} from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import ShowChart from '@mui/icons-material/ShowChart';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip as ReTooltip, ResponsiveContainer, Cell, ReferenceLine
@@ -28,7 +27,7 @@ import socketService from '../../services/socket.service';
 
 import ScopedTradingDashboard from './ScopedTradingDashboard';
 
-function Dashboard({scoped=false}){return scoped?<ScopedTradingDashboard/>:<LegacyDashboard/>;}
+function Dashboard(){return <><ScopedTradingDashboard/><ServerTools><LegacyDashboard/></ServerTools></>;}
 
 function LegacyDashboard() {
   const chart = useChartPalette();

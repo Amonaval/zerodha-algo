@@ -1,3 +1,4 @@
+import ServerTools from '../Access/ServerTools';
 import { useState, useEffect, useCallback } from 'react';
 import { PageHeader } from '../../design-system/components';
 import {
@@ -19,12 +20,13 @@ import {
   Card,
   CardContent
 } from '@mui/material';
-import { TrendingUp, TrendingDown } from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
 import apiService from '../../services/api.service';
 import ScopedPaperLedger from '../PaperTradingDashboard/ScopedPaperLedger';
 
-function TradeHistory({scoped=false}) {
-  return scoped?<Box><PageHeader title="Trade history" description="Review your manual simulated trades."/><ScopedPaperLedger readOnly/></Box>:<LegacyTradeHistory/>;
+function TradeHistory() {
+  return <><Box><PageHeader title="Trade history" description="Review your manual simulated trades."/><ScopedPaperLedger readOnly/></Box><ServerTools><LegacyTradeHistory/></ServerTools></>;
 }
 
 function LegacyTradeHistory() {

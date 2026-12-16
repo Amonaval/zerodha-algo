@@ -39,37 +39,7 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     if(state==='conflict')throw fail('preview_conflict',409);
     return {state,summary};
   });
-  get('/rules',async repo=>({rows:await repo.readRules()}));
-  post('/rules/save',async(repo,body)=>{
-    exactObject(body,['rule','revision']);
-    await repo.saveRule(validateRule(body.rule),body.revision===null?null:revision(body.revision));
-    return {saved:true};
-  });
-  post('/rules/remove',async(repo,body)=>{
-    exactObject(body,['id','revision']);
-    await repo.removeRule(revision(body.id),revision(body.revision));
-    return {saved:true};
-  });
-  get('/virtual',async repo=>({rows:await repo.readVirtual()}));
-  post('/virtual/save',async(repo,body)=>{
-    exactObject(body,['portfolio','revision']);
-    await repo.saveVirtual(virtualPortfolio(body.portfolio),body.revision===null?null:revision(body.revision));
-    return {saved:true};
-  });
-  post('/virtual/remove',async(repo,body)=>{
-    exactObject(body,['id','revision']);
-    await repo.removeVirtual(revision(body.id),revision(body.revision));
-    return {saved:true};
-  });
-  get('/preferences',async repo=>({profile:await repo.readPreferences()}));
-  post('/preferences/save',async(repo,body)=>{
-    exactObject(body,['profile','revision']);
-    await repo.savePreferences(profile(body.profile),body.revision===null?null:revision(body.revision));
-    return {saved:true};
-  });
-  get('/paper',async repo=>({rows:await repo.readPaper()}));
-  post('/paper/open',async(repo,body)=>{await repo.openPaper(paperEntry(body));return {saved:true};});
-  post('/paper/close',async(repo,body)=>{await repo.closePaper(paperClose(body));return {saved:true};});
+  mountPersonalRoutes(get,post);
   get('/holdings', async repo => ({rows:await repo.readHoldings()}));
   get('/watchlist', async repo => ({
     rows:await repo.readWatchlist(),cap:MAX_WATCHLIST,
@@ -119,4 +89,37 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     return { saved: true };
   });
 }
-module.exports = { mountWorkspaceRoutes };
+function mountPersonalRoutes(get,post) {
+  get('/rules',async repo=>({rows:await repo.readRules()}));
+  post('/rules/save',async(repo,body)=>{
+    exactObject(body,['rule','revision']);
+    await repo.saveRule(validateRule(body.rule),body.revision===null?null:revision(body.revision));
+    return {saved:true};
+  });
+  post('/rules/remove',async(repo,body)=>{
+    exactObject(body,['id','revision']);
+    await repo.removeRule(revision(body.id),revision(body.revision));
+    return {saved:true};
+  });
+  get('/virtual',async repo=>({rows:await repo.readVirtual()}));
+  post('/virtual/save',async(repo,body)=>{
+    exactObject(body,['portfolio','revision']);
+    await repo.saveVirtual(virtualPortfolio(body.portfolio),body.revision===null?null:revision(body.revision));
+    return {saved:true};
+  });
+  post('/virtual/remove',async(repo,body)=>{
+    exactObject(body,['id','revision']);
+    await repo.removeVirtual(revision(body.id),revision(body.revision));
+    return {saved:true};
+  });
+  get('/preferences',async repo=>({profile:await repo.readPreferences()}));
+  post('/preferences/save',async(repo,body)=>{
+    exactObject(body,['profile','revision']);
+    await repo.savePreferences(profile(body.profile),body.revision===null?null:revision(body.revision));
+    return {saved:true};
+  });
+  get('/paper',async repo=>({rows:await repo.readPaper()}));
+  post('/paper/open',async(repo,body)=>{await repo.openPaper(paperEntry(body));return {saved:true};});
+  post('/paper/close',async(repo,body)=>{await repo.closePaper(paperClose(body));return {saved:true};});
+}
+module.exports = { mountWorkspaceRoutes, mountPersonalRoutes };

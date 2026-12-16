@@ -18,13 +18,11 @@ import {
   IconButton,
   Tooltip
 } from '@mui/material';
-import {
-  TrendingUp,
-  TrendingDown,
-  AccountBalance,
-  ShowChart,
-  Refresh
-} from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import AccountBalance from '@mui/icons-material/AccountBalance';
+import ShowChart from '@mui/icons-material/ShowChart';
+import Refresh from '@mui/icons-material/Refresh';
 import axios from 'axios';
 import ScopedPaperLedger from './ScopedPaperLedger';
 

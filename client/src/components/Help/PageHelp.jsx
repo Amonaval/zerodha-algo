@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router';
 import { Accordion, AccordionSummary, AccordionDetails, Typography, Box } from '@mui/material';
-import { ExpandMore, HelpOutlineOutlined } from '@mui/icons-material';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined';
 import { HELP } from './helpContent';
 
 // Collapsed “How this page works” panel shown above every page that has help text.

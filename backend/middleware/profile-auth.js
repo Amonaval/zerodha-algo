@@ -21,7 +21,8 @@ const NAME_RE = /^[a-z0-9_-]{1,30}$/i;
 const PER_USER = ['/today', '/portfolio', '/attribution', '/paper', '/paper-trade'];
 const OPEN_POST = ['/backtest'];
 
-const enabled = () => process.env.NODE_ENV === 'production' || process.env.PROFILE_AUTH === 'true';
+const enabled = () => process.env.NODE_ENV === 'production' ||
+  process.env.EQUITYSAAR_LOCAL_ACCOUNT_SECTION === 'true' || process.env.PROFILE_AUTH === 'true';
 const hash = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const authFile = name => path.join(PROFILES_DIR, name, 'auth.json');
 
@@ -45,7 +46,11 @@ function middleware(req, res, next) {
   // Match Express's case-insensitive routes and optional trailing slash.
   // Keep the actual profile name case-sensitive for token verification.
   const route = req.path.toLowerCase().replace(/\/$/, '');
-  if (!enabled() || route.startsWith('/access/')) return next();
+  if (route.startsWith('/access/'))return next();
+  if (!enabled() && !route.startsWith('/workspace/') && !req.get('x-profile'))return next();
+  const expectedMode=req.get('x-data-mode');
+  if(expectedMode&&route!=='/demo/mode'&&expectedMode!==(require('../config/kite.config').isDemoMode()?'demo':'live'))
+    return res.status(409).json({code:'mode_changed'});
   const deny = (status, message) => res.status(status).json({ success: false, code: 'profile_auth', message });
 
   const m = req.path.match(/^\/profiles\/([^/]+)/i);

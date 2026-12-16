@@ -1,20 +1,25 @@
+import {sessionSignal,refreshIdentity} from '../services/lifecycle';
 const BASE = '/api/account';
 async function call(path, body, workspaceSession, signal) {
+  const lifetime=sessionSignal();
   const response = await fetch(BASE + path, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-    signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+    signal: sessionSignal(AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(10000)])),
     headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(workspaceSession ? { 'x-workspace-session': workspaceSession } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
     if (workspaceSession) {
       const error = await response.json().catch(() => ({}));
+      if(!lifetime.aborted && (response.status===401 || error.code==='workspace_session_changed')) refreshIdentity();
       throw new Error(['broker_approval_required','admin_forbidden'].includes(error.code) ? error.code : response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
     }
     throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
   }
-  return response.json();
+  const result=await response.json();
+  lifetime.throwIfAborted();
+  return result;
 }
 export const accountApi = {
   config: () => call('/config'),

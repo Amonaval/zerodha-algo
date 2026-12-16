@@ -37,8 +37,7 @@ function parseBackup(value){
   const rules=value.version===4?validateRules(value.rules):[];
   const payload={version:3,name:value.name,watchlist,holdings,preferences,paper,virtual};
   if(rules.length){payload.version=4;payload.rules=rules;}
-  const units=value=>{const [a,b='']=value.split('.');return BigInt(a)*10000n+BigInt(b.padEnd(4,'0'));};
-  const cost=holdings.reduce((sum,row)=>sum+units(row.quantity)*units(row.avgPrice),0n);
+  const cost=require('../utils/portfolio-model.mjs').summarizePortfolio(holdings,watchlist).total;
   const summary={holdings:holdings.length,watchlist:watchlist.length,preferences:preferences?1:0,paper:paper.length,virtual:virtual.length,acquisitionCost:(cost/100000000n)+'.'+String(cost%100000000n).padStart(8,'0')};
   if(rules.length)summary.rules=rules.length;
   if(![summary.holdings,summary.watchlist,summary.preferences,summary.paper,summary.virtual,rules.length].some(Boolean))throw fail('invalid_rows');

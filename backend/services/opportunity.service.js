@@ -25,7 +25,7 @@ class OpportunityService {
   setScannerService(s) { this.scannerService = s; }
 
   async getRankedOpportunities() {
-    if (this._cache && Date.now() - this._cacheTime < this._cacheTTL) {
+    if (this._cache && this._cache.dataSource === (isDemoMode() ? 'demo' : 'live') && Date.now() - this._cacheTime < this._cacheTTL) {
       return this._cache;
     }
 
@@ -77,7 +77,8 @@ class OpportunityService {
       return { opportunities: [], computedAt: new Date().toISOString(), dataSource: 'live' };
     }
 
-    const vix = vixService.getCurrentVIX() ?? 15;
+    const vix = vixService.getCurrentVIX();
+    if(!Number.isFinite(vix))return {opportunities:[],computedAt:new Date().toISOString(),dataSource:'live'};
 
     let niftyChangePct = null;
     try {
@@ -128,14 +129,15 @@ class OpportunityService {
     const { momentumScore, momentumReason } = this._scoreMomentum(rsi);
 
     // Volume
-    const slice = volumes.length >= 20 ? volumes.slice(-20) : volumes;
+    const slice = volumes.slice(-21,-1);
     const avgVolume = slice.reduce((a, b) => a + b, 0) / slice.length;
     const currentVolume = volumes[volumes.length - 1];
-    const volumeVsAvg = avgVolume > 0 ? currentVolume / avgVolume : 1;
+    if(!(avgVolume>0&&Number.isFinite(currentVolume)))return null;
+    const volumeVsAvg = currentVolume / avgVolume;
     const { volumeScore, volumeReason } = this._scoreVolume(volumeVsAvg);
 
-    // Relative strength (stock total change vs NIFTY)
-    const startPrice = prices[0];
+    // Compare the same interval as the daily benchmark.
+    const startPrice = prices.at(-2);
     const stockChangePct = startPrice > 0 ? ((latestPrice - startPrice) / startPrice) * 100 : null;
     const { relStrengthScore, relStrengthReason } = this._scoreRelStrength(stockChangePct, niftyChangePct);
 

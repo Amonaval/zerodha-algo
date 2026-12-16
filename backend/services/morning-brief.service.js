@@ -26,12 +26,10 @@ class MorningBriefService {
   /**
    * Assemble the full morning brief.
    *
-   * Data strategy:
-   *   - Market overview (NIFTY, BANK NIFTY, VIX, sectors): Yahoo Finance — always real, no Kite needed
-   *   - Opportunities: Kite scanner when available, demo mock otherwise
-   *   - Full fallback to mock if Yahoo Finance is unreachable (network down)
+   * Demo must never acquire live observations.
    */
   async assembleBrief({ includeScans = true } = {}) {
+    if (isDemoMode()) return require('./mock.service').getMorningBrief();
     try {
       // ── 1. Real market data from Yahoo Finance (free, no auth) ──────────
       const market = await freeMarketData.getMarketData();
@@ -43,7 +41,7 @@ class MorningBriefService {
       // VIX trend from Kite VIX service history if available
       let trend = 'STABLE';
       try {
-        if (this.vixService?.getVIXStats) {
+        if (includeScans && this.vixService?.getVIXStats) {
           const stats = this.vixService.getVIXStats();
           if (stats?.readingsCount >= 6) {
             const diff = stats.current - stats.average;
@@ -107,6 +105,24 @@ class MorningBriefService {
       logger.warn('Morning brief: using demo mock:', err.message);
       return require('./mock.service').getMorningBrief();
     }
+  }
+
+  dailyBrief(base,stocks,scans,groups) {
+    const sectors=Object.values(groups).map(({name,change})=>({sector:name,changePct:change}))
+      .sort((a,b)=>b.changePct-a.changePct);
+    const positive=sectors.filter(row=>row.changePct>0);
+    const negative=sectors.filter(row=>row.changePct<0).reverse();
+    const breadth={advancing:positive.length,declining:negative.length,total:sectors.length};
+    const topOpportunities=stocks.flatMap(({symbol,evidence,volume,averageVolume20})=>{
+      const templates=scans.filter(scan=>scan.matches.includes(symbol)).map(scan=>scan.name);
+      return templates.length?[{symbol,templates,rsi:evidence.technicals?.rsi,
+        volumeVsAvg:averageVolume20>0?volume/averageVolume20:null}]:[];
+    }).sort((a,b)=>b.templates.length-a.templates.length||a.symbol.localeCompare(b.symbol)).slice(0,5);
+    return {...base,breadth,sectorLeaders:positive.slice(0,3),sectorLaggers:negative.slice(0,2),
+      marketSentiment:!sectors.length?'UNKNOWN':positive.length/sectors.length>=0.65?'BULLISH':
+        negative.length/sectors.length>=0.65?'BEARISH':'MIXED',
+      topOpportunities,noSetup:!topOpportunities.length,
+      scanSummary:scans.map(({name,id,matches})=>({templateId:id,templateName:name,count:matches.length,topSymbols:matches.slice(0,3)}))};
   }
 
   // Scanner opportunities — used in live Kite mode

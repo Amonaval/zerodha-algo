@@ -17,6 +17,7 @@ class TickerService {
     this.maxReconnectAttempts = parseInt(process.env.MAX_RECONNECT_ATTEMPTS) || 10;
     this.reconnectInterval = parseInt(process.env.WS_RECONNECT_INTERVAL) || 5000;
     this.mockTickInterval = null;
+    this.generation=0;
   }
 
   // Always reflects the current mode (the AppBar toggle can flip it at runtime).
@@ -24,6 +25,9 @@ class TickerService {
 
   /** Called after the demo/live toggle: drop the old feed and start the right one. */
   switchMode() {
+    this.generation++;
+    this.subscriptions.clear();
+    this.io.disconnectSockets?.(true);
     this.stopMockTicker();
     if (this.ticker) {
       try { this.ticker.disconnect(); } catch (_) { /* already closed */ }
@@ -72,7 +76,11 @@ class TickerService {
    * Setup ticker event handlers
    */
   setupEventHandlers() {
-    this.ticker.on('connect', () => {
+    const generation=++this.generation;
+    const on=(event,handler)=>this.ticker.on(event,(...args)=>{
+      if(generation===this.generation&&!this.demoMode)return handler(...args);
+    });
+    on('connect', () => {
       this.isConnectedFlag = true;
       this.reconnectAttempts = 0;
       logger.info('Ticker connected successfully');
@@ -89,7 +97,7 @@ class TickerService {
       this.io.emit('ticker:connected', { status: 'connected' });
     });
 
-    this.ticker.on('disconnect', (error) => {
+    on('disconnect', (error) => {
       this.isConnectedFlag = false;
       logger.warn('Ticker disconnected:', safeError(error));
       
@@ -99,21 +107,21 @@ class TickerService {
       this.attemptReconnect();
     });
 
-    this.ticker.on('error', (error) => {
+    on('error', (error) => {
       logger.error('Ticker error:', safeError(error));
-      this.io.emit('ticker:error', { error: error.message });
+      this.io.emit('ticker:error', { error: 'Ticker unavailable' });
     });
 
-    this.ticker.on('close', () => {
+    on('close', () => {
       this.isConnectedFlag = false;
       logger.info('Ticker connection closed');
     });
 
-    this.ticker.on('ticks', async (ticks) => {
+    on('ticks', async (ticks) => {
       await this.handleTicks(ticks);
     });
 
-    this.ticker.on('order_update', (order) => {
+    on('order_update', (order) => {
       logger.info('Order update received');
       // Legacy order data must never be broadcast to hosted profile clients.
       if (!require('../middleware/profile-auth').enabled()) this.io.emit('order:update', order);
@@ -124,17 +132,19 @@ class TickerService {
    * Handle incoming ticks
    */
   async handleTicks(ticks) {
+    const generation=this.generation;
     try {
       // Process each tick
       for (const tick of ticks) {
         // Update stock in database
         await this.updateStockData(tick);
         
-        // Emit to all connected clients
-        this.io.emit('tick:data', tick);
-        
-        // Emit to specific stock room if anyone is watching
-        this.io.to(`stock:${tick.instrument_token}`).emit('tick:update', tick);
+        if(generation!==this.generation)return;
+        for(const [id,tokens] of this.subscriptions){
+          if(!tokens.includes(tick.instrument_token))continue;
+          this.io.to(id).emit('tick:data',tick);
+          this.io.to(id).emit('tick:update',tick);
+        }
       }
       
     } catch (error) {
@@ -194,6 +204,8 @@ class TickerService {
     const newSubs = [...new Set([...currentSubs, ...tokens])];
     this.subscriptions.set(clientId, newSubs);
     
+    tokens=tokens.filter(token=>!this.allSubscribedTokens.has(token));
+    if(!tokens.length)return;
     // Add to all subscribed tokens
     tokens.forEach(token => this.allSubscribedTokens.add(token));
     
@@ -263,8 +275,9 @@ class TickerService {
     
     logger.info(`Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
     
+    const generation=this.generation;
     setTimeout(() => {
-      this.connect();
+      if(this.generation===generation&&!this.demoMode&&!this.isConnectedFlag)this.connect();
     }, this.reconnectInterval);
   }
 
@@ -311,16 +324,15 @@ class TickerService {
    * Disconnect ticker
    */
   disconnect() {
-    if (this.demoMode) {
-      this.stopMockTicker();
-      this.isConnectedFlag = false;
-      return;
-    }
-
-    if (this.ticker) {
-      this.ticker.disconnect();
-      logger.info('Ticker disconnected manually');
-    }
+    this.generation++;
+    this.isConnectedFlag=false;
+    this.io.disconnectSockets?.(true);
+    this.subscriptions.clear();
+    this.allSubscribedTokens.clear();
+    this.stopMockTicker();
+    const old=this.ticker;
+    this.ticker=null;
+    old?.disconnect();
   }
 
   /**

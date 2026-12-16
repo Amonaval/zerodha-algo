@@ -48,21 +48,7 @@ function createKiteReadOnlyAdapter({ apiKey, apiSecret, request = fetch }) {
       if (!Array.isArray(result)||result.length>5000) throw fail('broker_unavailable',503);
       // Preserve raw position fields for subsequent explicit reconciliation.
       // Do not conflate settled, T1, pledged or used quantities with available shares.
-      return result.map(row=>({
-        exchange:typeof row?.exchange==='string'?row.exchange:null,
-        symbol:typeof row?.tradingsymbol==='string'?row.tradingsymbol:null,
-        quantity:typeof row?.quantity==='number'&&Number.isFinite(row.quantity)?row.quantity:null,
-        t1Quantity:typeof row?.t1_quantity==='number'&&Number.isFinite(row.t1_quantity)?row.t1_quantity:null,
-        averagePrice:typeof row?.average_price==='number'&&Number.isFinite(row.average_price)?row.average_price:null,
-        isin:typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null,
-        instrumentToken:Number.isSafeInteger(row?.instrument_token)&&row.instrument_token>0?row.instrument_token:null,
-        usedQuantity:Number.isSafeInteger(row?.used_quantity)?row.used_quantity:null,
-        collateralQuantity:Number.isSafeInteger(row?.collateral_quantity)?row.collateral_quantity:null,
-        realisedQuantity:Number.isSafeInteger(row?.realised_quantity)?row.realised_quantity:null,
-        mtfQuantity:Number.isSafeInteger(row?.mtf?.quantity)?row.mtf.quantity:null,
-        discrepancy:typeof row?.discrepancy==='boolean'?row.discrepancy:null,
-        product:row?.product==='CNC'?'CNC':null,
-      }));
+      return result.map(brokerHolding);
     },
     async revoke(token) {
       const data=await call('/session/token?'+new URLSearchParams({api_key:apiKey,access_token:requireToken(token)}),{method:'DELETE'});
@@ -71,4 +57,21 @@ function createKiteReadOnlyAdapter({ apiKey, apiSecret, request = fetch }) {
     },
   });
 }
-module.exports={createKiteReadOnlyAdapter};
+function brokerHolding(row){
+  return {
+    exchange:typeof row?.exchange==='string'?row.exchange:null,
+    symbol:typeof row?.tradingsymbol==='string'?row.tradingsymbol:null,
+    quantity:typeof row?.quantity==='number'&&Number.isFinite(row.quantity)?row.quantity:null,
+    t1Quantity:typeof row?.t1_quantity==='number'&&Number.isFinite(row.t1_quantity)?row.t1_quantity:null,
+    averagePrice:typeof row?.average_price==='number'&&Number.isFinite(row.average_price)?row.average_price:null,
+    isin:typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null,
+    instrumentToken:Number.isSafeInteger(row?.instrument_token)&&row.instrument_token>0?row.instrument_token:null,
+    usedQuantity:Number.isSafeInteger(row?.used_quantity)?row.used_quantity:null,
+    collateralQuantity:Number.isSafeInteger(row?.collateral_quantity)?row.collateral_quantity:null,
+    realisedQuantity:Number.isSafeInteger(row?.realised_quantity)?row.realised_quantity:null,
+    mtfQuantity:Number.isSafeInteger(row?.mtf?.quantity)?row.mtf.quantity:null,
+    discrepancy:typeof row?.discrepancy==='boolean'?row.discrepancy:null,
+    product:row?.product==='CNC'?'CNC':null,
+  };
+}
+module.exports={createKiteReadOnlyAdapter,brokerHolding};

@@ -15,14 +15,19 @@ export default function ScopedResearch({priority=false}){
   return <Box>
     <PageHeader title={priority?'Research priority':'Market scanner'} description="Review observations for your saved holdings and followed stocks."
       actions={<Button variant="outlined" disabled={query.isFetching} onClick={()=>query.refetch()}>Refresh observations</Button>}/>
-    <Alert severity="info" sx={{mb:2}}>{priority?'Only descriptive close and volume research cues are available. Five-factor scores, strategy matching and historical technical evidence require more approved data.':'Only close-to-close movement and supplied volume baselines are supported. Intraday templates, RSI, VWAP, order flow and continuous scan watches remain unavailable for this identity.'}</Alert>
+    <Alert severity="info" sx={{mb:2}}>Daily observations only. Continuous watches, VWAP and order flow require an authorized intraday feed.</Alert>
     {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Research observations could not be loaded. No scan result is confirmed.</Alert>:!model?<Typography>Loading saved research universe…</Typography>:<Paper variant="outlined" sx={{p:2}}>
       <Stack spacing={2}>
         <Typography fontWeight={600}>Personal research universe: {model.brief.uniqueCount} distinct stocks</Typography>
         {model.market?<Typography variant="caption" color="text.secondary">{model.market.synthetic?'Synthetic demo · ':''}{model.market.source} · Close {model.market.session} vs {model.market.previousSession} · Not live quotes</Typography>:<Alert severity="info">No approved market observations available for this workspace. Saved holdings and watchlist remain available.</Alert>}
         {model.market?.stale&&<Alert severity="warning">Supplied observations are historical or stale; no current scan is evaluated.</Alert>}
+        {!priority&&model.market?.scans?.length>0&&<Box>
+          <Typography variant="h6">Market scan templates</Typography>
+          <Typography variant="caption">Coverage across {model.universe.length} supplied instruments. A missing indicator leaves the template unevaluated.</Typography>
+          {model.market.scans.map(scan=><Typography key={scan.id} variant="body2">{scan.name} · {scan.evaluated} evaluated · {scan.evaluated?scan.matches.join(', ')||'No matches':'Required observations unavailable'}</Typography>)}
+        </Box>}
         {priority?<Attention pulse={model.pulse}/>:<>
-          <Stack direction="row" flexWrap="wrap" gap={1}>
+          <Stack direction="row" sx={{flexWrap:'wrap',gap:1}}>
             <Button variant={rule==='price'?'contained':'outlined'} aria-pressed={rule==='price'} onClick={()=>setRule('price')}>Close move ≥ 3%</Button>
             <Button variant={rule==='volume'?'contained':'outlined'} aria-pressed={rule==='volume'} onClick={()=>setRule('volume')}>Volume ≥ 2× average</Button>
           </Stack>

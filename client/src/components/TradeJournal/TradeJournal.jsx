@@ -6,11 +6,18 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   FormControl, InputLabel, Select, MenuItem, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip,
-  Tab, Tabs, IconButton, Alert
+  Tab, Tabs, IconButton
 } from '@mui/material';
-import {
-  TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download, Edit as EditIcon, Delete as DeleteIcon, CheckCircleOutlineOutlined
-} from '@mui/icons-material';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import ShowChart from '@mui/icons-material/ShowChart';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
+import Download from '@mui/icons-material/Download';
+import EditIcon from '@mui/icons-material/Edit';
+import DeleteIcon from '@mui/icons-material/Delete';
+import CheckCircleOutlineOutlined from '@mui/icons-material/CheckCircleOutlineOutlined';
+import {usePrivateScope} from '../../services/PrivateQueryProvider';
 import ScopedPaperLedger from '../PaperTradingDashboard/ScopedPaperLedger';
 import { PaperPortfolioPanel, PaperTradeDialog } from './PaperPortfolio';
 import { getActiveProfile } from '../../services/activeProfile';
@@ -161,15 +168,17 @@ function StrategyTable({ trades }) {
 
 // ── main component ────────────────────────────────────────────────────────────
 
-export default function TradeJournal({scoped=false}) {
-  return scoped?<Box>
+export default function TradeJournal() {
+  const {mode}=usePrivateScope();
+  return <Box>
     <PageHeader title="Trade journal" description="Review your recorded manual paper trades."/>
-    <Alert severity="info" sx={{mb:2}}>Live trade history, strategy-linked trades, equity curve and legacy edit/delete operations are not available for this identity yet. Existing local profile records remain separate.</Alert>
     <ScopedPaperLedger review/>
-  </Box>:<LegacyTradeJournal/>;
+    {['demo','live'].includes(mode)&&<LegacyTradeJournal/>}
+  </Box>;
 }
 
 function LegacyTradeJournal() {
+  const scope=usePrivateScope();
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tradeTab, setTradeTab] = useState('paper'); // 'paper' | 'live' | 'all'
@@ -193,7 +202,7 @@ function LegacyTradeJournal() {
 
   useEffect(() => { load(); }, [load]);
 
-  const changed = () => { setDialog(null); setRefreshKey(k => k + 1); load(); };
+  const changed = () => { void scope.client.invalidateQueries({queryKey:['private',scope.subject,scope.mode,'paper']}); setDialog(null); setRefreshKey(k => k + 1); load(); };
   const findTrade = (id) => trades.find(t => t._id === id);
   const deleteTrade = async (id) => {
     const t = findTrade(id);
@@ -266,7 +275,7 @@ function LegacyTradeJournal() {
 
   return (
     <Box>
-      <PageHeader title="Trade journal" description="Review paper and live trades separately, and learn from completed outcomes." />
+
       {tradeTab !== 'live' && (
         <PaperPortfolioPanel
           refreshKey={refreshKey}

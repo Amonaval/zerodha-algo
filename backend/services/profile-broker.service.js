@@ -96,7 +96,8 @@ function status(profile,cfg) {
 async function holdings(profile,cfg) {
   const s = read(profile,cfg); if (!s) throw new Error('Reconnect Zerodha');
   const rows = await client(cfg,s.token).getHoldings();
-  return rows.map(r=>({symbol:r.tradingsymbol,exchange:r.exchange,quantity:r.quantity,t1Quantity:r.t1_quantity,averagePrice:r.average_price,lastPrice:r.last_price}));
+  const {brokerHolding}=require('../broker-preview/kite-readonly');
+  return rows.map(row=>({...brokerHolding(row),lastPrice:Number.isFinite(row.last_price)?row.last_price:null}));
 }
 async function disconnect(profile,cfg) {
   const s = read(profile,cfg);
