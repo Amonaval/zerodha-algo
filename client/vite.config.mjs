@@ -15,13 +15,29 @@ const proxy={
   '^/socket\\.io(?:/|\\?|$)':{target,changeOrigin:true,ws:true},
 };
 
+// Vite otherwise resolves /account to account.html before its SPA fallback.
+// The separate HTML entry is retained exclusively for isolated backend fixtures.
+function canonicalAccountEntry(){
+  const install=server=>server.middlewares.use((req,res,next)=>{
+    if(req.method!=='GET'&&req.method!=='HEAD')return next();
+    const url=new URL(req.url,'http://127.0.0.1');
+    if(/^\/account\.html$/i.test(url.pathname)){
+      res.statusCode=302;res.setHeader('Location','/account'+url.search);
+      res.setHeader('Cache-Control','no-store');return res.end();
+    }
+    if(/^\/account\/?$/i.test(url.pathname))req.url='/index.html'+url.search;
+    return next();
+  });
+  return {name:'equitysaar-canonical-account-entry',configureServer:install,configurePreviewServer:install};
+}
+
 export default defineConfig(({mode})=>{
   assertPortableModules(fileURLToPath(new URL('./src',import.meta.url)));
   const publicValues=resolvePublicEnv(loadEnv(mode,root,PUBLIC_ENV_KEYS));
   const define=Object.fromEntries(Object.entries(publicValues).map(([key,value])=>[key,JSON.stringify(value)]));
   return {
     root, envDir:root, envPrefix:[], define,
-    plugins:[react()],
+    plugins:[canonicalAccountEntry(),react()],
     server:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
     preview:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
     build:{outDir:'build',emptyOutDir:true,target:'es2020',sourcemap:false,

@@ -12,6 +12,12 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await nav('Scanner').click();
   await expect(page.getByRole('heading', { name: 'Market scanner', exact: true })).toBeVisible();
   const legacy = await page.evaluate(() => ({ name: localStorage.getItem('activeProfile'), token: localStorage.getItem('profileToken') }));
+  // Verify both URLs deliver the original entry, not Vite's account.html MPA.
+  for (const path of ['/account', '/account.html']) {
+    const response = await context.request.get(origin + path);
+    expect(await response.text()).toContain('/src/index.jsx');
+    expect(await response.text()).not.toContain('/src/account/index.jsx');
+  }
   await nav('My account').click();
   await page.getByRole('button', { name: 'Create account with email' }).click();
   await page.getByLabel(/Email address for code/).fill('alice@example.invalid');

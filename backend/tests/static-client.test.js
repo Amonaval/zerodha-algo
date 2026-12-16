@@ -12,6 +12,7 @@ async function fixture(t, built = true) {
   if (built) {
     fs.mkdirSync(path.join(build, 'static'), { recursive: true });
     fs.writeFileSync(path.join(build, 'index.html'), '<html>fixture shell</html>');
+    fs.writeFileSync(path.join(build, 'account.html'), '<html>isolated historical account</html>');
     fs.writeFileSync(path.join(build, 'static', 'app.js'), '/* fixture asset */');
   }
   const app = express();
@@ -46,11 +47,15 @@ test('API and health responses never fall through to the SPA', async t => {
 
 test('SPA navigations and assets preserve correct status and content', async t => {
   const request = await fixture(t);
-  for (const url of ['/', '/portfolio', '/my-stocks', '/settings?broker=connected']) {
+  for (const url of ['/', '/portfolio', '/my-stocks', '/settings?broker=connected', '/account', '/account?status=failed']) {
     const res = await request(url, { headers: { Accept: 'text/html' } });
     assert.equal(res.status, 200, url);
     assert.match(await res.text(), /fixture shell/);
   }
+  const historical = await request('/account.html?status=failed', { redirect: 'manual' });
+  assert.equal(historical.status, 302);
+  assert.equal(historical.headers.get('location'), '/account?status=failed');
+  assert.doesNotMatch(await historical.text(), /isolated historical account/);
   const asset = await request('/static/app.js');
   assert.equal(asset.status, 200);
   assert.match(await asset.text(), /fixture asset/);
