@@ -12,6 +12,7 @@ import {
 import apiService from '../../services/api.service';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
+import { readScopedHoldings,recordedCost } from '../../services/scopedHoldings';
 import { usePrivateQuery } from '../../services/PrivateQueryProvider';
 
 const HEALTH_CONFIG = {
@@ -102,8 +103,9 @@ function HoldingRow({ h }) {
   );
 }
 
-export default function PortfolioIntelligence() {
-  const query = usePrivateQuery('portfolio', {}, async ({ signal, subject }) => {
+export default function PortfolioIntelligence({scoped=false}) {
+  const query = usePrivateQuery('portfolio', {}, async ({ signal, subject,mode }) => {
+    if(scoped){const rows=await readScopedHoldings(subject,signal,mode);return {recordedCost:recordedCost(rows),count:rows.length};}
     const res = await apiService.get('/portfolio/intelligence', { profile: subject }, { signal, timeout: 20000 });
     if (!res.data?.success) throw new Error(res.data?.message || 'Failed to load');
     return res.data.data ?? null;
@@ -127,7 +129,8 @@ export default function PortfolioIntelligence() {
         </Alert>
       )}
 
-      <HoldingsEditor />
+      <HoldingsEditor scoped={scoped} />
+      {scoped&&data&&<Box sx={{mb:2}}><Grid container spacing={2}><Grid size={{xs:6,sm:4}}><MetricCard label="Recorded acquisition cost" value={'₹'+data.recordedCost}/></Grid><Grid size={{xs:6,sm:4}}><MetricCard label="Holdings" value={data.count}/></Grid></Grid><Alert severity="info" sx={{mt:2}}>Market value, returns, risk and correlation are unavailable until approved observations and scoped calculations are integrated. Recorded acquisition cost is not current value.</Alert></Box>}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

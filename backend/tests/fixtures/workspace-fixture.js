@@ -34,6 +34,7 @@ function createWorkspaceFixture() {
     };
     return {
       read: async () => structuredClone(data),
+      readHoldings: async () => structuredClone(data.holdings),
       readWatchlist: async () => structuredClone(data.watchlist),
       addHoldings: async (rows,source) => {
         if (data.holdings.length + rows.length > MAX_HOLDINGS) throw fail('capacity',409);

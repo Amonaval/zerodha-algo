@@ -71,6 +71,7 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
         return rows[0];
       };
       return Object.freeze({
+        async readHoldings() { return (await list(HOLDINGS, MAX_HOLDINGS)).map(publicRow); },
         async readWatchlist() { return (await list(WATCHLIST, MAX_WATCHLIST)).map(publicRow); },
         async read() {
           const [holdings, watchlist] = await Promise.all([list(HOLDINGS, MAX_HOLDINGS), list(WATCHLIST, MAX_WATCHLIST)]);

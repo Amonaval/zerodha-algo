@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — M2 shared holdings source
+Original HoldingsEditor and Portfolio now support explicit browser and verified scopes using IndexedDB or existing owner-scoped Supabase repository, revision-checked CRUD, exact acquisition cost and truthful missing market value. Browser backup and A/B isolation tests expanded. No new schema or provider calls; M2.1/2.2 still partial pending paper/virtual/profile/preferences, migration and parity. CI pending.
+
 ## 16 Dec 2026 — M1.2 verified; M2.1 browser persistence foundation SOURCE
 eb69bc5 application CI 49785153076 all six jobs passed; dependency/container security green. Explicit named browser profiles use IndexedDB transactional CRUD, no legacy token, strict versioned watchlist/holdings backup and non-overwriting restore. Original My Stocks/Today use same scoped query boundary. Existing local profile access preserved. Browser test and validation added. Holdings editor/paper/virtual/preferences and remaining M2 not yet connected. No actual cloud migration or provider activation. New CI pending.
 

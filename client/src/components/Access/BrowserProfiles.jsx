@@ -18,7 +18,7 @@ export default function BrowserProfiles({active=false}){
   }
   return <Paper variant="outlined" sx={{p:2,my:2}}><Stack spacing={1.5}>
     <Typography variant="h6" component="h2">Browser profiles</Typography>
-    <Typography variant="body2" color="text.secondary">Keep your watchlist in this browser without registration. Export a backup before clearing browser data. Existing server profiles stay separate.</Typography>
+    <Typography variant="body2" color="text.secondary">Keep your watchlist and holdings in this browser without registration. Export a backup before clearing browser data. Existing server profiles stay separate.</Typography>
     {error&&<Alert severity="error">{error}</Alert>}
     {profiles.map(profile=><Button key={profile.id} variant="outlined" disabled={busy||active&&profile.id===selectedBrowserProfile()} onClick={()=>run(()=>enter(profile.id))}>{profile.name}{active&&profile.id===selectedBrowserProfile()?' (active)':''}</Button>)}
     <Box component="form" onSubmit={e=>{e.preventDefault();run(async()=>enter((await createBrowserProfile(name)).id));}} sx={{display:'flex',gap:1,flexWrap:'wrap'}}>
@@ -32,6 +32,6 @@ export default function BrowserProfiles({active=false}){
       <Button disabled={busy} onClick={()=>run(async()=>enter((await importBrowserProfile(preview)).id))}>Confirm import</Button><Button onClick={()=>setPreview(null)}>Cancel</Button>
     </Alert>}
     {active&&<><Button disabled={busy} onClick={()=>run(download)}>Export browser backup</Button><Button disabled={busy} onClick={()=>{leaveBrowserProfile();window.location.assign('/');}}>Return to existing local access</Button></>}
-    <Typography variant="caption" color="text.secondary">Version 1 backup includes the named profile, watchlist and holdings. Portfolio editor and other personal features are being adapted.</Typography>
+    <Typography variant="caption" color="text.secondary">Version 1 backup includes the named profile, watchlist and holdings. Other personal features are not yet adapted.</Typography>
   </Stack></Paper>;
 }

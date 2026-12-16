@@ -365,7 +365,7 @@ function AppShell({ identity }) {
                 <Route path="/journal" element={safeRoute("Trade journal", <TradeJournal />)} />
                 <Route path="/backtest" element={safeRoute("Backtesting", <Backtest />)} />
                 <Route path="/opportunities" element={safeRoute("Research priority", <OpportunityRanking />)} />
-                <Route path="/portfolio" element={scoped ? <ScopedPage title="Portfolio intelligence" /> : privateRoute(<PortfolioIntelligence />)} />
+                <Route path="/portfolio" element={scoped ? (identity.storageReady?<PortfolioIntelligence scoped />:<ScopedPage title="Portfolio intelligence" />) : privateRoute(<PortfolioIntelligence />)} />
                 <Route path="/attribution" element={safeRoute("Performance attribution", <Attribution />)} />
                 {!import.meta.env.PROD && <Route path="/design-system" element={safeRoute("Design system", <Playground />)} />}
               </Routes>

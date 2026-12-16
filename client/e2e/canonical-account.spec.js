@@ -53,6 +53,13 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByText(/No conclusions can be drawn yet/)).toBeVisible();
   await nav('Portfolio').click();
   await expect(page.getByRole('heading', { name: 'Portfolio intelligence', exact: true })).toBeVisible();
+  await page.getByLabel('NSE symbol',{exact:true}).fill('WIPRO');
+  await page.getByLabel('Quantity',{exact:true}).fill('3');
+  await page.getByLabel(/Avg buy price/).fill('100.25');
+  await page.getByRole('button',{name:'Add / update'}).click();
+  await expect(page.getByText('₹300.75',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('₹300.75',{exact:true})).toBeVisible();
   expect(legacyReads).toEqual([]);
   expect(sockets.filter(url => url.includes('socket.io'))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('activeProfile'))).toBe(legacy.name);
@@ -74,6 +81,9 @@ test('guest and verified A/B share original navigation without legacy data leaka
   expect(sockets.filter(url => url.includes('socket.io'))).toEqual([]);
   await expect(second.getByRole('heading', { name: 'My Stocks', exact: true })).toBeVisible();
   await expect(second.getByRole('button',{name:'Remove INFY'})).toHaveCount(0);
+  await page.goto(origin+'/portfolio');
+  await expect(page.getByText('No holdings yet.')).toBeVisible();
+  await expect(page.getByText(/WIPRO ·/)).toHaveCount(0);
   await second.getByLabel(/Add NSE symbol/).fill('TCS');
   await second.getByRole('button',{name:'Add',exact:true}).click();
   await expect(second.getByRole('button',{name:'Remove TCS'})).toBeVisible();
@@ -89,6 +99,8 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(origin+'/');
+  await nav('Portfolio').click();
+  await expect(page.getByText('₹300.75',{exact:true})).toBeVisible();
   await nav('My Stocks').click();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.getByRole('button',{name:'Remove INFY'}).click();
@@ -140,6 +152,13 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await page.reload();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.goto(origin+'/settings');
+  await page.goto(origin+'/portfolio');
+  await page.getByLabel('NSE symbol',{exact:true}).fill('TCS');
+  await page.getByLabel('Quantity',{exact:true}).fill('3');
+  await page.getByLabel(/Avg buy price/).fill('100.25');
+  await page.getByRole('button',{name:'Add / update'}).click();
+  await expect(page.getByText('₹300.75',{exact:true})).toBeVisible();
+  await page.goto(origin+'/settings');
   const download=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export browser backup'}).click();
   const file=await (await download).path();
@@ -155,4 +174,6 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
   await page.goto(origin+'/my-stocks');
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+  await page.goto(origin+'/portfolio');
+  await expect(page.getByText('₹300.75',{exact:true})).toBeVisible();
 });

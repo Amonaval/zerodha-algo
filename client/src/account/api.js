@@ -30,6 +30,7 @@ export const accountApi = {
   updatePassword: password => call('/recovery/update', { password }),
   admin: session => call('/admin', undefined, session),
   workspace: session => call('/workspace', undefined, session),
+  holdings: (session,signal) => call('/workspace/holdings',undefined,session,signal),
   watchlist: (session, signal) => call('/workspace/watchlist', undefined, session, signal),
   workspaceAction: (session, action, body) => call('/workspace/' + action, body, session),
   signOut: () => call('/sign-out', {}),
