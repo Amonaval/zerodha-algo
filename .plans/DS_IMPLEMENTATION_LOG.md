@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — M2 original Settings and paper history SOURCE
+13c91b1 backend candidate extended by shared browser/account preferences and manual paper ledger UI in original Settings and Trade History. Version 2 browser backup retains preferences and trades, supports v1 imports and lazy upgrade of old profiles. Exact gross realized P&L, no live fills/balance/fees claims. Browser and unit tests added. Original legacy components remain unchanged for local profiles. CI pending. Actual schema not applied; remaining tracker/virtual/other parity and connector work outstanding.
+
 ## 16 Dec 2026 — M2 holdings/portability verified; personal backend candidate
 34650f1 CI 49786629097 all six jobs and both security workflows passed. Added profile preferences and bounded manual paper ledger to verified repository/routes, independent additive SQL candidate (not applied), isolated role/owner/close-only tests and synthetic API regression. Supabase Data API grants/RLS reference reviewed; changelog markdown inaccessible. No provider calls or cloud mutations. Browser storage upgrade and original Settings/Trade History integration remain next; not a full M2 closure.
 

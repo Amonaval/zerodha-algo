@@ -1,10 +1,12 @@
 import { useState, useCallback } from 'react';
 import BrokerConnection from './BrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
+import ScopedPreferences from './ScopedPreferences';
 import MarketDataSettings from './MarketDataSettings';
 import { PageHeader } from '../../design-system/components';
 import {
   Box,
+  Alert,
   Tabs,
   Tab,
   Paper
@@ -27,7 +29,7 @@ function TabPanel({ children, value, index }) {
   );
 }
 
-const Settings = ({browser=false}) => {
+const Settings = ({browser=false,verified=false}) => {
   const [tabValue, setTabValue] = useState(0);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileConfig, setProfileConfig] = useState(null);
@@ -41,8 +43,9 @@ const Settings = ({browser=false}) => {
     <Box>
       <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
-      <BrowserProfiles active={browser} />
-      {!browser&&<><BrokerConnection />
+      {!verified&&<BrowserProfiles active={browser} />}
+      {(browser||verified)&&<><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Strategy library, notifications and broker integration for this identity are pending scoped parity.</Alert></>}
+      {!browser&&!verified&&<><BrokerConnection />
       <MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>

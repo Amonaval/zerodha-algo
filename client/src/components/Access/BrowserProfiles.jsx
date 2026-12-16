@@ -28,10 +28,10 @@ export default function BrowserProfiles({active=false}){
     <Button component="label" disabled={busy}>Import browser backup<input hidden type="file" accept=".json,application/json" onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';setPreview(null);if(file)run(async()=>{if(file.size>128*1024)throw new Error('Backup too large');setPreview(parsePortable(await file.text()));});
     }}/></Button>
-    {preview&&<Alert severity="info">Import as a new profile: {preview.name} · {preview.watchlist.length} tracked stocks · {preview.holdings.length} holdings. No existing profile will be overwritten.
+    {preview&&<Alert severity="info">Import as a new profile: {preview.name} · {preview.watchlist.length} tracked stocks · {preview.holdings.length} holdings · {preview.paper?.length||0} paper trades. No existing profile will be overwritten.
       <Button disabled={busy} onClick={()=>run(async()=>enter((await importBrowserProfile(preview)).id))}>Confirm import</Button><Button onClick={()=>setPreview(null)}>Cancel</Button>
     </Alert>}
     {active&&<><Button disabled={busy} onClick={()=>run(download)}>Export browser backup</Button><Button disabled={busy} onClick={()=>{leaveBrowserProfile();window.location.assign('/');}}>Return to existing local access</Button></>}
-    <Typography variant="caption" color="text.secondary">Version 1 backup includes the named profile, watchlist and holdings. Other personal features are not yet adapted.</Typography>
+    <Typography variant="caption" color="text.secondary">Version 2 backup includes watchlist, holdings, profile preferences and manual paper trades. Older version 1 backups remain importable.</Typography>
   </Stack></Paper>;
 }

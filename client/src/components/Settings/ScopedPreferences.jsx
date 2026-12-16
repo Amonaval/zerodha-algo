@@ -1,0 +1,34 @@
+import { useState } from 'react';
+import { Alert,Box,Button,MenuItem,Paper,Stack,TextField,Typography } from '@mui/material';
+import { usePrivateQuery,usePrivateScope } from '../../services/PrivateQueryProvider';
+import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
+import { readPersonal,writePersonal } from '../../services/scopedPersonal';
+
+function Editor({profile,scope}){
+  const [value,setValue]=useState(()=>profile?{displayName:profile.displayName,riskLevel:profile.riskLevel,capital:profile.capital}:{displayName:'',riskLevel:'MODERATE',capital:''});
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const set=key=>event=>setValue(old=>({...old,[key]:event.target.value}));
+  async function save(event){
+    event.preventDefault();if(busy)return;setBusy(true);setError('');
+    try{const next=await writePersonal(scope,'preferences','save',{profile:{...value,displayName:value.displayName.trim()},revision:profile?.revision??null});await confirmPrivateWrite(scope,'preferences',{},next);}
+    catch{setError('Preferences could not be confirmed. Refresh before editing again.');await invalidatePrivateFeatures(scope,['preferences']);}
+    finally{setBusy(false);}
+  }
+  return <Box component="form" onSubmit={save}><Stack spacing={1.5}>
+    {error&&<Alert severity="error">{error}</Alert>}
+    <TextField label="Display name" required value={value.displayName} onChange={set('displayName')} slotProps={{htmlInput:{maxLength:60}}}/>
+    <TextField label="Risk preference" select value={value.riskLevel} onChange={set('riskLevel')}>{['CONSERVATIVE','MODERATE','AGGRESSIVE'].map(risk=><MenuItem key={risk} value={risk}>{risk}</MenuItem>)}</TextField>
+    <TextField label="Planned paper capital (₹)" required value={value.capital} onChange={set('capital')} slotProps={{htmlInput:{inputMode:'decimal'}}}/>
+    <Typography variant="caption" color="text.secondary">A planning preference, not a broker balance or automatic risk control.</Typography>
+    <Button type="submit" variant="contained" disabled={busy||!value.displayName.trim()||!value.capital}>Save profile preferences</Button>
+    {profile&&<Typography variant="caption">Saved profile: {profile.displayName}</Typography>}
+  </Stack></Box>;
+}
+export default function ScopedPreferences(){
+  const scope=usePrivateScope();
+  const query=usePrivateQuery('preferences',{},context=>readPersonal('preferences',context));
+  return <Paper variant="outlined" sx={{p:2,mb:2}}><Typography variant="h6" gutterBottom>Profile preferences</Typography>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Profile storage unavailable. If using a verified account, the reviewed M2 schema must be installed first.</Alert>:query.data?<Editor key={query.data.profile?.revision||'new'} profile={query.data.profile} scope={scope}/>:<Typography>Loading profile preferences…</Typography>}
+  </Paper>;
+}

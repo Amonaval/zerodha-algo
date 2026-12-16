@@ -21,8 +21,13 @@ import {
 } from '@mui/material';
 import { TrendingUp, TrendingDown } from '@mui/icons-material';
 import apiService from '../../services/api.service';
+import ScopedPaperLedger from '../PaperTradingDashboard/ScopedPaperLedger';
 
-function TradeHistory() {
+function TradeHistory({scoped=false}) {
+  return scoped?<Box><PageHeader title="Trade history" description="Review your manual simulated trades."/><ScopedPaperLedger readOnly/></Box>:<LegacyTradeHistory/>;
+}
+
+function LegacyTradeHistory() {
   const [trades, setTrades] = useState([]);
   const [stats, setStats] = useState({});
   const [filterStatus, setFilterStatus] = useState('');

@@ -26,10 +26,13 @@ import {
   Refresh
 } from '@mui/icons-material';
 import axios from 'axios';
+import ScopedPaperLedger from './ScopedPaperLedger';
 
 const API_BASE_URL = __EQUITYSAAR_API_ORIGIN__;
 
-const PaperTradingDashboard = ({ profileName }) => {
+const PaperTradingDashboard = ({profileName,scoped=false}) => scoped?<ScopedPaperLedger/>:<LegacyPaperTradingDashboard profileName={profileName}/>;
+
+const LegacyPaperTradingDashboard = ({ profileName }) => {
   const [portfolio, setPortfolio] = useState(null);
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(false);
