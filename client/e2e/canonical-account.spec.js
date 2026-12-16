@@ -87,6 +87,22 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.reload();
   await expect(page.getByText('Saved profile: Family account')).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  await page.goto(origin+'/journal');
+  await expect(page.getByRole('heading',{name:'Trade journal',exact:true})).toBeVisible();
+  await expect(page.getByText('Showing 1 of 1 paper trades. Summary above covers all trades.')).toBeVisible();
+  await page.getByRole('combobox',{name:'Journal status'}).click();
+  await page.getByRole('option',{name:'Losses',exact:true}).click();
+  await expect(page.getByText('No trades match these filters.')).toBeVisible();
+  await page.getByRole('combobox',{name:'Journal status'}).click();
+  await page.getByRole('option',{name:'Wins',exact:true}).click();
+  await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  const journalDownload=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export filtered paper CSV'}).click();
+  expect((await journalDownload).suggestedFilename()).toBe('equitysaar-paper-journal.csv');
+  await page.goto(origin+'/attribution');
+  await expect(page.getByRole('heading',{name:'Performance attribution',exact:true})).toBeVisible();
+  await expect(page.getByText('100%',{exact:true})).toBeVisible();
+  await expect(page.getByText('₹30.00',{exact:true})).toBeVisible();
   expect(legacyReads).toEqual([]);
   expect(sockets.filter(url => url.includes('socket.io'))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('activeProfile'))).toBe(legacy.name);
@@ -119,6 +135,11 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(second.getByRole('button',{name:'Remove TCS'})).toBeVisible();
   await second.getByRole('button',{name:'Remove TCS'}).click();
   await expect(second.getByText('Build your watchlist')).toBeVisible();
+  await page.goto(origin+'/journal');
+  await expect(page.getByText('No paper trades yet.')).toBeVisible();
+  await page.goto(origin+'/attribution');
+  await expect(page.getByText('No completed paper trades to evaluate.')).toBeVisible();
+  expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);
   expect((await context.request.post(origin+'/api/account/workspace/watchlist/add',{headers:{origin,'x-workspace-session':identityA.sessionKey},data:{symbol:'WIPRO'}})).status()).toBe(409);
@@ -234,4 +255,8 @@ test('browser profiles reuse original Today and My Stocks, isolate and restore',
   await page.goto(origin+'/settings');
   await expect(page.getByText('Saved profile: Local family')).toBeVisible();
   await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  await page.goto(origin+'/journal');
+  await expect(page.getByText('Showing 1 of 1 paper trades. Summary above covers all trades.')).toBeVisible();
+  await page.goto(origin+'/attribution');
+  await expect(page.getByText('₹30.00',{exact:true})).toBeVisible();
 });

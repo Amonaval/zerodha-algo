@@ -22,14 +22,55 @@ export async function writePersonal(scope,feature,action,body){
   ensureCurrent(scope);
   return readPersonal(feature,scope);
 }
-export function paperRealized(rows){
-  const units=value=>{
-    if(typeof value!=='string'||!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(value))throw new Error('Invalid decimal');
-    const [whole,fraction='']=value.split('.');
-    return BigInt(whole)*10000n+BigInt(fraction.padEnd(4,'0'));
-  };
-  const total=rows.filter(row=>row.closedAt!==null).reduce((sum,row)=>sum+units(row.quantity)*(units(row.exitPrice)-units(row.entryPrice)),0n);
+function units(value){
+  if(typeof value!=='string'||!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,4})?$/.test(value))throw new Error('Invalid decimal');
+  const [whole,fraction='']=value.split('.');
+  return BigInt(whole)*10000n+BigInt(fraction.padEnd(4,'0'));
+}
+function realizedUnits(row){
+  return row.closedAt===null?null:units(row.quantity)*(units(row.exitPrice)-units(row.entryPrice));
+}
+function formatProfit(total,grouped=true){
   const negative=total<0n;
   const cents=((negative?-total:total)+500000n)/1000000n;
-  return (negative&&cents>0n?'-':'')+(cents/100n).toLocaleString('en-IN')+'.'+(cents%100n).toString().padStart(2,'0');
+  const whole=cents/100n;
+  return (negative&&cents>0n?'-':'')+(grouped?whole.toLocaleString('en-IN'):whole.toString())+'.'+(cents%100n).toString().padStart(2,'0');
+}
+export function paperRealized(rows){
+  return formatProfit(rows.reduce((sum,row)=>sum+(realizedUnits(row)??0n),0n));
+}
+export function paperReview(rows){
+  let wins=0,losses=0,flat=0,open=0,total=0n;
+  for(const row of rows){
+    const value=realizedUnits(row);
+    if(value===null){open++;continue;}
+    if(value>0n)wins++;else if(value<0n)losses++;else flat++;
+    total+=value;
+  }
+  const completed=wins+losses+flat;
+  return {wins,losses,flat,open,completed,winRate:completed?Math.round(wins/completed*100):null,grossProfit:formatProfit(total)};
+}
+export function filterPaper(rows,{symbol='',status='all',from='',to=''}={}){
+  if(from&&to&&from>to)return [];
+  return rows.filter(row=>{
+    const day=row.openedAt.slice(0,10);
+    if(symbol&&row.symbol!==symbol||from&&day<from||to&&day>to)return false;
+    const pnl=realizedUnits(row);
+    return status==='all'||status==='open'&&pnl===null||status==='closed'&&pnl!==null||
+      status==='win'&&pnl!==null&&pnl>0n||status==='loss'&&pnl!==null&&pnl<0n||status==='flat'&&pnl===0n;
+  }).sort((a,b)=>b.openedAt.localeCompare(a.openedAt)||a.id.localeCompare(b.id));
+}
+// Only validated paper fields. Prevent spreadsheet interpretation of text cells,
+// including negative numerical output (which is independently computed).
+export function paperReviewCsv(rows){
+  const quote=value=>{
+    const text=String(value??'');
+    return '"'+(/^[=+@\-\t\r]/.test(text)?"'"+text:text).replaceAll('"','""')+'"';
+  };
+  const header=['Symbol','Quantity','Entry INR','Exit INR','Opened UTC','Closed UTC','Status','Gross P&L INR'];
+  return [header.map(quote).join(','),...rows.map(row=>{
+    const pnl=realizedUnits(row);
+    const fields=[row.symbol,row.quantity,row.entryPrice,row.exitPrice,row.openedAt,row.closedAt,pnl===null?'Open':'Closed'];
+    return fields.map(quote).join(',')+','+(pnl===null?'':formatProfit(pnl,false));
+  })].join('\r\n');
 }

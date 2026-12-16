@@ -6,11 +6,12 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   FormControl, InputLabel, Select, MenuItem, TextField,
   ToggleButton, ToggleButtonGroup, Tooltip,
-  Tab, Tabs, IconButton
+  Tab, Tabs, IconButton, Alert
 } from '@mui/material';
 import {
   TrendingUp, TrendingDown, ShowChart, CheckCircle, RadioButtonUnchecked, Download, Edit as EditIcon, Delete as DeleteIcon, CheckCircleOutlineOutlined
 } from '@mui/icons-material';
+import ScopedPaperLedger from '../PaperTradingDashboard/ScopedPaperLedger';
 import { PaperPortfolioPanel, PaperTradeDialog } from './PaperPortfolio';
 import { getActiveProfile } from '../../services/activeProfile';
 import { XAxis, YAxis, CartesianGrid, Tooltip as ReTooltip,
@@ -160,7 +161,15 @@ function StrategyTable({ trades }) {
 
 // ── main component ────────────────────────────────────────────────────────────
 
-export default function TradeJournal() {
+export default function TradeJournal({scoped=false}) {
+  return scoped?<Box>
+    <PageHeader title="Trade journal" description="Review your recorded manual paper trades."/>
+    <Alert severity="info" sx={{mb:2}}>Live trade history, strategy-linked trades, equity curve and legacy edit/delete operations are not available for this identity yet. Existing local profile records remain separate.</Alert>
+    <ScopedPaperLedger review/>
+  </Box>:<LegacyTradeJournal/>;
+}
+
+function LegacyTradeJournal() {
   const [trades, setTrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tradeTab, setTradeTab] = useState('paper'); // 'paper' | 'live' | 'all'

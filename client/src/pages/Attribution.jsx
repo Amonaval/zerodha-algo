@@ -8,6 +8,8 @@ import {
 import { Refresh } from '@mui/icons-material';
 import apiService from '../services/api.service.js';
 import { getActiveProfile } from '../services/activeProfile.js';
+import {usePrivateQuery} from '../services/PrivateQueryProvider';
+import {readPersonal,paperReview} from '../services/scopedPersonal';
 import OutcomeAnalysis from "./OutcomeAnalysis.jsx";
 
 const SAMPLE_COLORS = {
@@ -95,7 +97,26 @@ function insightText(data) {
   return `${intelTrades.count} intelligence trades recorded. Win rate: ${intelTrades.winRate ?? '—'}%. Continue trading to build a meaningful sample.`;
 }
 
-export default function Attribution() {
+function ScopedAttribution(){
+  const query=usePrivateQuery('paper',{},context=>readPersonal('paper',context));
+  const summary=query.data?paperReview(query.data.rows):null;
+  return <Box>
+    <PageHeader title="Performance attribution" description="Review outcomes from your own manual paper trades."/>
+    <Alert severity="info" sx={{mb:2}}>Only manually recorded simulated long trades are available. Intelligence-linked comparisons, score bands and real trades are unavailable; no predictive edge or live performance is inferred.</Alert>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Paper records unavailable. No performance estimate can be made.</Alert>:!summary?<Typography>Loading paper outcomes…</Typography>:<>
+      <Grid container spacing={2} sx={{mb:2}}>
+        <Grid size={{xs:6,md:3}}><MetricCard label="Completed paper trades" value={summary.completed}/></Grid>
+        <Grid size={{xs:6,md:3}}><MetricCard label="Open paper trades" value={summary.open}/></Grid>
+        <Grid size={{xs:6,md:3}}><MetricCard label="Manual paper win rate" value={summary.winRate===null?'—':summary.winRate+'%'} detail={summary.wins+' wins / '+summary.losses+' losses / '+summary.flat+' break-even'}/></Grid>
+        <Grid size={{xs:6,md:3}}><MetricCard label="Realized gross paper P&L" value={'₹'+summary.grossProfit} detail="Excludes fees and open positions"/></Grid>
+      </Grid>
+      <Alert severity="info">{summary.completed===0?'No completed paper trades to evaluate.':'Recorded sample: '+summary.completed+' completed paper trades. Historical simulated outcomes do not establish investment skill or predict future returns.'}</Alert>
+    </>}
+  </Box>;
+}
+export default function Attribution({scoped=false}){return scoped?<ScopedAttribution/>:<LegacyAttribution/>;}
+
+function LegacyAttribution() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [data,    setData]    = useState(null);
