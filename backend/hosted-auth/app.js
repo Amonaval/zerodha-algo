@@ -32,7 +32,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
   const sectionHome=req=>section&&devOrigin?(req.headers.host.startsWith('localhost:')?'http://localhost:3000/account':'http://127.0.0.1:3000/account'):null;
   const homeFor=req=>sectionHome(req)||accountHome;
   const signedInHomeFor=req=>sectionHome(req)?.replace(/\/account$/, '/')||accountHome;
-  const brokerHomeFor=req=>sectionHome(req)||brokerHome;
+  const brokerHomeFor=req=>sectionHome(req)?.replace(/\/account$/, '/settings')||brokerHome;
   const recoveryEnabled=!!(section&&provider?.password&&provider?.recovery);
   const recoveryOrigin=req=>sectionHome(req)?.replace(/\/account$/, '')||origin;
   const recoveryPage=req=>recoveryOrigin(req)+'/account/reset-password';

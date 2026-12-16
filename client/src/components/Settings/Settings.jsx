@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import BrokerConnection from './BrokerConnection';
+import ScopedBrokerConnection from './ScopedBrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
 import ScopedPreferences from './ScopedPreferences';
 import GuestImport from './GuestImport';
@@ -46,7 +47,7 @@ const Settings = ({browser=false,verified=false}) => {
 
       {!verified&&<BrowserProfiles active={browser} />}
       {verified&&<GuestImport/>}
-      {(browser||verified)&&<><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Saved alert definitions and strategy drafts are available in their original pages. Automated notifications, execution and broker integration remain pending.</Alert></>}
+      {(browser||verified)&&<><ScopedBrokerConnection verified={verified}/><ScopedPreferences/><PaperTradingDashboard scoped/><Alert severity="info">Saved alert definitions and strategy drafts are available in their original pages. Automated notifications and execution remain pending.</Alert></>}
       {!browser&&!verified&&<><BrokerConnection />
       <MarketDataSettings />
       {/* Profile Selector at the top */}

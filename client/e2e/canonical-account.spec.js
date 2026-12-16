@@ -73,6 +73,15 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByRole('button',{name:'Save observation'}).click();
   await expect(page.getByRole('button',{name:'Remove observation'})).toBeVisible();
   await nav('Settings').click();
+  await page.getByRole('button',{name:'Connect demo broker'}).click();
+  await expect(page).toHaveURL(origin+'/settings');
+  await expect(page.getByText('Demo broker connected',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Preview demo holdings'}).click();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'}).getByRole('row',{name:/INFY/})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Portfolio reconciliation'})).toBeVisible();
+  await page.getByRole('button',{name:'Disconnect demo broker'}).click();
+  await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
   await page.getByLabel('Display name').fill('Family account');
   await page.getByLabel(/Planned paper capital/).fill('10000');
   await page.getByRole('button',{name:'Save profile preferences'}).click();
@@ -193,6 +202,10 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.goto(origin+'/filter');
   await page.getByRole('button',{name:'Search saved stocks'}).click();
   await expect(page.getByText('Evaluated 0 / 0 selected stocks · 0 matches')).toBeVisible();
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/settings');
+  await expect(page.getByText('Demo broker disconnected',{exact:true})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Demo broker holdings'})).toHaveCount(0);
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);

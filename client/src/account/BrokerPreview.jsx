@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect,useRef,useState } from 'react';
 import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
-export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[]}) {
+export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false}) {
+  const mounted=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const [holdings,setHoldings]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(()=>{
@@ -22,17 +24,18 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
   async function run(action,apply) {
     if(busy||disabled)return;
     setBusy(true);setError('');
-    try { apply(await api.workspaceAction(session,'broker/'+action,{})); }
+    try { const result=await api.workspaceAction(session,'broker/'+action,{});if(mounted.current)apply(result); }
     catch(e) {
+      if(!mounted.current)return;
       setHoldings(null);
       if(['signed_out','workspace_session_changed','authentication_required'].includes(e.message))onSessionLost();
       else if(e.message==='broker_not_connected'){
         onStatusChange({...status,state:'disconnected'});
         setError('Preview session expired. Reconnect to continue.');
       } else if(e.message==='broker_approval_required')setError('The broker connection is not available for this account. You can continue without it.');
-      else if(e.message==='broker_callback_host')setError('For the registered local broker callback, use http://127.0.0.1:3000/account and sign in there.');
+      else if(e.message==='broker_callback_host')setError(canonical?'For the registered local broker callback, open http://127.0.0.1:3000/settings in the same signed-in browser.':'For the registered local broker callback, use http://127.0.0.1:3000/account and sign in there.');
       else setError('Unable to confirm the connection action. Refresh and try again.');
-    } finally {setBusy(false);}
+    } finally {if(mounted.current)setBusy(false);}
   }
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={1.5}>
     <Typography variant="h2">Zerodha connection</Typography>
