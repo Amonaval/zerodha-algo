@@ -20,7 +20,7 @@ export default function BrowserProfiles({active=false}){
     <Typography variant="h6" component="h2">Browser profiles</Typography>
     <Typography variant="body2" color="text.secondary">Keep your watchlist and holdings in this browser without registration. Export a backup before clearing browser data. Existing server profiles stay separate.</Typography>
     {error&&<Alert severity="error">{error}</Alert>}
-    {profiles.map(profile=><Button key={profile.id} variant="outlined" disabled={busy||active&&profile.id===selectedBrowserProfile()} onClick={()=>run(()=>enter(profile.id))}>{profile.name}{active&&profile.id===selectedBrowserProfile()?' (active)':''}</Button>)}
+    {profiles.map(profile=><Button key={profile.id} variant="outlined" disabled={busy||(active&&profile.id===selectedBrowserProfile())} onClick={()=>run(()=>enter(profile.id))}>{profile.name}{active&&profile.id===selectedBrowserProfile()?' (active)':''}</Button>)}
     <Box component="form" onSubmit={e=>{e.preventDefault();run(async()=>enter((await createBrowserProfile(name)).id));}} sx={{display:'flex',gap:1,flexWrap:'wrap'}}>
       <TextField size="small" label="New browser profile name" value={name} onChange={e=>setName(e.target.value)} slotProps={{htmlInput:{maxLength:60}}}/>
       <Button type="submit" disabled={busy||!name.trim()} variant="contained">Create browser profile</Button>

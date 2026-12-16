@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — M2 lint correction
+40f81ed initial M2.1 CI failed strict lint (mixed logical operators in BrowserProfiles and control-character regex in browserWorkspace); backend 91/91 passed. Corrected both without disabling lint. Shared Portfolio source already batched in 4d4a20b. Reverify exact new HEAD before any further scope.
+
 ## 16 Dec 2026 — M2 shared holdings source
 Original HoldingsEditor and Portfolio now support explicit browser and verified scopes using IndexedDB or existing owner-scoped Supabase repository, revision-checked CRUD, exact acquisition cost and truthful missing market value. Browser backup and A/B isolation tests expanded. No new schema or provider calls; M2.1/2.2 still partial pending paper/virtual/profile/preferences, migration and parity. CI pending.
 

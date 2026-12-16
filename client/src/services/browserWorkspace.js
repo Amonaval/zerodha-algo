@@ -9,7 +9,7 @@ export const selectBrowserProfile=id=>{if(!ID.test(id))throw new Error('Invalid 
 export const leaveBrowserProfile=()=>localStorage.removeItem(BROWSER_SELECTION);
 const exact=(value,keys)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const positive=value=>typeof value==='string'&&DECIMAL.test(value)&&Number(value)>0&&Number(value)<=100000000;
-const nameValid=name=>typeof name==='string'&&name===name.trim()&&name.length>=1&&name.length<=60&&!/[\u0000-\u001f\u007f]/.test(name);
+const nameValid=name=>typeof name==='string'&&name===name.trim()&&name.length>=1&&name.length<=60&&Array.from(name).every(ch=>ch.charCodeAt(0)>=32&&ch.charCodeAt(0)!==127);
 const distinct=rows=>new Set(rows.map(row=>row.symbol)).size===rows.length;
 export function validatePortable(value){
   if(!exact(value,['version','name','watchlist','holdings'])||value.version!==1||!nameValid(value.name)||!Array.isArray(value.watchlist)||value.watchlist.length>25||!Array.isArray(value.holdings)||value.holdings.length>100)throw new Error('Invalid browser workspace');
