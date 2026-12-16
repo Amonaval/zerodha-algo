@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const { UUID, MAX_HOLDINGS, MAX_WATCHLIST, fail, symbol, decimal, revision } = require('./contract');
+const { personalRepository } = require('./personal-repository');
 const HOLDINGS = 'es_holdings';
 const WATCHLIST = 'es_watchlist';
 const fields = table => table === HOLDINGS
@@ -71,6 +72,7 @@ function createWorkspaceRepository({ url, key, request = fetch } = {}) {
         return rows[0];
       };
       return Object.freeze({
+        ...personalRepository({url,key,request,subject,token}),
         async readHoldings() { return (await list(HOLDINGS, MAX_HOLDINGS)).map(publicRow); },
         async readWatchlist() { return (await list(WATCHLIST, MAX_WATCHLIST)).map(publicRow); },
         async read() {

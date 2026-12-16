@@ -16,6 +16,7 @@ grant usage on schema auth to authenticated, anon;
 grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');
 \ir ../schema/mu02_workspace.sql
+\ir ../schema/m2_personal.sql
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
@@ -96,6 +97,47 @@ set local role anon;
 do $$ begin
   begin
     perform 1 from public.es_holdings; raise exception 'anon grant';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+insert into public.es_profile_preferences(user_id,display_name,risk_level,capital) values ('11111111-1111-4111-8111-111111111111','A','MODERATE',10000);
+insert into public.es_paper_trades(user_id,id,slot,symbol,quantity,entry_price) values ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'INFY',3,100.25);
+select set_config('request.jwt.claims','{"sub":"22222222-2222-4222-8222-222222222222","is_anonymous":false}',true);
+do $$ declare n integer; begin
+  if exists(select 1 from public.es_profile_preferences) or exists(select 1 from public.es_paper_trades) then raise exception 'B sees A personal records'; end if;
+  update public.es_profile_preferences set capital=99; get diagnostics n=row_count;
+  if n<>0 then raise exception 'B edits A'; end if;
+  update public.es_paper_trades set exit_price=110,closed_at=now(); get diagnostics n=row_count;
+  if n<>0 then raise exception 'B closes A'; end if;
+  begin
+    insert into public.es_profile_preferences(user_id,display_name,risk_level,capital) values ('11111111-1111-4111-8111-111111111111','B','MODERATE',100);
+    raise exception 'cross owner profile insert';
+  exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":false}',true);
+do $$ declare n integer; begin
+  begin
+    update public.es_paper_trades set quantity=99; raise exception 'entry rewrite';
+  exception when insufficient_privilege then null; end;
+  update public.es_paper_trades set exit_price=110,closed_at=now(); get diagnostics n=row_count;
+  if n<>1 then raise exception 'A cannot close own trade'; end if;
+  update public.es_paper_trades set exit_price=120,closed_at=now(); get diagnostics n=row_count;
+  if n<>0 then raise exception 'closed trade rewrite'; end if;
+  if (select exit_price from public.es_paper_trades)<>110 then raise exception 'close not preserved'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111","is_anonymous":true}',true);
+do $$ begin
+  if exists(select 1 from public.es_profile_preferences) or exists(select 1 from public.es_paper_trades) then raise exception 'anonymous JWT access'; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.es_paper_trades; raise exception 'anon grant';
   exception when insufficient_privilege then null; end;
 end $$;
 rollback;

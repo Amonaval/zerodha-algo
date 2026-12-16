@@ -1,5 +1,8 @@
 # UI transformation implementation log
 
+## 16 Dec 2026 — M2 holdings/portability verified; personal backend candidate
+34650f1 CI 49786629097 all six jobs and both security workflows passed. Added profile preferences and bounded manual paper ledger to verified repository/routes, independent additive SQL candidate (not applied), isolated role/owner/close-only tests and synthetic API regression. Supabase Data API grants/RLS reference reviewed; changelog markdown inaccessible. No provider calls or cloud mutations. Browser storage upgrade and original Settings/Trade History integration remain next; not a full M2 closure.
+
 ## 16 Dec 2026 — M2 lint correction
 40f81ed initial M2.1 CI failed strict lint (mixed logical operators in BrowserProfiles and control-character regex in browserWorkspace); backend 91/91 passed. Corrected both without disabling lint. Shared Portfolio source already batched in 4d4a20b. Reverify exact new HEAD before any further scope.
 

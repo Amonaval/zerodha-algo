@@ -9,6 +9,7 @@ const users = [
 function createWorkspaceFixture() {
   const state = new Map();
   const rejected = new Set();
+  const personal=new Map();
   const provider = {
     password: true, email: false, google: false,
     signInPassword: async (email,password) => {
@@ -27,6 +28,8 @@ function createWorkspaceFixture() {
     if (!users.some(u => u.id === subject && u.token === token)) throw fail('authentication_required', 401);
     if (!state.has(subject)) state.set(subject, { holdings: [], watchlist: [] });
     const data = state.get(subject);
+    if(!personal.has(subject))personal.set(subject,{profile:null,paper:[]});
+    const saved=personal.get(subject);
     const match = (list,symbol,revision) => {
       const index = list.findIndex(x => x.symbol === symbol && x.revision === revision);
       if (index < 0) throw fail('conflict',409);
@@ -34,6 +37,11 @@ function createWorkspaceFixture() {
     };
     return {
       read: async () => structuredClone(data),
+      readPreferences:async()=>structuredClone(saved.profile),
+      savePreferences:async(value,old)=>{if((saved.profile?.revision??null)!==old)throw fail('conflict',409);saved.profile={...value,revision:randomUUID()};},
+      readPaper:async()=>structuredClone(saved.paper),
+      openPaper:async value=>{if(saved.paper.length>=100)throw fail('capacity',409);if(saved.paper.some(row=>row.id===value.id))throw fail('conflict',409);saved.paper.push({...value,revision:randomUUID(),openedAt:new Date().toISOString(),closedAt:null,exitPrice:null});},
+      closePaper:async value=>{const row=saved.paper.find(row=>row.id===value.id&&row.revision===value.revision&&row.closedAt===null);if(!row)throw fail('conflict',409);Object.assign(row,{exitPrice:value.exitPrice,closedAt:new Date().toISOString(),revision:randomUUID()});},
       readHoldings: async () => structuredClone(data.holdings),
       readWatchlist: async () => structuredClone(data.watchlist),
       addHoldings: async (rows,source) => {

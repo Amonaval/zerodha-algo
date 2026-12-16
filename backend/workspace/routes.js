@@ -1,6 +1,7 @@
 'use strict';
 const { exactObject, holding, symbol, revision, fail, MAX_WATCHLIST } = require('./contract');
 const { previewCsv } = require('./csv');
+const {profile,paperEntry,paperClose}=require('./personal-contract');
 function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const prefix = '/api/account/workspace';
   const get = (suffix, action) => app.get(prefix + suffix, (req,res) => authorized(req,res,action));
@@ -21,6 +22,15 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
     if(marketPreview)try{market=await marketPreview.read([...new Set([...data.holdings,...data.watchlist].map(row=>row.symbol))]);}catch{/* optional source must not block private workspace */}
     return {...data,brokerStatus:brokerStatus(session),...(adminAccess(session)?{adminAccess:true}:{}),...(marketPreview?{market}: {})};
   });
+  get('/preferences',async repo=>({profile:await repo.readPreferences()}));
+  post('/preferences/save',async(repo,body)=>{
+    exactObject(body,['profile','revision']);
+    await repo.savePreferences(profile(body.profile),body.revision===null?null:revision(body.revision));
+    return {saved:true};
+  });
+  get('/paper',async repo=>({rows:await repo.readPaper()}));
+  post('/paper/open',async(repo,body)=>{await repo.openPaper(paperEntry(body));return {saved:true};});
+  post('/paper/close',async(repo,body)=>{await repo.closePaper(paperClose(body));return {saved:true};});
   get('/holdings', async repo => ({rows:await repo.readHoldings()}));
   get('/watchlist', async repo => ({
     rows:await repo.readWatchlist(),cap:MAX_WATCHLIST,

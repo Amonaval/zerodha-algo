@@ -170,3 +170,25 @@ test('shared observations project only the verified workspace universe; never fe
   assert.equal(alice.market.synthetic,true);
   assert.equal((await f.call(base+'?symbol=INFY',b)).status,400);
 });
+
+test('preferences and manual paper trades persist by verified subject, not view or supplied owner',async t=>{
+  const f=await setup(t),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
+  const profile={displayName:'Family',riskLevel:'MODERATE',capital:'10000'};
+  const entry={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',symbol:'INFY',quantity:'3',entryPrice:'100.25'};
+  assert.equal((await f.call(base+'/preferences/save',a,{profile,revision:null})).status,200);
+  assert.equal((await f.call(base+'/preferences/save',a,{profile,revision:null})).status,409);
+  assert.deepEqual(await (await f.call(base+'/preferences',b)).json(),{profile:null});
+  assert.equal((await f.call(base+'/paper/open',a,{...entry,user_id:f.users[1].id})).status,400);
+  assert.equal((await f.call(base+'/paper/open',a,entry)).status,200);
+  assert.equal((await f.call(base+'/paper/open',a,entry)).status,409);
+  const row=(await (await f.call(base+'/paper',a)).json()).rows[0];
+  const close={id:row.id,revision:row.revision,exitPrice:'110.25'};
+  assert.equal((await f.call(base+'/paper/close',b,close)).status,409);
+  assert.deepEqual(await (await f.call(base+'/paper',b)).json(),{rows:[]});
+  assert.equal((await f.call(base+'/paper/close',a,close)).status,200);
+  assert.equal((await f.call(base+'/paper/close',a,close)).status,409);
+  await f.call('/api/account/sign-out',a,{});
+  const again=await f.login(f.users[0].email);
+  assert.equal((await (await f.call(base+'/preferences',again)).json()).profile.displayName,'Family');
+  assert.equal((await (await f.call(base+'/paper',again)).json()).rows[0].exitPrice,'110.25');
+});
