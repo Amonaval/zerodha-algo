@@ -1,4 +1,4 @@
-import {scopedResearchModel,scanObservations} from './scopedResearch';
+import {scopedResearchModel,scanObservations,filterObservedStocks} from './scopedResearch';
 const holdings=[{symbol:'INFY',quantity:'2',avgPrice:'100'}];
 const watchlist=[{symbol:'INFY'},{symbol:'TCS'},{symbol:'WIPRO'}];
 const market={source:'Synthetic fixture',synthetic:true,session:'2026-12-15',previousSession:'2026-12-14',stale:false,indices:[],stocks:[
@@ -23,4 +23,18 @@ test('missing or stale observations never claim a complete scan',()=>{
     expect(scanObservations(model,'price')).toEqual({rows:[],evaluated:0,total:3,complete:false});
   }
   expect(()=>scopedResearchModel({holdings:null,watchlist,market})).toThrow();
+});
+
+test('filter uses exact close bounds, excludes unowned and counts unavailable volume separately',()=>{
+  const model=scopedResearchModel({holdings,watchlist,market});
+  const criteria={symbol:'',priceMin:'103',priceMax:'',volumeMin:''};
+  expect(filterObservedStocks(model,criteria).rows.map(row=>row.symbol)).toEqual(['INFY']);
+  expect(filterObservedStocks(model,criteria).evaluated).toBe(2);
+  expect(filterObservedStocks(model,{...criteria,priceMin:'',volumeMin:'200'}).rows.map(row=>row.symbol)).toEqual(['INFY']);
+  expect(filterObservedStocks(model,{...criteria,symbol:'UNOWNED'}).total).toBe(0);
+  expect(()=>filterObservedStocks(model,{...criteria,priceMax:'102'})).toThrow();
+  const missing=scopedResearchModel({holdings,watchlist,market:{...market,stocks:[...market.stocks,{symbol:'WIPRO',close:'100',previousClose:null,comparable:false}]}});
+  expect(filterObservedStocks(missing,{...criteria,priceMin:''}).evaluated).toBe(3);
+  expect(filterObservedStocks(missing,{...criteria,priceMin:'',volumeMin:'0'}).evaluated).toBe(2);
+  expect(filterObservedStocks(scopedResearchModel({holdings,watchlist,market:{...market,stale:true}}),criteria).evaluated).toBe(0);
 });

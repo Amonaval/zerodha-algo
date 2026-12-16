@@ -88,3 +88,14 @@ export function paperReviewCsv(rows){
     return fields.map(quote).join(',')+','+(pnl===null?'':formatProfit(pnl,false));
   })].join('\r\n');
 }
+
+export function paperDailyOutcomes(rows){
+  const totals=new Map();
+  for(const row of rows){
+    const value=realizedUnits(row);
+    if(value===null)continue;
+    const day=row.closedAt.slice(0,10);
+    totals.set(day,(totals.get(day)||0n)+value);
+  }
+  return [...totals.entries()].sort(([a],[b])=>a.localeCompare(b)).slice(-14).map(([date,value])=>({date,profit:formatProfit(value),chartValue:Number(formatProfit(value,false))}));
+}

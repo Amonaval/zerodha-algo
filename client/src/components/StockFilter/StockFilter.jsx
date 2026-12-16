@@ -21,7 +21,11 @@ import { Search, Refresh } from '@mui/icons-material';
 import apiService from '../../services/api.service';
 import socketService from '../../services/socket.service';
 
-function StockFilter() {
+import ScopedStockFilter from './ScopedStockFilter';
+
+function StockFilter({scoped=false}){return scoped?<ScopedStockFilter/>:<LegacyStockFilter/>;}
+
+function LegacyStockFilter() {
   const [filters, setFilters] = useState({
     priceMin: '',
     priceMax: '',

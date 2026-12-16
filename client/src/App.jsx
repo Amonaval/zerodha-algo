@@ -352,8 +352,8 @@ function AppShell({ identity }) {
               <Routes>
                 <Route path="/" element={scoped ? <IntelligenceHome verified storageReady={identity.storageReady} /> : privateRoute(<IntelligenceHome />)} />
                 <Route path="/my-stocks" element={scoped ? <MyStocks verified storageReady={identity.storageReady} /> : privateRoute(<MyStocks />)} />
-                <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
-                <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
+                <Route path="/dashboard" element={scoped&&identity.storageReady?<Dashboard scoped />:safeRoute("Trading dashboard", <Dashboard />)} />
+                <Route path="/filter" element={scoped&&identity.storageReady?<StockFilter scoped />:safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={scoped&&identity.storageReady?<StrategyBuilder scoped />:safeRoute("Strategy builder", <StrategyBuilder />)} />
                 <Route path="/settings" element={browser?<Settings browser />:verified&&identity.storageReady?<Settings verified />:safeRoute("Profile & settings", <Settings />)} />
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />

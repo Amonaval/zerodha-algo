@@ -26,7 +26,11 @@ import {
 import apiService from '../../services/api.service';
 import socketService from '../../services/socket.service';
 
-function Dashboard() {
+import ScopedTradingDashboard from './ScopedTradingDashboard';
+
+function Dashboard({scoped=false}){return scoped?<ScopedTradingDashboard/>:<LegacyDashboard/>;}
+
+function LegacyDashboard() {
   const chart = useChartPalette();
   const [stats, setStats] = useState({
     totalTrades: 0,

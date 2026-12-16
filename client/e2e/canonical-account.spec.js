@@ -117,6 +117,18 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByLabel('Rule threshold').fill('1200');
   await page.getByRole('button',{name:'Save strategy draft'}).click();
   await expect(page.getByRole('button',{name:'Edit Account draft'})).toBeVisible();
+  await page.goto(origin+'/dashboard');
+  await expect(page.getByRole('heading',{name:'Trading dashboard',exact:true})).toBeVisible();
+  await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
+  await expect(page.getByText('Paper outcomes by close date (UTC)')).toBeVisible();
+  await page.goto(origin+'/filter');
+  await page.getByLabel('Minimum close (₹)').fill('1000');
+  await page.getByRole('button',{name:'Search saved stocks'}).click();
+  await expect(page.getByText('Evaluated 2 / 2 selected stocks · 1 matches')).toBeVisible();
+  await expect(page.getByRole('table',{name:'Filtered saved stocks'}).getByRole('row',{name:/INFY/})).toBeVisible();
+  await page.getByLabel('Minimum volume (shares)').fill('100');
+  await page.getByRole('button',{name:'Search saved stocks'}).click();
+  await expect(page.getByText('Evaluated 1 / 2 selected stocks · 1 matches')).toBeVisible();
   await page.goto(origin+'/scanner');
   await expect(page.getByText('Personal research universe: 2 distinct stocks')).toBeVisible();
   await expect(page.getByText('Evaluated 2 / 2 saved stocks for this rule.')).toBeVisible();
@@ -175,6 +187,12 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByText('No saved alerts yet.')).toBeVisible();
   await page.goto(origin+'/strategies');
   await expect(page.getByText('No saved strategies yet.')).toBeVisible();
+  expect(legacyReads).toEqual([]);
+  await page.goto(origin+'/dashboard');
+  await expect(page.getByText('No paper trades yet.')).toBeVisible();
+  await page.goto(origin+'/filter');
+  await page.getByRole('button',{name:'Search saved stocks'}).click();
+  await expect(page.getByText('Evaluated 0 / 0 selected stocks · 0 matches')).toBeVisible();
   expect(legacyReads).toEqual([]);
   // A stale session view cannot address B's private repository.
   expect((await context.request.get(origin + '/api/account/workspace', { headers: { 'x-workspace-session': identityA.sessionKey } })).status()).toBe(409);
