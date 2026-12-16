@@ -1,5 +1,7 @@
 # Engineering decisions — current overrides
 
+D18 — Canonical product unification. The separate account preview was justified for isolated authentication/RLS/broker tests, but extending it into an alternate product diverged from founder intent. Existing App.jsx shell/navigation/routes/themes are canonical. Reuse verified account identity and workspace services in that product, with explicit safe feature gating; never mount unsafe legacy APIs for hosted accounts or fall back to legacy identity. Keep preview as test harness and preserve local legacy capabilities/data. One user-facing application and one production deployable; internal security module boundaries may remain. Avoid further standalone UI work. See the four-MVP roadmap and AGENTS leadership mandate.
+
 D17 — Retain declarative React Router. The 16 static paths and a development-only playground use BrowserRouter, lazy elements, NavLink and navigation hooks. No typed screener URL schema has been approved to justify a second router or a route-tree rewrite. The supported upgrade removes the react-router-dom re-export and preserves the existing history contract. See the [official migration guide](https://reactrouter.com/upgrading/v7).
 
 API boundary decision: Restrict legacy profile credentials and profile_auth sign-out to the trusted API boundary (same origin, explicit loopback port 5000 in development only); foreign origins must use a same-origin proxy. Static routing distinguishes API and asset failures from UI navigation.
