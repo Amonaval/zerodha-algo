@@ -12,7 +12,7 @@ export function buildToday(holdings,watchlist,{effective=false,complete=true}={}
   const label=row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol;
   const owned=new Set(portfolio.rows.map(label));
   const rows=portfolio.rows.map(row=>({symbol:label(row),owned:true,tracked:row.tracked,
-    weight:complete?allocation(row.cost,portfolio.total):null,source:['manual','csv','broker','combined'].includes(row.source)?row.source:'unknown'}));
+    weight:complete?allocation(row.cost,portfolio.total):null,source:(['manual','csv'].includes(row.source)||(effective&&['broker','combined'].includes(row.source)))?row.source:'unknown'}));
   const watchOnly=watchlist.filter(row=>!owned.has(row.symbol)).map(row=>row.symbol).sort();
   rows.push(...watchOnly.map(symbol=>({symbol,owned:false,tracked:true,weight:null,source:'watchlist'})));
   return {available:true,rows,uniqueCount:rows.length,holdingCount:owned.size,watchCount:watchlist.length,

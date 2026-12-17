@@ -70,8 +70,8 @@ export async function readScopedResearch(context,brokerSymbols=[]){
 
 export function watchEvidence(model,item){
   const market=model?.market;
-  const row=market?.stocks.find(stock=>stock.symbol===item.symbol);
-  const historical=market?.historicalStocks?.find(stock=>stock.symbol===item.symbol);
+  const row=market?.stocks.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===item.symbol);
+  const historical=market?.historicalStocks?.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===item.symbol);
   const observation=row||historical;
   const status=market?.requestedStatus?.[item.symbol];
   if(!observation&&model?.deferred?.includes(item.symbol))return {...item,pending:true,status:'capacity'};

@@ -36,10 +36,11 @@ export function brokerStockRows(saved,report){
   const bySymbol=new Map(rows.map((row,index)=>[row.symbol,index]));
   for(const broker of report){
     const nse=isNse(broker);
-    const index=nse?bySymbol.get(broker.symbol):undefined;
-    if(index!==undefined&&!rows[index].broker)rows[index]={...rows[index],broker};
-    else rows.push({symbol:nse?broker.symbol:(broker.exchange||'—')+':'+(broker.symbol||'—'),
-      broker,brokerOnly:true,pending:!nse});
+    const symbol=nse?broker.symbol:(broker.exchange||'—')+':'+(broker.symbol||'—');
+    const index=bySymbol.get(symbol);
+    if(index!==undefined&&!rows[index].broker)rows[index]={...rows[index],broker,pending:!nse,
+      brokerOnly:!rows[index].tracked&&rows[index].source==='broker'};
+    else rows.push({symbol,broker,brokerOnly:true,pending:!nse});
   }
   return rows;
 }

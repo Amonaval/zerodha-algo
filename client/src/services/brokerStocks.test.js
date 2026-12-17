@@ -36,3 +36,10 @@ test('only exact valid NSE identifiers enter research regardless of settlement s
     {...stock,symbol:'ONLYBSE',exchange:'BSE'},{...stock,symbol:'INFY.NS'},
     {...stock,symbol:'M&M'},{...stock,symbol:null}])).toEqual(['CMSINFO','INFY','M&M']);
 });
+
+test('reviewed BSE ownership remains a single exchange-specific research row',()=>{
+  const saved=[{symbol:'BSE:INFY',owned:true,tracked:false,source:'broker'}];
+  const rows=brokerStockRows(saved,[{...stock,exchange:'BSE'}]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({symbol:'BSE:INFY',owned:true,pending:true,brokerOnly:true});
+});

@@ -7,6 +7,7 @@ import {Link} from 'react-router';
 import {useQuery} from '@tanstack/react-query';
 import {brokerResearchSymbols,brokerStockRows,useBrokerStocks} from '../../services/brokerStocks';
 import {buildToday} from '../../account/todayBriefModel';
+import {effectiveInvestments} from '../../account/effectiveInvestments';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer} from 'recharts';
@@ -46,7 +47,7 @@ function CloseHistory({history,symbol}){
   </Box>;
 }
 function missingObservation(item){
-  if(item.brokerOnly&&item.broker.exchange!=='NSE')return 'No exchange-matched daily research available.';
+  if(item.broker&&item.broker.exchange!=='NSE')return 'No exchange-matched daily research available.';
   switch(item.status){
     case 'practice':return 'Practice prices are excluded for Zerodha holdings.';
     case 'noPersonalFeed':return 'No daily coverage for this symbol. Personal symbol research is unavailable.';
@@ -60,10 +61,11 @@ function missingObservation(item){
 function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   const membership = <Typography variant="caption" color="text.secondary" display="block">
-    {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : item.tracked ? 'Following' : null}
+    {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : item.tracked ? 'Following' : item.broker?'Ownership review needed':null}
+    {item.manual&&<Box component="span" display="block">Saved manual / CSV</Box>}
     {item.broker && <Box component="span" display="block">
       Zerodha · {item.broker.exchange || '—'} · Qty {item.broker.quantity ?? '—'} · T1 {item.broker.t1Quantity ?? '—'}
-      {item.broker.reviewReason && <Box component="span" display="block">{item.broker.reviewReason}</Box>}
+      {(item.ownershipReason||item.broker.reviewReason) && <Box component="span" display="block">{item.ownershipReason||item.broker.reviewReason}</Box>}
     </Box>}
   </Typography>;
   const unfollow = item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
@@ -96,7 +98,7 @@ function Row({ item, onRemove, busy }) {
         </TableCell>
         <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Historical · not current" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-          <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open && !item.brokerOnly) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
+          <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open && !item.broker) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           {unfollow}
         </TableCell>
       </TableRow>
@@ -137,16 +139,22 @@ export default function MyStocks() {
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
-  const brief=data && research.data && !research.isError && buildToday(research.data.holdings,data.items);
+  const ownership=data&&research.data&&!research.isError?effectiveInvestments(research.data.holdings,snapshot?.rows,snapshot?.decisions):null;
+  const brief=ownership&&buildToday(ownership.combined,data.items,{effective:!!snapshot,complete:ownership.complete.combined});
+  const manualSymbols=new Set(ownership?.manual.map(row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol)??[]);
+  const unresolved=new Map(ownership?.unresolved.map(item=>[item.row,item.reason])??[]);
   const stocks=brief?.available ? brokerStockRows(brief.rows,snapshot?.rows||[]) : null;
+  const [filter,setFilter]=useState('all');
   const rows=stocks?.map(row=>{
+    row={...row,manual:manualSymbols.has(row.symbol),ownershipReason:unresolved.get(row.broker)};
     if(row.pending)return row;
     if(row.broker&&research.data.market&&research.data.market.synthetic!==false)return {...row,pending:true,status:'practice'};
     const item=watchEvidence(research.data,row);
     if(item.broker&&item.status==='unavailable'&&research.data.researchAccess!=='personal')
       return {...item,status:'noPersonalFeed'};
     return item;
-  });
+  }).filter(row=>filter==='all'||(filter==='owned'&&row.owned)||(filter==='zerodha'&&row.broker)||
+    (filter==='manual'&&row.manual)||(filter==='watchlist'&&row.tracked));
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -193,9 +201,14 @@ export default function MyStocks() {
 
       {snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
-        Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Broker quantities stay separate from saved holdings and portfolio totals.
+        Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Eligible reviewed holdings are represented in Today and Portfolio Intelligence. Saved manual holdings remain separate.
       </Alert>}
       {brokerError&&<Alert severity="warning">The Zerodha connection could not be confirmed. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
+      <Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
+        {Object.entries({all:'All',owned:'Owned',zerodha:'Zerodha',manual:'Manual',watchlist:'Watchlist'}).map(([id,label])=>
+          <Button key={id} size="small" variant={filter===id?'contained':'outlined'} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</Button>)}
+      </Box>
+      {ownership?.unresolved.length>0&&<Alert severity="warning" sx={{mb:2}} action={<Button component={Link} to="/portfolio">Review ownership</Button>}>{ownership.unresolved.length} broker rows need review. Unresolved quantities are not added to combined totals.</Alert>}
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
           onChange={(e) => setInput(e.target.value.toUpperCase())} slotProps={{ htmlInput: { maxLength: 20 } }} />
@@ -208,7 +221,7 @@ export default function MyStocks() {
       {!rows && !error && !research.isError && (!data || !research.data) && <StatePanel kind="loading" title="Loading your watchlist" />}
 
       {rows?.length === 0 && (
-        <StatePanel title="Build your watchlist" detail="Add holdings in Portfolio or follow NSE symbols here. For example, INFY, DIXON or CDSL." />
+        <StatePanel title={filter==='all'?'Build your watchlist':'No stocks in this view'} detail={filter==='all'?'Add holdings in Portfolio or follow NSE symbols here. For example, INFY, DIXON or CDSL.':'Choose another source to see your other stocks.'} />
       )}
 
       {(research.isError || brief?.available===false) && <Alert severity="error" action={<Button onClick={()=>{void query.refetch();void research.refetch();}}>Retry</Button>}>Could not load your holdings and follows.</Alert>}
