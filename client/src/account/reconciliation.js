@@ -1,4 +1,4 @@
-import {units,rupees} from './portfolioCostMath';
+import {units,rupees,brokerPrice,brokerCost} from './portfolioCostMath';
 
 // Read-only comparison against the existing NSE-only workspace contract.
 // A symbol/exchange match is not proof of ISIN or account-wide equivalence.
@@ -15,8 +15,8 @@ function validIdentity(row) {
     Number.isSafeInteger(row.instrumentToken) && row.instrumentToken>0;
 }
 function positionReview(row,duplicate,sameIsin) {
-  if(duplicate)return 'Repeated instrument. Check for double counting.';
   if(sameIsin)return 'Same ISIN on multiple rows. Check for overlapping shares.';
+  if(duplicate)return 'Repeated instrument. Check for double counting.';
   if(!['NSE','BSE'].includes(row.exchange)||!symbolPattern.test(row.symbol||''))return 'Instrument mapping unavailable.';
   if(row.t1Quantity>0)return 'Settlement pending. T1 is shown separately.';
   if(row.usedQuantity>0)return 'Shares already used or sold.';
@@ -31,8 +31,8 @@ function positionReview(row,duplicate,sameIsin) {
   return null;
 }
 function amount(quantity,price){
-  const q=units(String(quantity)),p=units(String(price));
-  return q&&p?rupees(q*p):null;
+  const cost=brokerCost(units(String(quantity)),price);
+  return cost===null?null:rupees(cost);
 }
 
 export function reconcileHoldings(broker, workspace, synthetic = false) {
@@ -57,7 +57,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     const validSymbol = typeof row.symbol === 'string' && symbolPattern.test(row.symbol);
     const existing = row.exchange === 'NSE' && validSymbol ? workspace.find(item => (item.exchange??'NSE')==='NSE' && item.symbol === row.symbol) : undefined;
     if (existing) seen.add(existing);
-    const quantity = decimalKey(row.quantity, true), t1 = decimalKey(row.t1Quantity, true), cost = decimalKey(row.averagePrice);
+    const quantity = decimalKey(row.quantity, true), t1 = decimalKey(row.t1Quantity, true), cost = brokerPrice(row.averagePrice)?.canonical??null;
     const duplicate=counts.get(row.exchange + ':' + row.symbol)!==1||(tokens.get(row.instrumentToken)||0)>1;
     let status;
     if (!validSymbol || row.exchange !== 'NSE') status = 'unsupported';
@@ -67,7 +67,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     else if (existing && (row.discrepancy===true ||
       [row.usedQuantity,row.collateralQuantity,row.mtfQuantity].some(value=>value!=null&&value!==0))) status='restricted';
     else if (!existing) status = 'broker_only';
-    else if (quantity === decimalKey(existing.quantity) && cost === decimalKey(existing.avgPrice)) status = 'matching';
+    else if (quantity === decimalKey(existing.quantity) && cost === brokerPrice(existing.avgPrice)?.canonical) status = 'matching';
     else status = 'different';
     const sameIsin = (isins.get(row.isin)||0)>1;
     const reviewReason=synthetic?'Sample only':positionReview(row,duplicate,sameIsin);
@@ -75,6 +75,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     const reportedValue=reviewReason?null:amount(row.quantity,row.lastPrice);
     let importReview = 'not_new';
     if (synthetic) importReview = 'synthetic';
+    else if (!existing&&sameIsin) importReview = 'identity';
     else if (status === 'broker_only') {
       if (!validIdentity(row)||sameIsin) importReview = 'identity';
       else if (reviewReason) importReview = 'position';

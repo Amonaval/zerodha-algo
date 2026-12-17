@@ -69,3 +69,19 @@ describe('reviewed ownership integration golden fixtures',()=>{
     expect(summarizeValuation(model.combined,followed,market).value).toBeNull();
   });
 });
+
+it('accepts actual six-decimal Zerodha costs without premature per-share rounding',()=>{
+  const reviewed=report([
+    {...infy,symbol:'CEINSYS',exchange:'BSE',quantity:82,realisedQuantity:82,averagePrice:654.758536,lastPrice:590},
+    {...infy,symbol:'DHANUKA',quantity:18,realisedQuantity:18,averagePrice:853.844444,isin:'INE467B01029',instrumentToken:123456},
+  ]);
+  const model=effectiveInvestments([],reviewed);
+  expect(model.unresolved).toHaveLength(0);
+  expect(model.combined).toHaveLength(2);
+  expect(summarizePortfolio(model.combined,[]).total).toBe(6905939994400n);
+  const saved={symbol:'DHANUKA',quantity:'2',avgPrice:'800',source:'manual',revision:1};
+  const key=ownershipReviewKey(saved,reviewed[1]);
+  const separate=effectiveInvestments([saved],[reviewed[1]],{[key]:'separate'});
+  expect(summarizePortfolio(separate.combined,[]).total).toBe(1696919999200n);
+  expect(effectiveInvestments([saved],[{...reviewed[1],averagePrice:853.844445}],{[key]:'separate'}).complete.combined).toBe(false);
+});

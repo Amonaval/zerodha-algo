@@ -8,7 +8,7 @@ describe('portfolio intelligence',()=>{
     expect(screen.getByRole('table',{name:'Acquisition cost allocation'})).toBeTruthy();
     expect(screen.getAllByText('₹8,641.50').length).toBe(2);
     expect(screen.getByText(/Market price coverage is unavailable/)).toBeTruthy();
-    expect(screen.getByText(/1 of 1 holdings not on My Stocks/)).toBeTruthy();
+    expect(screen.getByText(/1 of 1 holdings not explicitly followed/)).toBeTruthy();
   });
 });
 

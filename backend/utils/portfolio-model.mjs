@@ -7,6 +7,27 @@ export function units(value) {
   return result > 0n && result <= 1000000000000n ? result : null;
 }
 const round = (n,d) => (n + d/2n)/d;
+// Broker averages are reported at variable precision. Keep the original
+// decimal for identity and calculate the extended cost before rounding to
+// the existing 10^-8 INR amount scale. Saved workspace inputs remain 4dp.
+export function brokerPrice(value){
+  if(typeof value!=='string'&&typeof value!=='number')return null;
+  const text=String(value);
+  if(!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,20})?$/.test(text))return null;
+  const [whole,fraction='']=text.split('.');
+  const scale=10n**BigInt(fraction.length);
+  const numerator=BigInt(whole)*scale+BigInt(fraction||'0');
+  if(numerator<=0n||numerator>100000000n*scale)return null;
+  return {numerator,scale,canonical:whole+(fraction.replace(/0+$/,'')?'.'+fraction.replace(/0+$/,''):'')};
+}
+export function brokerCost(quantity,averagePrice){
+  const price=brokerPrice(averagePrice);
+  return typeof quantity==='bigint'&&quantity>0n&&price?round(quantity*price.numerator*10000n,price.scale):null;
+}
+export function brokerAverageUnits(value){
+  const price=brokerPrice(value);
+  return price?round(price.numerator*10000n,price.scale):null;
+}
 export function rupees(cost) {
   // Products are scaled by 10^8; round only for display in paise.
   const paise=round(cost,1000000n);
@@ -40,13 +61,19 @@ function observationIndex(market) {
 function acquisition(row) {
   const quantity=units(row?.quantity),price=units(row?.avgPrice);
   if(quantity===null||price===null)return null;
-  if(row.ownershipLots===undefined)return {quantity,cost:quantity*price};
+  if(row.ownershipLots===undefined){
+    if(row.brokerAvgPrice===undefined)return {quantity,cost:quantity*price};
+    const cost=brokerCost(quantity,row.brokerAvgPrice);
+    return row.source==='broker'&&cost!==null&&brokerAverageUnits(row.brokerAvgPrice)===price?{quantity,cost}:null;
+  }
   if(row.source!=='combined'||!Array.isArray(row.ownershipLots)||row.ownershipLots.length!==2)return null;
   let total=0n,cost=0n;
   for(const lot of row.ownershipLots){
     const q=units(lot?.quantity),p=units(lot?.avgPrice);
     if(q===null||p===null)return null;
-    total+=q;cost+=q*p;
+    const basis=lot.brokerAvgPrice===undefined?q*p:brokerCost(q,lot.brokerAvgPrice);
+    if(basis===null||(lot.brokerAvgPrice!==undefined&&brokerAverageUnits(lot.brokerAvgPrice)!==p))return null;
+    total+=q;cost+=basis;
   }
   return total===quantity&&round(cost,total)===price?{quantity,cost}:null;
 }

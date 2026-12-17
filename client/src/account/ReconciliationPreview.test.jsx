@@ -8,7 +8,7 @@ describe('portfolio reconciliation preview',()=>{
     expect(screen.getByRole('table',{name:'Portfolio reconciliation'})).toBeTruthy();
     expect(screen.getByText('Values differ')).toBeTruthy();
     expect(screen.getByText('csv')).toBeTruthy();
-    expect(screen.getByText(/No import, merge or deletion/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is imported, merged or deleted/)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

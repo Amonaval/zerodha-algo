@@ -8,7 +8,7 @@ describe('read-only broker reconciliation',()=>{
   it('compares exact bounded decimal values without rounding',()=>{
     expect(status([broker])).toEqual(['matching']);
     expect(status([{...broker,quantity:8}])).toEqual(['different']);
-    expect(status([{...broker,averagePrice:1234.50001}])).toEqual(['incomplete']);
+    expect(status([{...broker,averagePrice:1234.50001}])).toEqual(['different']);
   });
   it('does not combine pending or missing T1 quantities',()=>{
     expect(status([{...broker,t1Quantity:1}])).toEqual(['pending']);
@@ -44,7 +44,7 @@ describe('advisory import review',()=>{
       expect(review([{...clean,...change}])).toBe('position');
     }
     expect(review([{...clean,t1Quantity:1}])).toBe('review');
-    expect(review([{...clean,averagePrice:801.78125}])).toBe('review');
+    expect(review([{...clean,averagePrice:801.78125}])).toBe('schema_gate');
   });
 });
 
