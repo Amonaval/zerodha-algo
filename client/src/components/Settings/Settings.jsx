@@ -3,6 +3,7 @@ import ServerTools from '../Access/ServerTools';
 import BrokerConnection from './BrokerConnection';
 import ScopedBrokerConnection from './ScopedBrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
+import SamplePlayground from '../Access/SamplePlayground';
 import ScopedPreferences from './ScopedPreferences';
 import GuestImport,{WorkspaceBackup} from './GuestImport';
 import MarketDataSettings from './MarketDataSettings';
@@ -30,7 +31,7 @@ function TabPanel({ children, value, index }) {
   );
 }
 
-const Settings = ({browser=false,verified=false}) => {
+const Settings = ({browser=false,verified=false,sample=false}) => {
   const [tabValue, setTabValue] = useState(0);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileConfig, setProfileConfig] = useState(null);
@@ -44,10 +45,11 @@ const Settings = ({browser=false,verified=false}) => {
     <Box>
       <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
 
-      {!verified&&<BrowserProfiles active={browser} />}
+      <SamplePlayground verified={verified}/>
+      {!verified&&!sample&&<BrowserProfiles active={browser} />}
       {verified&&<GuestImport/>}
       {!browser&&<WorkspaceBackup/>}
-      {(browser||verified)&&<ScopedBrokerConnection verified={verified}/>}
+      {sample?<Alert severity="info">Sample workspace: no real broker connection or external orders.</Alert>:(browser||verified)&&<ScopedBrokerConnection verified={verified}/>}
       <ScopedPreferences/>
       <PaperTradingDashboard scoped/>
       <Alert severity="info">Review saved rules under Alerts and Strategy builder. Automatic notifications and execution are unavailable.</Alert>

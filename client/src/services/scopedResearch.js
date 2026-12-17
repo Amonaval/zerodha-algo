@@ -2,6 +2,7 @@ import {readAccountWatchlist} from './accountWatchlist';
 import {readScopedHoldings} from './scopedHoldings';
 import {accountApi} from '../account/api';
 import {readBrowserProfile} from './browserWorkspace';
+import {isSampleProfile} from './sampleProfiles';
 import {buildToday} from '../account/todayBriefModel';
 import {buildPulse,pct} from '../account/marketPulseMath';
 import {units,expandHistory} from '../account/portfolioCostMath';
@@ -27,16 +28,17 @@ export async function readWorkspace({subject,mode,signal}){
 // when the server explicitly enables symbol research do we send instrument IDs
 // for this computation (never quantities, costs, profile IDs or credentials).
 export async function readScopedResearch(context){
+  const sample=context.mode==='browser'&&isSampleProfile(context.subject);
   const request={signal:context.signal,credentials:'omit',redirect:'error',cache:'no-store'};
   const [saved,response]=await Promise.all([readWorkspace(context),
-    fetch('/api/account/observations',request).then(async r=>({
+    fetch(sample?'/api/account/sample-observations':'/api/account/observations',request).then(async r=>({
       shared:r.ok?await r.json():null,access:r.headers?.get?.('X-EquitySaar-Symbol-Research'),
       status:r.ok?'available':'provider_unavailable'
     })).catch(()=>({shared:null,access:null,status:'provider_unavailable'}))]);
   const wanted=new Set([...saved.holdings,...saved.watchlist].map(row=>row.symbol));
-  let shared=response.shared;
+  let shared=sample&&response.shared?.synthetic!==true?null:response.shared;
   let marketStatus=shared?'available':response.status==='available'?'approval_required':response.status;
-  if(['personal','shared'].includes(response.access)&&(!shared||shared.source==='Yahoo Finance daily')){
+  if(!sample&&['personal','shared'].includes(response.access)&&(!shared||shared.source==='Yahoo Finance daily')){
     const symbols=[...wanted].filter(symbol=>/^[A-Z0-9&-]{1,20}$/.test(symbol)).sort().slice(0,125);
     try{
       const r=await fetch('/api/account/observations/symbols?symbols='+encodeURIComponent(symbols.join(',')),

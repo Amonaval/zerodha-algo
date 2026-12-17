@@ -6,6 +6,7 @@ import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography, 
 import { APP_NAME, APP_TAGLINE } from '../../design-system/brand';
 import { setActiveProfile } from '../../services/activeProfile';
 import BrowserProfiles from './BrowserProfiles';
+import SamplePlayground from './SamplePlayground';
 
 const BASE = __EQUITYSAAR_API_BASE__;
 
@@ -78,7 +79,7 @@ export default function SignIn({ onDone, inline = false }) {
   if (inline) return form;
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, maxWidth: 440, width: '100%' }}>{form}{browser&&<BrowserProfiles />}</Paper>
+      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, maxWidth: 440, width: '100%' }}>{form}{browser&&<BrowserProfiles />}<SamplePlayground/></Paper>
     </Box>
   );
 }

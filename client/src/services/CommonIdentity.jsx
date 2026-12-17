@@ -10,6 +10,7 @@ import { StatePanel } from '../design-system/components';
 import { invalidateActiveRequests } from './activeProfile';
 import { selectedBrowserProfile,readBrowserProfile,BROWSER_SELECTION } from './browserWorkspace';
 import socketService from './socket.service';
+import {isSampleProfile} from './sampleProfiles';
 import { IDENTITY_MARKER, hasAccountMarker, markAccountTransition, recordVerifiedSession, allowLocalEntry } from './identityMarker';
 
 // Only the server's verified identity response authorizes account mode.
@@ -17,7 +18,7 @@ import { IDENTITY_MARKER, hasAccountMarker, markAccountTransition, recordVerifie
 async function browserIdentity(){
   const id=selectedBrowserProfile();
   if(!id)return {kind:'local'};
-  try{const profile=await readBrowserProfile(id);return {kind:'browser',profileId:id,profileName:profile.name,storageReady:true};}
+  try{const profile=await readBrowserProfile(id);return {kind:'browser',profileId:id,profileName:profile.name,storageReady:true,sample:isSampleProfile(id)};}
   catch{return {kind:'unavailable'};}
 }
 export async function resolveIdentity(api = accountApi) {

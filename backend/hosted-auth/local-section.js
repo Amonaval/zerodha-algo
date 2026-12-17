@@ -44,6 +44,13 @@ function mountAccountSection(app,accountApp){
     }catch{return res.status(503).json({code:'observations_unavailable'});}
   });
   app.get('/api/account/launch-capabilities',(req,res)=>res.set('Cache-Control','no-store').json({samplePlayground:controlEnabled('samplePlayground')}));
+  const sampleRead=createObservations(null,()=>true);
+  app.get('/api/account/sample-observations',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    if(!controlEnabled('samplePlayground')||Object.keys(req.query).length)return res.status(403).json({code:'sample_unavailable'});
+    try{const market=await sampleRead();return res.json(market?.synthetic===true?compactHistories(market):null);}
+    catch{return res.status(503).json({code:'sample_unavailable'});}
+  });
   const encoded=new WeakMap();
   app.get('/api/account/observations',async(req,res)=>{
     res.set('Cache-Control','no-store');

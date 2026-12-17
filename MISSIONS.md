@@ -51,3 +51,5 @@ S1 candidate: compact canonical Today, separate unadjusted stock observations, i
 S2 source candidate: explicit identity failure messages, Vite startup discovery, rolling allowlisted Yahoo/cache/Supabase Auth/Kite preview diagnostics and canonical personal broker wiring. Actual provider and browser validation pending; legacy provider SDK logging is not yet comprehensive.
 
 S3 candidate: local verified UUID-bound Admin Control Center, versioned allowlisted runtime switches persisted outside source, backend checks for request/schedule/provider and registration gates. Secrets, provider permissions and bootstrap identity are not writable. No Supabase mutation. Integrated verification pending.
+
+S4 candidate: three reserved isolated browser sample workspaces use existing portable storage, seeded holdings/paper/virtual/rules, explicit reset, and the shared synthetic observation engine without switching server mode. Verified accounts must sign out first. Sample broker connections remain disabled. Browser verification pending.

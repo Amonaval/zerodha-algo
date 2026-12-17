@@ -110,7 +110,7 @@ function AppShell({ identity }) {
   const [signOutError, setSignOutError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const signOut = async () => {
-    if(browser){leaveBrowserProfile();clearActiveProfile();refreshIdentity('/');return;}
+    if(browser){leaveBrowserProfile();if(!identity.sample)clearActiveProfile();refreshIdentity('/');return;}
     if (!verified) { clearActiveProfile(); refreshIdentity('/'); return; }
     setSigningOut(true); setSignOutError(false);
     try { await signOutAccount(); }
@@ -296,7 +296,7 @@ function AppShell({ identity }) {
                 <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 750, letterSpacing: '-.04em' }}>{APP_NAME}</Typography>
                 <Typography variant="caption" sx={{ color: "text.secondary", display: { xs: 'none', sm: 'block' } }}>Investment intelligence</Typography>
               </Box>
-              {browser?<Chip label="Browser profile" size="small" variant="outlined" />:verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
+              {browser?<Chip label={identity.sample?'Sample playground':'Browser profile'} size="small" variant="outlined" />:verified ? <Chip label="Verified account" size="small" variant="outlined" /> : <Tooltip title={!modeConfirmed ? 'Waiting for server mode' : modeLocked ? 'Server mode is locked' : 'Switch data mode'}>
                 <span><Chip label={!modeConfirmed ? 'Mode unknown' : demoMode ? 'Demo' : operatingMode === 'brokerless' ? 'Daily data' : 'Live data'} size="small" variant="outlined" color={modeConfirmed && demoMode ? 'warning' : 'default'} clickable={modeConfirmed && !modeLocked && !switchingMode} onClick={modeConfirmed && !modeLocked && !switchingMode ? toggleDemoMode : undefined} /></span>
               </Tooltip>}
               {operator && vixData && <Chip label={`VIX ${vixData.vix?.toFixed(1) ?? '—'}`} size="small" variant="outlined" sx={{ display: { xs: 'none', md: 'inline-flex' } }} />}
@@ -350,7 +350,7 @@ function AppShell({ identity }) {
                 <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
-                <Route path="/settings" element={safeRoute("Profile & settings", <Settings browser={browser} verified={verified} />)} />
+                <Route path="/settings" element={safeRoute("Profile & settings", <Settings browser={browser} verified={verified} sample={identity.sample===true} />)} />
                 {verified&&identity.admin&&<Route path="/admin" element={<AdminControlCenter session={identity.sessionKey}/>}/>}
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
                 <Route path="/trades" element={safeRoute("Trade history", <TradeHistory />)} />

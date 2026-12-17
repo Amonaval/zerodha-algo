@@ -83,7 +83,9 @@ async function daily(demo) {
     const results=await Promise.allSettled(universe.map(symbol=>snapshot._fetchEntry(symbol,true)));
     const bundle=dailyBundle(results.filter(r=>r.status==='fulfilled').map(r=>r.value),true);
     if(!bundle)return null;
-    bundle.brief=await require('./morning-brief.service').assembleBrief();
+    bundle.brief=require('./mock.service').getMorningBrief();
+    bundle.indices=[{symbol:'NIFTY50',close:'26000',previousClose:'25845',comparable:true},{symbol:'NIFTYBANK',close:'63500',previousClose:'63000',comparable:true}];
+    bundle.sectors=[{symbol:'NIFTYIT',close:'104',previousClose:'100',comparable:true},{symbol:'NIFTYBANK',close:'98',previousClose:'100',comparable:true},{symbol:'NIFTYREALTY',close:'102.3',previousClose:'100',comparable:true}];
     bundle.rankings={dataSource:'demo',vix:16.4,opportunities:results.flatMap(r=>r.value?.ranking?[r.value.ranking]:[])
       .sort((a,b)=>b.totalScore-a.totalScore||a.symbol.localeCompare(b.symbol)).slice(0,10)};
     return bundle;

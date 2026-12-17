@@ -1,4 +1,5 @@
 import {validateRule,validateRules,RULE_CAP} from './rulesContract';
+import {isSampleProfile,samplePortable} from './sampleProfiles';
 // Browser-owned profiles. No token, legacy profile mapping or network access.
 export const BROWSER_SELECTION='es.browser.profile';
 const DB='equitysaar-browser-v1',STORE='profiles';
@@ -112,7 +113,7 @@ async function tx(mode,work){
 export async function listBrowserProfiles(){
   return tx('readonly',(store,done,abort)=>{
     const req=store.getAll();
-    req.onsuccess=()=>{try{done(req.result.map(validateRecord).map(({id,name})=>({id,name})));}catch(error){abort(error);}};
+    req.onsuccess=()=>{try{done(req.result.map(validateRecord).filter(row=>!isSampleProfile(row.id)).map(({id,name})=>({id,name})));}catch(error){abort(error);}};
   });
 }
 export async function readBrowserProfile(id){
@@ -122,12 +123,26 @@ export async function readBrowserProfile(id){
     req.onsuccess=()=>{try{done(validateRecord(req.result));}catch(error){abort(error);}};
   });
 }
-export async function importBrowserProfile(value){
+function storedProfile(value,id){
   const clean=validatePortable(value);
-  const row={...clean,version:4,id:crypto.randomUUID(),watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()})),virtual:(clean.virtual||[]).map(item=>({...item,revision:crypto.randomUUID()})),rules:(clean.rules||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
+  return {...clean,version:4,id,watchlist:clean.watchlist.map(item=>({...item,revision:crypto.randomUUID()})),holdings:clean.holdings.map(item=>({...item,revision:crypto.randomUUID()})),preferences:clean.preferences?{...clean.preferences,revision:crypto.randomUUID()}:null,paper:(clean.paper||[]).map(item=>({...item,revision:crypto.randomUUID()})),virtual:(clean.virtual||[]).map(item=>({...item,revision:crypto.randomUUID()})),rules:(clean.rules||[]).map(item=>({...item,revision:crypto.randomUUID()}))};
+}
+export async function importBrowserProfile(value){
+  const row=storedProfile(value,crypto.randomUUID());
   return tx('readwrite',(store,done,abort)=>{
     const count=store.count();
     count.onsuccess=()=>{if(count.result>=20){abort(new Error('Profile capacity reached'));return;}store.add(row);done(row);};
+  });
+}
+export async function openSampleProfile(id,{reset=false}={}){
+  if(!isSampleProfile(id))throw Error('Invalid sample profile');
+  return tx('readwrite',(store,done,abort)=>{
+    const req=store.get(id);
+    req.onsuccess=()=>{try{
+      if(req.result&&!reset)return done(validateRecord(req.result));
+      const row=validateRecord(storedProfile(samplePortable(id),id));
+      store.put(row);done(row);
+    }catch(error){abort(error);}};
   });
 }
 export const createBrowserProfile=name=>importBrowserProfile({version:1,name:name.trim(),watchlist:[],holdings:[]});
