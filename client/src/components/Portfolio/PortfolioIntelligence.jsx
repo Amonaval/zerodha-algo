@@ -14,13 +14,17 @@ import CheckCircle from '@mui/icons-material/CheckCircle';
 import Visibility from '@mui/icons-material/Visibility';
 import AccountBalance from '@mui/icons-material/AccountBalance';
 import Hub from '@mui/icons-material/Hub';
-import {analyzePortfolio} from '../../account/portfolioCostMath';
+import {analyzePortfolio,instrumentKey} from '../../account/portfolioCostMath';
+import {effectiveInvestments} from '../../account/effectiveInvestments';
+import {brokerResearchSymbols,useBrokerStocks} from '../../services/brokerStocks';
+import {useQuery} from '@tanstack/react-query';
+import {privateReadOptions} from '../../services/privateQuery';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
 import VirtualPortfolios from './VirtualPortfolios';
 import { readScopedResearch } from '../../services/scopedResearch';
 import PortfolioSummary from '../../account/PortfolioSummary.jsx';
-import { usePrivateQuery } from '../../services/PrivateQueryProvider';
+import { usePrivateScope } from '../../services/PrivateQueryProvider';
 
 const HEALTH_CONFIG = {
   URGENT: { color: 'error',   label: 'URGENT', icon: <Warning sx={{ fontSize: 14 }} />,       chip: 'error'   },
@@ -45,7 +49,8 @@ function HoldingRow({ h }) {
           <IconButton size="small" aria-label={`Details for ${h.symbol}`} aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(o => !o); }}>{open ? <KeyboardArrowUp /> : <KeyboardArrowDown />}</IconButton>
         </TableCell>
         <TableCell>
-          <StockIdentity symbol={h.symbol} sector={h.sector} />
+          <StockIdentity symbol={h.exchange==='BSE'?'BSE:'+h.symbol:h.symbol} sector={h.sector} />
+          <Typography variant="caption" color="text.secondary">{h.source==='broker'?'Zerodha':h.source==='combined'?'Manual + Zerodha':h.source==='csv'?'CSV':'Manual'}</Typography>
         </TableCell>
         <TableCell align="right">{h.qty}</TableCell>
         <TableCell align="right"><PriceDisplay value={h.entryPrice} /></TableCell>
@@ -111,21 +116,62 @@ function HoldingRow({ h }) {
 }
 
 export default function PortfolioIntelligence() {
-  const query = usePrivateQuery('research-observations',{},readScopedResearch);
+  const scope=usePrivateScope();
+  const {snapshot,error:brokerError}=useBrokerStocks(scope);
+  const [view,setView]=useState('combined');
+  const [,setReviewVersion]=useState(0);
+  const query=useQuery({
+    ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
+      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
+    enabled:scope.mode!=='unknown',
+    ...(snapshot?{gcTime:0}:{}),
+  });
   const data = query.data ?? null;
   const loading = query.isFetching;
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
 
-  const {summary,holdings=[],sectors=[],correlations=[]}=data?.holdings.length&&!query.isError?
-    analyzePortfolio(data.holdings,data.market):{};
+  const ownership=data&&!query.isError?effectiveInvestments(data.holdings,snapshot?.rows,snapshot?.decisions):null;
+  const selected=ownership?.[view]??[];
+  const complete=ownership?.complete[view]===true&&(view==='manual'||!!snapshot||!brokerError);
+  const market=view!=='manual'&&snapshot&&data?.market?.synthetic!==false?null:data?.market;
+  const analysis=selected.length?analyzePortfolio(selected,market):null;
+  const summary=analysis?.summary;
+  const holdings=analysis?.holdings.map((row,index)=>({...row,source:selected[index].source}))??[];
+  const sectors=complete?analysis?.sectors??[]:[];
+  const correlations=complete?analysis?.correlations??[]:[];
+  const unresolved=ownership?.unresolved.filter(item=>view==='combined'||(view==='zerodha'&&item.scope==='broker'))??[];
+  function decide(key,decision){
+    if(!snapshot||scope.revoked||scope.brokerStocks!==snapshot||snapshot.expiresAt<=Date.now())return;
+    snapshot.decisions={...snapshot.decisions,[key]:decision};
+    setReviewVersion(value=>value+1);
+  }
 
   return (
     <Box>
       <PageHeader title="Portfolio intelligence" description="Review holdings, concentration and research flags." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
-      {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>Synthetic closing prices for practice. Holdings are saved in your active workspace.</Alert>}
+      <Box sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}} role="group" aria-label="Investment source">
+        {Object.entries({combined:'Combined Portfolio',zerodha:'Zerodha',manual:'Manual'}).map(([id,label])=>
+          <Button key={id} variant={view===id?'contained':'outlined'} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</Button>)}
+      </Box>
+      {view!=='manual'&&!snapshot&&<Alert severity={brokerError?'warning':'info'} sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
+      {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}}>Reviewed Zerodha holdings as of {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Private to this tab until reload or expiry; not saved or exported.</Alert>}
+      {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
+      {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision})=>
+        <Alert key={reviewKey} severity={decision?'info':'warning'} sx={{mb:1}}>
+          {row.exchange}:{row.symbol} — saved {existing.quantity} at ₹{existing.avgPrice}; Zerodha {row.quantity} at ₹{row.averagePrice}. Confirm ownership before combining.
+          <Box sx={{display:'flex',flexWrap:'wrap',gap:1,mt:1}}>
+            <Button size="small" variant={decision==='same'?'contained':'outlined'} onClick={()=>decide(reviewKey,'same')}>Same shares — use Zerodha</Button>
+            <Button size="small" variant={decision==='separate'?'contained':'outlined'} onClick={()=>decide(reviewKey,'separate')}>Separate investments</Button>
+          </Box>
+        </Alert>)}
+      {unresolved.length>0&&<Alert severity="warning" sx={{mb:2}}>
+        {unresolved.length} ownership rows need review. Complete totals and allocations are withheld.
+        {unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · {reason}</Typography>)}
+      </Alert>}
+      {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Saved workspace'}/></Box>}
+      <Typography variant="h6" sx={{mt:2}}>Manage saved manual and CSV holdings</Typography>
       <HoldingsEditor />
-      {data&&!query.isError&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={data.holdings} watchlist={data.watchlist} market={data.market}/></Box>}
       <HoldingsExchange holdings={data?.holdings} />
       <VirtualPortfolios/>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -164,7 +210,7 @@ export default function PortfolioIntelligence() {
             )}
           </Grid>
 
-          {summary.pricedHoldings!==undefined&&<Alert severity={summary.pricedHoldings===summary.totalHoldings?'info':'warning'} sx={{mb:2}}>Supplied snapshot close {summary.valuationSession||'unavailable'} · {summary.pricedHoldings}/{summary.totalHoldings} holdings priced. {summary.pricedHoldings!==summary.totalHoldings?'Portfolio total and market-weight allocation are unavailable with partial coverage.':'Snapshot marks are not live prices.'}</Alert>}
+          {summary.pricedHoldings!==undefined&&<Alert severity={complete&&summary.pricedHoldings===summary.totalHoldings?'info':'warning'} sx={{mb:2}}>Supplied snapshot close {summary.valuationSession||'unavailable'} · {summary.pricedHoldings}/{summary.totalHoldings} represented holdings priced. {!complete||summary.pricedHoldings!==summary.totalHoldings?'Portfolio total and market-weight allocation are unavailable with partial coverage.':'Snapshot marks are not live prices.'}</Alert>}
           {/* ── Holdings table ── */}
           {holdings.length > 0 ? (
             <Paper sx={{ mb: 3 }}>
@@ -188,7 +234,7 @@ export default function PortfolioIntelligence() {
                         const order = { URGENT: 0, WATCH: 1, REVIEW: 2, HOLD: 3 };
                         return (order[a.health] ?? 4) - (order[b.health] ?? 4);
                       })
-                      .map(h => <HoldingRow key={h.symbol} h={h} />)
+                      .map(h => <HoldingRow key={instrumentKey(h)} h={h} />)
                     }
                   </TableBody>
                 </Table>
@@ -238,7 +284,7 @@ export default function PortfolioIntelligence() {
           )}
 
           {/* ── Correlations ── */}
-          {holdings.length>1&&correlations.length===0&&<Alert severity="info" sx={{mb:2}}>No material correlation confirmed from sufficient comparable dated history; this does not establish diversification.</Alert>}
+          {complete&&holdings.length>1&&correlations.length===0&&<Alert severity="info" sx={{mb:2}}>No material correlation confirmed from sufficient comparable dated history; this does not establish diversification.</Alert>}
           {correlations.length > 0 && (
             <Paper sx={{ p: 2 }}>
               <Typography variant="h6" gutterBottom>Correlated Holdings</Typography>

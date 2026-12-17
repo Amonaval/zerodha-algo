@@ -18,7 +18,7 @@ export function showBrokerStocks(scope,report){
     !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
   const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice})=>
     ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
-  scope.brokerStocks={rows,connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
+  scope.brokerStocks={rows,decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
 }
 
 export function validateBrokerStocks(scope,status){
