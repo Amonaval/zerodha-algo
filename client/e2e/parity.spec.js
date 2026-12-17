@@ -20,22 +20,29 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     const button = name => page.getByRole('button',{name,exact:true});
     const nav = name => page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
     const field = (name,value) => page.getByLabel(name,{exact:['Quantity','NSE symbol'].includes(name)}).fill(value);
-    if (identity === 'guest') await page.getByRole('button',{name:/Just let me explore/}).click();
+    let started;
+    const enter=async control=>{
+      started=performance.now();
+      await control.click();
+    };
+    if (identity === 'guest') await enter(page.getByRole('button',{name:/Just let me explore/}));
     else if (identity === 'named') {
       await page.getByLabel(/Your name/).fill('parity');
       await page.getByLabel(/Invite code/i).fill('fixture-invite');
-      await button('Continue').click();
+      await enter(button('Continue'));
     } else if (identity === 'browser') {
       await button('Use browser profiles').click();
       await field('New browser profile name','Parity');
-      await button('Create browser profile').click();
+      await enter(button('Create browser profile'));
     } else {
       await page.getByRole('link',{name:/Sign in or create/}).click();
       await page.getByLabel(/^Email address\s*\*?$/).fill(identity+'@example.invalid');
       await page.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
-      await button('Sign in').click();
+      await enter(button('Sign in'));
     }
     await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+    await expect(page.getByText(/Shared feed covers 4.*4 stocks/)).toBeVisible();
+    console.log(identity,'entry to Today with observations (ms)',Math.round(performance.now()-started));
     await nav('My Stocks');
     if (['guest','named'].includes(identity)) {
       for (const symbol of ['RELIANCE','TCS','HDFCBANK','SBIN']) {
@@ -58,8 +65,10 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await field('Virtual portfolio name','Same basket');
     await button('Create virtual portfolio').click();
     await expect(page.getByRole('heading',{name:'Same basket'})).toBeVisible();
+    started=performance.now();
     await nav('Today');
     await expect(page.getByText('Close-to-close move: -4.00%.')).toBeVisible();
+    console.log(identity,'return to Today with movement (ms)',Math.round(performance.now()-started));
     await expect(page.getByText('Sample business disclosure for review')).toBeVisible();
     await page.getByRole('button',{name:/More market detail/}).click();
     await nav('Scanner');

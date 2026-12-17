@@ -28,3 +28,10 @@ it('only compares with a same-bundle benchmark when all held close pairs are kno
  expect(buildPulse(holdings,brief,withIndex).benchmarkGap).toBeCloseTo(-3.33,2);
  expect(buildPulse(holdings,brief,{...withIndex,stocks:[market.stocks[0]]}).benchmarkGap).toBeNull();
 });
+
+it('rounds benchmark spread once and excludes duplicate holdings',()=>{
+ const rows=[holdings[0]],brief=buildToday(rows,[]);
+ const data={...market,stocks:[stock('INFY','100.006','100')],indices:[stock('NIFTY50','100.004','100')]};
+ expect(buildPulse(rows,brief,data).benchmarkGap).toBe(0);
+ expect(buildPulse([...rows,...rows],brief,data).change).toBeNull();
+});

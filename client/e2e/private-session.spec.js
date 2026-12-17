@@ -4,8 +4,11 @@ const origin = 'http://127.0.0.1:5189';
 const guestButton = page => page.getByRole('button', { name: /Just let me explore/ });
 async function guest(page) {
   await page.goto('/');
+  const started=performance.now();
   await guestButton(page).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+  await expect(page.getByText(/Shared feed covers [1-9].* return histories/)).toBeVisible();
+  console.log('Built guest entry to Today with observations (ms)',Math.round(performance.now()-started));
 }
 
 test.beforeEach(async ({ context }) => {

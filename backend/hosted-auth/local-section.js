@@ -1,6 +1,8 @@
 'use strict';
 // Optional additive account APIs. The existing legacy dashboard and profile
 // routes are never dispatched into this app. Local trusted development only.
+const {gzipSync}=require('node:zlib');
+const {compactHistories}=require('../utils/portfolio-model.mjs');
 const { createHostedAuthApp }=require('./app');
 const { SESSION, hasAccountCookie }=require('./account-cookie');
 const { createProvider }=require('./provider');
@@ -10,9 +12,22 @@ const { configureConsentBroker }=require('../broker-preview/personal');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback|guest-broker\/callback)\/?$/i.test(path);
 function mountAccountSection(app,accountApp){
   const read=require('../services/observations').createObservations(accountApp?.locals.sharedMarket);
+  const encoded=new WeakMap();
   app.get('/api/account/observations',async(req,res)=>{
     res.set('Cache-Control','no-store');
-    try{res.json(await read());}catch{res.status(503).json({code:'observations_unavailable'});}
+    try{
+      const market=await read();
+      if(!market)return res.json(null);
+      // Serialize only the immutable public bundle once per refresh.
+      if(!encoded.has(market))encoded.set(market,{bytes:Buffer.from(JSON.stringify(compactHistories(market)))});
+      const body=encoded.get(market);
+      res.type('application/json').vary('Accept-Encoding');
+      if(req.acceptsEncodings('gzip','identity')==='gzip'){
+        body.gzip??=gzipSync(body.bytes,{level:1});
+        return res.set('Content-Encoding','gzip').send(body.gzip);
+      }
+      res.send(body.bytes);
+    }catch{res.status(503).json({code:'observations_unavailable'});}
   });
   app.use((req,res,next)=>{
     if(isAccountPath(req.path)){

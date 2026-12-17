@@ -38,6 +38,7 @@ export function summarizeValuation(holdings,watchlist,market){
   const cost=summarizePortfolio(holdings,watchlist);
   const empty={available:false,covered:0,total:Array.isArray(holdings)?holdings.length:0,value:null,profit:null,coveredValue:null,coveredCost:null,largestWeight:null};
   if(!cost.available||!market||market.stale!==false||!Array.isArray(market.stocks))return empty;
+  if(new Set(market.stocks.map(row=>row.symbol)).size!==market.stocks.length)return empty;
   const marks=new Map(market.stocks.map(row=>[row.symbol,units(row.close)]));
   let value=0n,coveredCost=0n,largest=0n,covered=0;
   for(const row of holdings){
@@ -59,12 +60,39 @@ export function validSession(date){
 
 // All amounts are scaled integers. Cash inflows are positive. The caller
 // must know the timing of each flow, including an explicit zero for none.
-export function closeReturn(open,close,atOpen,atClose){
+function flowFactors(open,close,atOpen,atClose){
   if(![open,close,atOpen,atClose].every(value=>typeof value==='bigint'))return null;
   const base=open+atOpen, end=close-atClose;
   if(open<0n||base<=0n||close<0n||end<0n)return null;
-  const delta=end-base;
-  return Number((delta<0n?-1n:1n)*round((delta<0n?-delta:delta)*10000n,base))/100;
+  return {base,end};
+}
+
+export function percentChange(delta,base){
+  if(base<=0n)return null;
+  const result=Number((delta<0n?-1n:1n)*round((delta<0n?-delta:delta)*10000n,base))/100;
+  return Number.isFinite(result)?result:null;
+}
+
+export function closeReturn(open,close,atOpen,atClose){
+  const pair=flowFactors(open,close,atOpen,atClose);
+  return pair?percentChange(pair.end-pair.base,pair.base):null;
+}
+
+// Time-weighted return for a reconciled ledger only. Each subperiod must
+// contain no external flows except the two explicitly recorded boundaries.
+export function linkedReturn(periods){
+  if(!Array.isArray(periods)||!periods.length)return null;
+  let numerator=1n,denominator=1n,last;
+  for(const row of periods){
+    if(!validSession(row?.previousSession)||!validSession(row.session)||row.previousSession>=row.session||
+       (last&&(last.session!==row.previousSession||last.close!==row.open)))return null;
+    const pair=flowFactors(row.open,row.close,row.atOpen,row.atClose);
+    if(!pair)return null;
+    numerator*=pair.end;
+    denominator*=pair.base;
+    last=row;
+  }
+  return percentChange(numerator-denominator,denominator);
 }
 
 export function alignedReturnCorrelation(xs=[],ys=[]){
@@ -174,7 +202,7 @@ export function analyzePortfolio(rows,market) {
     bucket.symbols.push(symbol);
     bySector.set(sector,bucket);
     const delta=close-price;
-    const pnlPct=Number((delta<0n?-1n:1n)*round((delta<0n?-delta:delta)*10000n,price))/100;
+    const pnlPct=percentChange(delta,price);
     const marketState=row.evidence?.state||{};
     const health=deriveHealth(marketState,pnlPct,row.evidence?.technicals||{});
     counts[health.health]++;
@@ -197,8 +225,36 @@ export function analyzePortfolio(rows,market) {
   const risk=holdings.find(h=>h.health==='URGENT')||holdings.find(h=>h.health==='WATCH');
   return {holdings,sectors,correlations,summary:{...counts,totalHoldings:rows.length,
     portfolioValue:asNumber(valuation.value),totalPnL:asNumber(valuation.profit),
-    totalPnLPct:valuation.profit===null?null:Math.round(Number(valuation.profit)/Number(valuation.coveredCost)*10000)/100,
+    totalPnLPct:valuation.profit===null?null:percentChange(valuation.profit,valuation.coveredCost),
     pricedHoldings:valuation.covered,coveredValue:asNumber(valuation.coveredValue),
     valuationSession:market?.session??null,topRisk:risk?.healthReason??null,
     dataSource:market?.synthetic?'demo':market?'daily':'unavailable'}};
+}
+
+// A single public timeline avoids repeating the same dates for every stock.
+// Only exact matching suffixes are packed. Preserve exceptional intervals as-is.
+export function compactHistories(market){
+  const longest=market.stocks.reduce((best,row)=>{
+    const history=row.evidence?.returnHistory;
+    return history?.length>best.length?history:best;
+  },[]);
+  if(!longest.length)return market;
+  const intervals=longest.map(({previousSession,session})=>({previousSession,session}));
+  const stocks=market.stocks.map(row=>{
+    const {returnHistory:history,...other}=row.evidence;
+    if(!history?.length)return row;
+    const offset=intervals.length-history.length;
+    if(!history.every((item,i)=>item.comparable===true&&Number.isFinite(item.change)&&
+      item.session===intervals[offset+i].session&&item.previousSession===intervals[offset+i].previousSession))return row;
+    return {...row,evidence:{...other,changes:history.map(item=>item.change)}};
+  });
+  return {...market,intervals,stocks};
+}
+
+export function expandHistory(row,intervals){
+  if(!row.evidence?.changes)return row;
+  const {changes,...other}=row.evidence;
+  const offset=intervals.length-changes.length;
+  const returnHistory=changes.map((change,i)=>({...intervals[offset+i],change,comparable:true}));
+  return {...row,evidence:{...other,returnHistory}};
 }

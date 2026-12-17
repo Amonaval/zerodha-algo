@@ -5,13 +5,18 @@ const names={NIFTY50:'Nifty 50',NIFTYMIDCAP100:'Nifty Midcap 100',NIFTYSMALLCAP1
 const tone=value=>value>0?'success.main':value<0?'error.main':'text.primary';
 export default function MarketPulse({pulse,market}){
   if(!market)return <Alert severity="info">Market observations are unavailable. No close comparisons or price/volume observations have been evaluated. Your saved holdings and research list remain available. An approved market-data source is needed for market comparisons.</Alert>;
-  if(!pulse.available)return <Alert severity="warning">Market comparison unavailable or historical. Last supplied close: {market.session}. No daily movement inferred.</Alert>;
+  if(!pulse.available)return <Alert severity="warning">Market comparison unavailable or historical. {market.source} · {market.freshness} · Last supplied close: {market.session}. Expected {market.expectedSession}. No daily movement inferred.</Alert>;
   const movers=[...pulse.rows].sort((a,b)=>Math.abs(b.changePct)-Math.abs(a.changePct)||a.symbol.localeCompare(b.symbol)).slice(0,3);
   const positive=pulse.contributions.find(row=>row.change>0n);
   const negative=[...pulse.contributions].reverse().find(row=>row.change<0n);
   return <Stack spacing={1.5} component="section" aria-label="Daily market and portfolio pulse">
     <Typography fontWeight={700}>Market pulse</Typography>
-    <Typography variant="caption" color="text.secondary">{market.synthetic?'Synthetic demo · ':''}{market.source} · Close {market.session} vs {market.previousSession} · Operator-supplied sessions, not live quotes</Typography>
+    <Typography variant="caption" color="text.secondary">{market.synthetic?'Synthetic demo · ':''}{market.source} · Close {market.session} vs {market.previousSession} · {market.freshness} · {market.calendar}{market.cutoffIST&&` · Daily cutoff ${market.cutoffIST} IST`}
+      {market.observedAt&&` · Earliest observation ${new Date(market.observedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST`}</Typography>
+    <Typography variant="caption" color="text.secondary">
+      {pulse.covered}/{pulse.total} saved stocks comparable. Missing closes, gaps or unverified corporate actions can prevent comparison.
+      {market.coverage&&` Shared feed covers ${market.coverage.covered}/${market.coverage.total} stocks, with ${market.coverage.histories} return histories.`}
+    </Typography>
     <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:1}}>
       {Object.entries(names).map(([key,name])=>{const row=pulse.indices.find(x=>x.symbol===key);return <Box key={key} sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}><Typography variant="caption">{name}</Typography><Typography fontWeight={700} color={tone(row?.changePct)}>{row?signedPct(row.changePct):'Unavailable'}</Typography></Box>;})}
     </Box>

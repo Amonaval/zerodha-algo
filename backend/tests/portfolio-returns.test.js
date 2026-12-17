@@ -22,3 +22,22 @@ test('opening and closing flows must be timed, and unknown or invalid returns ar
  assert.equal(closeReturn(10000n,0n,-10000n,0n),null);
  assert.equal(datedReturns([{date:'2026-02-30',close:15},{date:'2026-03-01',close:16}]).length,0);
 });
+
+test('linked investor performance requires continuous dated valuations and explicit flow timing',()=>{
+ const {linkedReturn}=require('../utils/portfolio-model.mjs');
+ const a={previousSession:'2026-12-11',session:'2026-12-14',open:10000n,atOpen:2000n,close:13200n,atClose:0n};
+ const b={previousSession:a.session,session:'2026-12-15',open:a.close,atOpen:0n,close:11380n,atClose:-500n};
+ // +10%, then -10% after a closing withdrawal: 1.1 * 0.9 - 1
+ assert.equal(linkedReturn([a,b]),-1);
+ for(const change of [{atOpen:null},{open:13000n},{previousSession:a.previousSession},{session:'2026-02-30'}])
+   assert.equal(linkedReturn([a,{...b,...change}]),null);
+ assert.equal(linkedReturn([]),null);
+});
+
+test('compact histories preserve dates, precision and gaps without aligning different sessions by position',()=>{
+ const {compactHistories,expandHistory}=require('../utils/portfolio-model.mjs');
+ const stocks=[make(),make().slice(3),make(1)].map(candles=>({evidence:{returnHistory:datedReturns(candles)}}));
+ const wire=JSON.parse(JSON.stringify(compactHistories({stocks})));
+ assert.equal(wire.stocks[0].evidence.returnHistory,undefined);
+ assert.deepEqual(wire.stocks.map(row=>expandHistory(row,wire.intervals)),stocks);
+});

@@ -107,7 +107,7 @@ class SnapshotService {
       previousClose: prev.close,
       volume: last.volume,
       averageVolume20: Math.round(candles.slice(-21,-1).reduce((sum,row)=>sum+row.volume,0)/20),
-      changePct: parseFloat(((last.close - prev.close) / prev.close * 100).toFixed(2)),
+      changePct: demo ? parseFloat(((last.close - prev.close) / prev.close * 100).toFixed(2)) : null,
       candleDate: last.date,
       fetchedAt: new Date().toISOString(),
       source,
@@ -144,7 +144,27 @@ class SnapshotService {
     return p;
   }
 
-  async _refresh(symbols, demo, mode=captureDataMode()) {
+  // Sleep outside the write queue. Only scheduled, budget-approved jobs
+  // may continue, and only for public keys denied a slot in the last window.
+  async refreshScheduled(wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))) {
+    const mode=captureDataMode(),session=expectedClose();
+    let snap=await this.refresh();
+    for(let round=0;round<Math.ceil(dailyUniverse.length/dailyCache.budget);round++){
+      if(mode.demo||!snap.deferred?.length||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
+         process.env.SHARED_DAILY_APPROVED_ACK!=='true')break;
+      await wait(61000);
+      snap=await this._queue.run('live',()=>{
+        assertDataMode(mode);
+        if(expectedClose()!==session||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
+           process.env.SHARED_DAILY_APPROVED_ACK!=='true')return snap;
+        return this._refresh(null,false,mode,new Set(snap.deferred));
+      });
+      if(expectedClose()!==session)break;
+    }
+    return snap;
+  }
+
+  async _refresh(symbols, demo, mode=captureDataMode(),resume=null) {
     const publish=!symbols&&!demo&&process.env.SHARED_DAILY_APPROVED_ACK==='true';
     const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...this.getAllWatchlistSymbols()])]
       .filter(s=>typeof s==='string'&&/^[A-Z0-9&-]{1,20}$/.test(s)).slice(0,500);
@@ -156,7 +176,8 @@ class SnapshotService {
     for(const key of Object.keys(entries))if(!wanted.has(key))delete entries[key];
     for(const set of [failed,invalid])for(const key of set)if(!wanted.has(key))set.delete(key);
     // A partial refresh resumes with the oldest outstanding symbols.
-    const queue=targets.sort((a,b)=>Number(failed.has(b))-Number(failed.has(a)));
+    const deferred=new Set();
+    const queue=dailyCache.refreshOrder(resume?dailyUniverse.filter(s=>resume.has(s)):targets,demo);
     const worker = async () => {
       while (queue.length) {
         assertDataMode(mode);
@@ -165,27 +186,33 @@ class SnapshotService {
           entries[sym] = await this._fetchEntry(sym, demo);
           failed.delete(sym); invalid.delete(sym);
         } catch (err) {
+          if(err.deferred){
+            if(publish&&dailyUniverse.includes(sym))deferred.add(sym);
+            continue;
+          }
           if (err.notFound) { invalid.add(sym); failed.delete(sym); }
           else { failed.add(sym); invalid.delete(sym); }
-          logger.warn(`[Snapshot] ${sym}: ${err.notFound ? 'not found' : 'provider or data unavailable'}`);
+          logger.warn(`[Snapshot] ${err.notFound ? 'not found' : 'provider or data unavailable'}`);
         }
       }
     };
     await Promise.all(Array.from({length: Math.min(CONCURRENCY,targets.length)},worker));
     assertDataMode(mode);
-    const snap = {date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
+    const snap = {deferred:[...deferred],date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
     const dir=snapDir(demo);
     writeAtomic(path.join(dir,`${snap.date}.json`),snap);
     if(publish){
       // Only scheduled public refreshes change this projection. An individual
       // addition to a private list cannot change its membership or timestamps.
       const previous=this.getPublished();
-      const symbols={};
+      const symbols={},publicFailures=[];
       for(const key of dailyUniverse){
-        const row=failed.has(key)?previous?.symbols[key]:entries[key];
-        if(row&&!invalid.has(key))symbols[key]=row;
+        const keep=deferred.has(key)||(resume&&!resume.has(key));
+        const row=keep||failed.has(key)?previous?.symbols?.[key]:entries[key];
+        if(keep?previous?.failed?.includes(key):failed.has(key))publicFailures.push(key);
+        if(row&&(keep||!invalid.has(key)))symbols[key]=row;
       }
-      writeAtomic(path.join(dir,'published.json'),{symbols,failed:dailyUniverse.filter(s=>failed.has(s))});
+      writeAtomic(path.join(dir,'published.json'),{symbols,failed:publicFailures});
     }
     this._prune(dir);
     logger.info(`[Snapshot] ${Object.keys(entries).length} symbols, ${failed.size} failed, ${invalid.size} invalid`);

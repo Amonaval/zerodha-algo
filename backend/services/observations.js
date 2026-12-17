@@ -1,7 +1,7 @@
 'use strict';
 const {SECTOR_MAP,dailyUniverse:universe}=require('../config/sector-mapping');
-const {expectedClose}=require('../utils/today-coverage');
-const {isDemoMode}=require('../config/kite.config');
+const {expectedClose,previousSession:prior,cutoff}=require('../utils/today-coverage');
+const {isDemoMode,getDataModeGeneration}=require('../config/kite.config');
 const snapshot=require('./snapshot.service');
 const {diffEntry}=require('./today.service');
 const Scanner=require('./scanner.service');
@@ -35,25 +35,41 @@ function derive(market) {
   });
   const groups=market.stale?{}:require('./heatmap.service').dailyGroups(stocks);
   if(market.brief)market.brief=require('./morning-brief.service').dailyBrief(market.brief,stocks,scans,groups);
-  return {...market,stocks,scans,groups,calculationVersion:2,currency:'INR'};
+  const coverage={covered:stocks.length,total:stocks.length,...market.coverage,
+    comparable:stocks.filter(row=>row.comparable).length,
+    histories:stocks.filter(row=>row.evidence.returnHistory?.length).length,
+    indices:market.indices.length,volumes:stocks.filter(row=>row.volume!=null).length};
+  return {...market,stocks,scans,groups,coverage,calculationVersion:3,currency:'INR',
+    entitlement:market.synthetic?'sample':'operator-shared'};
 }
-function dailyBundle(entries, demo) {
-  const latest=entries.map(row=>row.candleDate).sort().at(-1);
+function dailyBundle(entries, demo, failures=[]) {
+  const expected=expectedClose();
+  const valid=entries.filter(row=>Number.isFinite(row.price)&&row.price>0&&
+    (demo||row.candleDate<=expected&&cutoff(row.candleDate)));
+  const failed=new Set([...failures,...valid.filter(row=>row.failed).map(row=>row.symbol)]);
+  const healthy=valid.filter(row=>!failed.has(row.symbol));
+  const latest=(healthy.length?healthy:valid).map(row=>row.candleDate).sort().at(-1);
   if(!latest)return null;
-  const current=entries.filter(row=>row.candleDate===latest);
-  const previousSession=current.map(row=>row.prevCandleDate).sort().at(-1);
-  const expectedSession=demo?latest:expectedClose();
+  const current=(healthy.length?healthy:valid).filter(row=>row.candleDate===latest);
+  const previousSession=prior(latest);
+  const expectedSession=demo?latest:expected;
+  const stale=!healthy.length||latest!==expectedSession;
+  const freshness=!healthy.length?'failed':demo?'sample':!stale?'fresh':latest===prior(expected)?'delayed':'stale';
+  const fetched=current.map(row=>row.fetchedAt).filter(time=>Number.isFinite(Date.parse(time))).sort();
   const stocks=current.map(row=>{
     const {symbol,price,previousClose,volume,averageVolume20,signals,summary,technicals,
       keyLevels,state,returnHistory}=row;
-    const comparable=row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0;
+    const comparable=!stale&&(demo||row.adjustmentsVerified===true)&&row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0;
     return {symbol,close:String(price),previousClose:comparable?String(previousClose):null,
       comparable,volume,averageVolume20,evidence:{signals,summary,technicals,keyLevels,state,
         generatedAt:row.fetchedAt,returnHistory,events:comparable?diffEntry(row):[]}};
   });
   return {synthetic:demo,source:demo?'Synthetic daily candles':'Yahoo Finance daily',
-    session:latest,previousSession,expectedSession,stale:latest!==expectedSession||current.some(row=>row.failed),
-    stocks,indices:[],coverage:{covered:stocks.length,total:universe.length}};
+    session:latest,previousSession,expectedSession,stale,freshness,observedAt:fetched[0]??null,
+    cutoffIST:demo?null:cutoff(latest),calendar:demo?'Synthetic sessions':'Assumed NSE weekdays',
+    stocks,indices:[],coverage:{covered:stale?0:stocks.length,total:universe.length,
+      failed:failed.size,delayed:healthy.filter(row=>row.candleDate!==expectedSession).length,
+      missing:universe.length-healthy.length-failed.size}};
 }
 
 async function daily(demo) {
@@ -72,14 +88,15 @@ async function daily(demo) {
   return dailyBundle(universe.flatMap(symbol=>{
     const row=snap?.symbols?.[symbol];
     return row?.symbol===symbol && row.source==='Yahoo Finance (daily, ~15-min delayed)' &&
-      !snap.invalid?.includes(symbol)?[{...row,failed:snap.failed?.includes(symbol)}]:[];
-  }),false);
+      !snap.invalid?.includes(symbol)?[row]:[];
+  }),false,universe.filter(symbol=>snap?.failed?.includes(symbol)));
 }
 function createObservations(preview,mode=isDemoMode) {
   let cached;
   return async function read() {
     const demo=mode();
-    const key=JSON.stringify([demo,expectedClose(),new Date(Date.now()+19800000).toISOString().slice(0,10)]);
+    const generation=getDataModeGeneration();
+    const key=JSON.stringify([demo,generation,expectedClose(),new Date(Date.now()+19800000).toISOString().slice(0,10)]);
     if(!cached||key!==cached.key||Date.now()>=cached.until){
       const entry={key,until:Infinity};
       cached=entry;
@@ -93,7 +110,7 @@ function createObservations(preview,mode=isDemoMode) {
       })();
     }
     const value=await cached.pending;
-    if(demo!==mode())throw Error('Market mode changed');
+    if(demo!==mode()||generation!==getDataModeGeneration())throw Error('Market mode changed');
     return value;
   };
 }

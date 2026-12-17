@@ -38,7 +38,7 @@ export default function PortfolioSummary({holdings,watchlist,market,embedded=fal
         <Box><Typography variant="body2" color="text.secondary">Gain/loss against saved cost</Typography><Typography variant="h4">{signedMoney(valuation.profit)}</Typography><Typography variant="caption">{signedPct(pct(valuation.profit,valuation.coveredCost))}</Typography></Box>
         <Box><Typography variant="body2" color="text.secondary">Largest market-value weight</Typography><Typography variant="h4">{percent(valuation.largestWeight)}</Typography></Box>
       </Box>:<Alert severity="warning">Partial coverage only: supplied value {rupees(valuation.coveredValue)} across {valuation.covered}/{valuation.total} holdings. Total market value, gain/loss and market-weight concentration unavailable.</Alert>}
-      <Typography variant="caption" color="text.secondary">Uses saved quantities and average prices; corporate actions, dividends, fees and trade history are not independently reconciled. Not a total-return or tax calculation.</Typography>
+      <Typography variant="caption" color="text.secondary">Gains are unrealised against saved cost. Realised profit and personal returns require reconciled trades, corporate actions, fees, dated valuations and cash flows.</Typography>
     </Stack>:<Alert severity="info">{market?'Current market price coverage is unavailable or historical.':'Market price coverage is unavailable in this account workspace.'} Recorded cost is not current value.</Alert>}
     <Typography variant="caption" color="text.secondary">Broker preview is separate and is not added to these totals. Sector exposure and return correlations require suitable sourced classifications and comparable history.</Typography>
   </Stack></Paper>;

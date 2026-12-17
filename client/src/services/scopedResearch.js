@@ -4,7 +4,7 @@ import {accountApi} from '../account/api';
 import {readBrowserProfile} from './browserWorkspace';
 import {buildToday} from '../account/todayBriefModel';
 import {buildPulse,pct} from '../account/marketPulseMath';
-import {units} from '../account/portfolioCostMath';
+import {units,expandHistory} from '../account/portfolioCostMath';
 import {buildAttention} from '../account/attentionRules';
 
 export function scopedResearchModel(workspace){
@@ -32,7 +32,7 @@ export async function readScopedResearch(context){
   const wanted=new Set([...saved.holdings,...saved.watchlist].map(row=>row.symbol));
   const source=shared;
   const events=source?.events;
-  const market=source?{...source,stocks:source.stocks.filter(row=>wanted.has(row.symbol)),
+  const market=source?{...source,stocks:source.stocks.filter(row=>wanted.has(row.symbol)).map(row=>expandHistory(row,source.intervals)),
     events:events?{...events,items:events.items.filter(row=>wanted.has(row.symbol)),
       coveredSymbols:events.coveredSymbols.filter(symbol=>wanted.has(symbol))}:null}:null;
   return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[]};

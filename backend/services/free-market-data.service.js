@@ -134,13 +134,17 @@ class FreeMarketDataService {
     }
     const r = res.data?.chart?.result?.[0];
     const q = r?.indicators?.quote?.[0];
-    if (!r?.timestamp || !q) throw new Error(`no candles for ${nseSymbol}`);
+    if (r?.meta?.symbol!==nseSymbol+'.NS'||r.meta.currency!=='INR'||!Array.isArray(r.timestamp)||!q) throw new Error(`no candles for ${nseSymbol}`);
     const out = [];
     r.timestamp.forEach((t, i) => {
-      if (![q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i]].every(v=>Number.isFinite(v)&&v>0) ||
+      if (!Number.isSafeInteger(t)||t<=0||t*1000>Date.now()||
+          ![q.open?.[i],q.high?.[i],q.low?.[i],q.close?.[i]].every(v=>Number.isFinite(v)&&v>0) ||
+          q.high[i]<Math.max(q.open[i],q.close[i])||q.low[i]>Math.min(q.open[i],q.close[i])||
           !Number.isSafeInteger(q.volume?.[i]) || q.volume[i]<0 || (i && t<=r.timestamp[i-1])) throw Error('Invalid candle');
+      const date=new Date(t*1000+19800000).toISOString().slice(0,10);
+      if(date===out.at(-1)?.date||Number(q.close[i].toFixed(4))<=0)throw Error('Invalid daily close');
       out.push({
-        date: new Date(t * 1000+19800000).toISOString().slice(0, 10),
+        date,
         open: q.open[i], high: q.high[i], low: q.low[i], close: Number(q.close[i].toFixed(4)), volume: q.volume[i],
       });
     });

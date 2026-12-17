@@ -4,8 +4,37 @@
 class DailyCache {
   constructor({now=Date.now, ttl=300000, backoff=30000, limit=500, budget=60}={}) {
     Object.assign(this,{now,ttl,backoff,limit,budget});
+    this.limit=Math.min(500,limit);
+    this.active=0;
+    this.waiters=[];
+    this.attempts=new Map();
     this.entries = new Map();
     this.calls = [];
+  }
+
+  // Rotate actual provider attempts, including failures. Budget deferrals
+  // must not move to the back of the queue or consume the retry interval.
+  refreshOrder(symbols,demo) {
+    return demo?[...symbols]:[...symbols].sort((a,b)=>
+      (this.attempts.get(a)??-Infinity)-(this.attempts.get(b)??-Infinity));
+  }
+
+  async fetch(symbol,load) {
+    if(this.active>=4)await new Promise(resolve=>this.waiters.push(resolve));
+    else this.active++;
+    try {
+      const now=this.now();
+      this.calls=this.calls.filter(t=>now-t<60000);
+      if(this.calls.length>=this.budget)throw Object.assign(Error('Daily provider budget exhausted'),{deferred:true});
+      this.calls.push(now);
+      this.attempts.delete(symbol);
+      this.attempts.set(symbol,now);
+      if(this.attempts.size>this.limit)this.attempts.delete(this.attempts.keys().next().value);
+      return await load();
+    } finally {
+      if(this.waiters.length)this.waiters.shift()();
+      else this.active--;
+    }
   }
 
   async read({symbol,session,demo,dataset='candles',source=demo?'sample':'yahoo'}, load) {
@@ -25,17 +54,14 @@ class DailyCache {
       this.entries.set(id,entry);
     }
     if(now>=entry.until && !entry.pending) {
-      if(!demo && dataset!=='evidence'){
-        this.calls=this.calls.filter(t=>now-t<60000);
-        if(this.calls.length>=this.budget)throw Error('Daily provider budget exhausted');
-        this.calls.push(now);
-      }
-      entry.pending=Promise.resolve().then(load).then(value=>{
+      const upstream=!demo&&dataset!=='evidence';
+      entry.pending=Promise.resolve().then(()=>upstream?this.fetch(symbol,load):load()).then(value=>{
         if(value==null||Array.isArray(value)&&!value.length)throw Error('Empty observation');
         entry.value=structuredClone(value);
         entry.until=this.now()+this.ttl;
         entry.error=null;
       }).catch(error=>{
+        if(error.deferred)throw error;
         entry.error={notFound:!!error.notFound};
         entry.until=this.now()+this.backoff;
       }).finally(()=>{entry.pending=null;});

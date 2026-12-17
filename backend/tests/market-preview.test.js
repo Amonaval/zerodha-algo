@@ -70,3 +70,43 @@ test('a split blocks raw comparisons and only verified, date-aligned history ent
  assert.throws(()=>read({...adjusted,previousClose:'100'}));
  assert.throws(()=>read({...adjusted,adjustedHistory:[...adjusted.adjustedHistory].reverse()}));
 });
+
+test('IST holiday, exceptional Saturday and a close boundary invalidate warm reads',async()=>{
+ const {expectedClose,previousSession}=require('../utils/today-coverage');
+ const calendar={'2026-12-11':null,'2026-12-12':'18:30'};
+ let time=Date.parse('2026-12-12T12:59Z');
+ assert.equal(expectedClose(time,calendar),'2026-12-10');
+ assert.equal(previousSession('2026-12-14',calendar),'2026-12-12');
+ const file={...raw,session:'2026-12-10',previousSession:'2026-12-09',expectedSession:'2026-12-10'};
+ const feed=createSharedPreview(async()=>file,{calendar,clock:()=>time,refreshMs:120000});
+ assert.equal((await feed.universe()).stale,false);
+ time+=60000;
+ assert.equal(expectedClose(time,calendar),'2026-12-12');
+ assert.equal((await feed.universe()).freshness,'delayed');
+ assert.throws(()=>validateSnapshot({...file,session:'2026-12-11',expectedSession:'2026-12-11'},{now,calendar}));
+ assert.equal(validateSnapshot({...raw,previousSession:'2026-12-11'},{now}).stocks[0].comparable,false);
+});
+
+test('bonus and dividend need adjustment evidence, incomplete history cannot bridge a gap',()=>{
+ const stock=raw.stocks[0];
+ for(const title of ['1:1 bonus','Cash dividend']){
+   const events={reviewedThrough:raw.session,coveredSymbols:['INFY'],items:[
+     {symbol:'INFY',type:'corporate_action',title,publishedDate:raw.previousSession,eventDate:raw.session,url:'https://www.nseindia.com/event'}
+   ]};
+   assert.equal(validateSnapshot({...raw,events},{now}).stocks[0].previousClose,null);
+   assert.equal(validateSnapshot({...raw,events:{...events,items:[{}]}},{now}).stocks[0].comparable,false);
+ }
+ const adjustedHistory=[{date:'2026-12-10',close:'900'},{date:raw.previousSession,close:'1250'},{date:raw.session,close:'1200'}];
+ assert.throws(()=>validateSnapshot({...raw,stocks:[{...stock,adjustmentsVerified:true,adjustedHistory}]},{now}));
+});
+
+test('real stock pairs without review are withheld, timestamps must describe a completed close',()=>{
+ const observedAt='2026-12-15T11:00:00Z';
+ const snapshot=validateSnapshot({...raw,observedAt},{now});
+ assert.equal(snapshot.observedAt,observedAt);
+ assert.equal(snapshot.stocks[0].previousClose,null);
+ const events={reviewedThrough:raw.session,coveredSymbols:['INFY'],items:[]};
+ assert.equal(validateSnapshot({...raw,events},{now}).stocks[0].previousClose,'1250');
+ for(const time of ['2026-12-15T08:00:00Z','2026-12-15T13:00:00Z','invalid'])
+   assert.throws(()=>validateSnapshot({...raw,observedAt:time},{now}));
+});

@@ -1,11 +1,14 @@
-import { units, rupees, closeReturn } from './portfolioCostMath.js';
+import { units, rupees, closeReturn, percentChange } from './portfolioCostMath.js';
 const signed=(value,format)=>value<0n?'−'+format(-value):value>0n?'+'+format(value):format(0n);
 export const signedMoney=value=>signed(value,rupees);
-export const pct=(change,base)=>base>0n?Number((change<0n?-1n:1n)*((change<0n?-change:change)*10000n+base/2n)/base)/100:null;
+export const pct=percentChange;
 export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
 export function buildPulse(holdings,brief,market){
   const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null};
   if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
+  for(const rows of [holdings,market.stocks,market.indices]){
+    if(new Set(rows.map(row=>row.symbol)).size!==rows.length)return empty;
+  }
   const observations=new Map(market.stocks.map(row=>[row.symbol,row]));
   const parse=row=>{
     const close=units(row?.close),previous=units(row?.previousClose);
@@ -33,5 +36,6 @@ export function buildPulse(holdings,brief,market){
   const benchmark=indices.find(row=>row.symbol==='NIFTY50');
   return {available:true,contributions,covered:rows.length,total:brief.uniqueCount,rows,indices,ownedCovered,ownedTotal:holdings.length,
     value:complete?value:null,change:complete?value-prior:null,returnPct,
-    benchmarkGap:returnPct!==null&&benchmark?returnPct-benchmark.changePct:null};
+    benchmarkGap:returnPct!==null&&benchmark?
+      pct(value*benchmark.previous-prior*benchmark.close,prior*benchmark.previous):null};
 }

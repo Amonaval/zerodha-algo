@@ -146,3 +146,84 @@ test('ticker verifies operator entitlement, filters delivery and releases shared
   assert.equal(seen.length,2);
   assert.deepEqual(ticker.getSubscribedTokens(),[]);
 });
+
+test('500 stocks rotate through a 60/minute budget despite persistent failures and expiry',async()=>{
+ let time=1,active=0,peak=0;
+ const cache=new DailyCache({now:()=>time,limit:999});
+ const symbols=Array.from({length:500},(_,i)=>'S'+i);
+ const seen=new Set();
+ for(let round=0;round<9;round++){
+   const results=await Promise.allSettled(cache.refreshOrder(symbols,false).map(symbol=>cache.read({...key,symbol},async()=>{
+     peak=Math.max(peak,++active);
+     seen.add(symbol);
+     await new Promise(resolve=>setImmediate(resolve));
+     active--;
+     if(Number(symbol.slice(1))<60)throw Error('offline');
+     return 1;
+   })));
+   assert.equal(results.filter(r=>r.reason?.deferred).length,440);
+   time+=360000;
+ }
+ assert.equal(seen.size,500);
+ assert.ok(peak<=4);
+ await assert.rejects(cache.read({...key,symbol:'EXTRA'},async()=>1),/universe/);
+});
+
+test('failed and delayed instruments cannot poison a healthy mark or supply a raw percentage',()=>{
+ const {dailyBundle}=require('../services/observations');
+ const {expectedClose}=require('../utils/today-coverage');
+ const row={symbol:'INFY',price:120,candleDate:expectedClose(),previousClose:100,prevCandleDate:'2026-01-01'};
+ const result=dailyBundle([row,{...row,symbol:'TCS',failed:true},{...row,symbol:'ABB',candleDate:'2020-01-01'}],false);
+ assert.equal(result.stale,false);
+ assert.deepEqual(result.stocks.map(s=>s.symbol),['INFY']);
+ assert.equal(result.stocks[0].previousClose,null);
+ assert.equal(result.coverage.failed,1);
+ assert.equal(result.coverage.delayed,1);
+});
+
+test('provider response must match instrument, currency, daily timestamps and OHLC range',async t=>{
+ const provider=require('../services/free-market-data.service');
+ const quote={open:[100],high:[105],low:[98],close:[102],volume:[400]};
+ const row={meta:{symbol:'INFY.NS',currency:'INR'},timestamp:[1700000000],indicators:{quote:[quote]}};
+ t.mock.method(require('axios'),'get',async()=>({data:{chart:{result:[row]}}}));
+ assert.equal((await provider._loadCandles('INFY'))[0].close,102);
+ await assert.rejects(provider._loadCandles('TCS'));
+ row.meta.currency='USD';
+ await assert.rejects(provider._loadCandles('INFY'));
+ row.meta.currency='INR';
+ quote.low[0]=101;
+ await assert.rejects(provider._loadCandles('INFY'));
+ quote.low[0]=98;
+ row.timestamp.push(1700000001);
+ for(const series of Object.values(quote))series.push(series[0]);
+ await assert.rejects(provider._loadCandles('INFY'));
+});
+
+test('scheduled continuation needs both approvals and releases the write queue between windows',async t=>{
+ const snapshot=require('../services/snapshot.service');
+ const config=require('../config/kite.config');
+ config.setDemoModeOverride(false);
+ const old={...process.env};
+ t.after(()=>{
+   for(const key of ['SHARED_DAILY_APPROVED_ACK','SHARED_DAILY_BUDGET_ACK']){
+     if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];
+   }
+ });
+ process.env.SHARED_DAILY_APPROVED_ACK='true';
+ delete process.env.SHARED_DAILY_BUDGET_ACK;
+ const batches=[];
+ t.mock.method(snapshot,'_refresh',async(_symbols,_demo,_mode,resume)=>{
+   batches.push(resume?[...resume]:[]);
+   return {deferred:resume?[]:['INFY']};
+ });
+ const wait=async ms=>{
+   assert.equal(ms,61000);
+   await snapshot._queue.run('live',async()=>batches.push('other writer'));
+ };
+ await snapshot.refreshScheduled(wait);
+ assert.deepEqual(batches,[[]]);
+ process.env.SHARED_DAILY_BUDGET_ACK='true';
+ await snapshot.refreshScheduled(wait);
+ assert.deepEqual(batches,[[],[],'other writer',['INFY']]);
+ await assert.rejects(snapshot.refreshScheduled(async()=>config.setDemoModeOverride(true)),/mode changed/i);
+});
