@@ -76,6 +76,13 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await field('Virtual portfolio name','Same basket');
     await button('Create virtual portfolio').click();
     await expect(page.getByRole('heading',{name:'Same basket'})).toBeVisible();
+    await nav('My Stocks');
+    await expect(page.getByText('Owned · Following',{exact:true})).toBeVisible();
+    await button('Remove INFY').click();
+    await expect(page.getByText('Owned',{exact:true})).toBeVisible();
+    await expect(button('Remove INFY')).toHaveCount(0);
+    await button('Why?').click();
+    await expect(page.getByText(/Source: Synthetic EOD fixture/)).toBeVisible();
     started=performance.now();
     await nav('Today');
     await expect(page.getByText('Close-to-close move: -4.00%.')).toBeVisible();
@@ -83,6 +90,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await page.getByText('Data coverage and review details',{exact:true}).click();
     await expect(page.getByText('Sample business disclosure for review')).toBeVisible();
     await page.getByRole('button',{name:/More market detail/}).click();
+    await expect(page.getByText('Owned or followed',{exact:true})).toBeVisible();
     await nav('Scanner');
     await expect(page.getByText('Evaluated 1 / 1 saved stocks for this rule.')).toBeVisible();
     await expect(page.getByRole('table',{name:'Observed scanner matches'})).toContainText('INFY');

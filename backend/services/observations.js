@@ -104,6 +104,7 @@ async function daily(demo) {
 async function readRequestedObservations(symbols,personal=false) {
   const mode=captureDataMode();
   if(mode.demo)throw Error('Real observations are unavailable in demo mode');
+  const purpose=personal?'personal':'shared';
   const requested=[...new Set(symbols)].filter(symbol=>personal||universe.includes(symbol));
   const snap=snapshot.getPublished(personal);
   const rows=new Map(universe.flatMap(symbol=>{
@@ -113,8 +114,8 @@ async function readRequestedObservations(symbols,personal=false) {
   const failures=new Set(universe.filter(symbol=>snap?.failed?.includes(symbol)));
   const provider=require('./free-market-data.service');
   const [results,indexData]=await Promise.all([
-    Promise.allSettled(requested.map(symbol=>snapshot._fetchEntry(symbol,false))),
-    provider.getMarketData().catch(()=>null)
+    Promise.allSettled(requested.map(symbol=>snapshot._fetchEntry(symbol,false,purpose))),
+    provider.getMarketData(purpose).catch(()=>null)
   ]);
   assertDataMode(mode);
   const requestedStatus={};

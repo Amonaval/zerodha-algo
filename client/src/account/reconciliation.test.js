@@ -53,3 +53,18 @@ it('requires review of linked positions even when displayed price and quantity m
    expect(status([{...broker,...change}])).toEqual(['restricted']);
  }
 });
+
+it('keeps special and incomplete rows visible without valuing unresolved quantities',()=>{
+  const clean={...broker,isin:'INE009A01021',instrumentToken:408065,product:'CNC',usedQuantity:0,
+    collateralQuantity:0,mtfQuantity:0,realisedQuantity:7,discrepancy:false,lastPrice:100};
+  for(const change of [{usedQuantity:1},{collateralQuantity:1},{t1Quantity:1},{mtfQuantity:1},
+    {discrepancy:true},{instrumentToken:null},{realisedQuantity:3},{mtfQuantity:null}]){
+    const [row]=reconcileHoldings([{...clean,...change}],[workspace]);
+    expect(row.reviewReason).toBeTruthy();
+    expect(row.reportedCost).toBeNull();
+    expect(row.reportedValue).toBeNull();
+  }
+  const [missing]=reconcileHoldings([{...clean,averagePrice:null}],[]);
+  expect(missing.reportedCost).toBeNull();
+  expect(missing.reportedValue).toBe('₹700.00');
+});

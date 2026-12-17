@@ -3,6 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DailyCache } = require('../services/daily-cache');
 const key = {symbol:'INFY',session:'2026-12-15',demo:false};
+function sharedFixture(t){
+  const previous=process.env;
+  process.env={...previous,SHARED_DAILY_APPROVED_ACK:'true'};
+  t.after(()=>{process.env=previous;});
+  require('../config/kite.config').setDemoModeOverride(false);
+}
 function isolatedAcquisition(t,provider,field){
   const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'equitysaar-provider-'));
@@ -50,6 +56,7 @@ test('universe and provider request budgets fail closed',async()=>{
 });
 
 test('overlapping provider and snapshot calls reuse the same daily observations',async t=>{
+  sharedFixture(t);
   const provider=require('../services/free-market-data.service');
   const snapshot=require('../services/snapshot.service');
   const mock=require('../services/mock.service');
@@ -101,7 +108,7 @@ test('synthetic rankings, sector breadth and dated evidence use one universe wit
   assert.equal(require('axios').get.mock.callCount(),0);
 });
 test('index calls coalesce with bounded concurrency, missing comparisons are never flat returns',async t=>{
-  require('../config/kite.config').setDemoModeOverride(false);
+  sharedFixture(t);
   const axios=require('axios');
   let active=0,peak=0;
   const get=t.mock.method(axios,'get',async url=>{
@@ -191,6 +198,7 @@ test('failed and delayed instruments cannot poison a healthy mark or supply a ra
 });
 
 test('provider response must match instrument, currency, daily timestamps and OHLC range',async t=>{
+  sharedFixture(t);
  const provider=require('../services/free-market-data.service');
  const quote={open:[100],high:[105],low:[98],close:[102],volume:[400]};
  const row={meta:{symbol:'INFY.NS',currency:'INR'},timestamp:[1700000000],indicators:{quote:[quote]}};
@@ -235,4 +243,43 @@ test('scheduled continuation needs both approvals and releases the write queue b
  await snapshot.refreshScheduled(wait);
  assert.deepEqual(batches,[[],[],'other writer',['INFY']]);
  await assert.rejects(snapshot.refreshScheduled(async()=>config.setDemoModeOverride(true)),/mode changed/i);
+});
+
+test('denied daily reads, profile saves and background jobs never acquire provider data',async t=>{
+ const provider=require('../services/free-market-data.service');
+ const snapshot=require('../services/snapshot.service');
+ const config=require('../config/kite.config');
+ config.setDemoModeOverride(false);
+ const env=process.env;
+ process.env={...env};
+ t.after(()=>{process.env=env;});
+ delete process.env.SHARED_DAILY_APPROVED_ACK;
+ delete process.env.LOCAL_DAILY_PERSONAL_ACK;
+ delete process.env.ENABLE_BROKER_VIX;
+ delete process.env.ENABLE_BROKER_HEATMAP;
+ const calls=t.mock.method(require('axios'),'get',async()=>{throw Error('unexpected provider');});
+ const stocks=t.mock.method(provider.stockAcquisition,'read',async()=>{throw Error('unexpected stock');});
+ const indices=t.mock.method(provider.indexAcquisition,'read',async()=>{throw Error('unexpected index');});
+ const refresh=t.mock.method(snapshot,'_refresh',async()=>({}));
+ await assert.rejects(provider.getDailyCandles('INFY'));
+ await assert.rejects(provider.getMarketData());
+ await snapshot.ensureSymbol('INFY');
+ await snapshot.refreshScheduled();
+ await require('../services/heatmap.service').update();
+ await require('../services/vix.service').updateVIX();
+ process.env.SHARED_DAILY_APPROVED_ACK='true';
+ await assert.rejects(provider.getDailyCandles('PRIVATE'));
+ await snapshot.ensureSymbol('PRIVATE');
+ const controls=require('../config/runtime-controls');
+ let disabled='scheduledRefresh';
+ t.mock.method(controls,'enabled',key=>key!==disabled);
+ await snapshot.refreshScheduled();
+ await assert.rejects(provider.getMarketData('background'));
+ disabled='requestedResearch';
+ await snapshot.ensureSymbol('INFY');
+ await assert.rejects(provider.getMarketData());
+ disabled='dailyResearch';
+ await snapshot.refreshScheduled();
+ await assert.rejects(provider.getDailyCandles('INFY'));
+ for(const method of [calls,stocks,indices,refresh])assert.equal(method.mock.callCount(),0);
 });

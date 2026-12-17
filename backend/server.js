@@ -238,9 +238,9 @@ server.listen(...listenArgs, () => {
       else logger.info('Strategy engine disabled; opt in with ENABLE_STRATEGY_ENGINE=true');
     }
 
-    // VIX monitoring (Yahoo-backed) and heatmap (Yahoo sector-index fallback) work without a broker
-    vixService.start();
-    heatmapService.start();
+    const {dailyAllowed}=require('./services/daily-acquisition');
+    if(isDemoMode()||(!brokerless&&process.env.ENABLE_BROKER_VIX==='true'))vixService.start();
+    if(isDemoMode()||(!brokerless&&process.env.ENABLE_BROKER_HEATMAP==='true')||dailyAllowed('background'))heatmapService.start();
     if (!brokerless) {
       scannerService.start();
       applyMarketPolicy();
@@ -297,17 +297,14 @@ server.listen(...listenArgs, () => {
     }, { timezone: 'Asia/Kolkata' });
 
     logger.info('✅ All services started successfully');
-    logger.info('📈 India VIX monitoring active (Kite Connect + NSE fallback)');
     logger.info('👥 Profile system ready');
     logger.info('📝 Paper trading available');
     logger.info('📱 Telegram notifications configured');
     logger.info('Order flow radar follows owner market policy');
     logger.info('🔍 Market scanner ready (with Watch Mode)');
-    logger.info('🗺️  Sector heatmap active');
     logger.info('Alert evaluation follows owner market policy');
     logger.info('Telegram morning brief: ' + (process.env.ENABLE_TELEGRAM_BRIEF === 'true' ? 'enabled' : 'disabled'));
     logger.info('💡 Opportunity ranking engine active');
-    logger.info('📡 Free market data (Yahoo Finance) — NIFTY, BANK NIFTY, VIX, 7 sector indices');
     
   } catch (error) {
     logger.error('Error starting services:', error);

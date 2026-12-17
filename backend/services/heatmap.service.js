@@ -48,8 +48,8 @@ class HeatmapService {
   }
 
   start() {
-    this.update();
-    this.updateInterval = setInterval(() => this.update(), this.updateIntervalMs);
+    this.update('background');
+    this.updateInterval = setInterval(() => this.update('background'), this.updateIntervalMs);
     logger.info('🗺️  Heatmap service started');
   }
 
@@ -106,10 +106,10 @@ class HeatmapService {
     return sectorPerformance;
   }
 
-  async update() {
+  async update(purpose) {
     const mode=captureDataMode();
     if (this._inflight?.generation!==mode.generation) {
-      const pending=this._update(mode).finally(()=>{
+      const pending=this._update(mode,purpose).finally(()=>{
         if(this._inflight?.pending===pending)this._inflight=null;
       });
       this._inflight={generation:mode.generation,pending};
@@ -117,7 +117,7 @@ class HeatmapService {
     return this._inflight.pending;
   }
 
-  async _update(mode) {
+  async _update(mode,purpose) {
     try {
       if (isDemoMode()) {
         this.sectorData = this._buildDemoData();
@@ -139,7 +139,7 @@ class HeatmapService {
         this.sectorData = kiteData;
         this.source = 'kite';
       } else {
-        const yahoo=await this._buildYahooData();
+        const yahoo=await this._buildYahooData(purpose);
         assertDataMode(mode);
         this.sectorData=yahoo;
         this.source = 'yahoo-indices';
@@ -199,8 +199,8 @@ class HeatmapService {
   }
 
   /** Real sector-index changes from Yahoo Finance (no login needed). */
-  async _buildYahooData() {
-    const data = await require('./free-market-data.service').getMarketData();
+  async _buildYahooData(purpose) {
+    const data = await require('./free-market-data.service').getMarketData(purpose);
     if (!data.sectors?.length) throw new Error('Sector data is temporarily unavailable (Yahoo Finance)');
     const out = {};
     for (const { sector, changePct } of data.sectors) {

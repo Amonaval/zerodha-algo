@@ -47,9 +47,9 @@ class TodayService {
     const symbols = readWatchlist(profile);
     const snap = snapshotService.getLatest();
     // Snapshots written before prevState existed can't be diffed — refresh once.
-    if (symbols.some(s => snap?.symbols?.[s] && !snap.symbols[s].prevState)) {
+    if (symbols.some(s => snap?.symbols?.[s]?.state && !snap.symbols[s].prevState)) {
       // Do not block a read on a network refresh of every watchlist.
-      snapshotService.refresh().catch(err => logger.warn('[Today] refresh failed:', require('../utils/safe-error')(err)));
+      snapshotService.refresh(symbols).catch(err => logger.warn('[Today] refresh failed:', require('../utils/safe-error')(err)));
     }
 
     const needAttention = [];

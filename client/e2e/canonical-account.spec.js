@@ -257,7 +257,9 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await nav('My Stocks').click();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.getByRole('button',{name:'Remove INFY'}).click();
-  await expect(page.getByText('Build your watchlist')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Remove INFY'})).toHaveCount(0);
+  await expect(page.getByRole('row').filter({hasText:'WIPRO'})).toContainText('Owned');
+  await expect(page.getByText('Build your watchlist')).toHaveCount(0);
   await context.clearCookies();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in to EquitySaar' })).toBeVisible();

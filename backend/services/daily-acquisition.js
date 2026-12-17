@@ -2,6 +2,8 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {audit}=require('../utils/provider-audit');
+const {dailyUniverse}=require('../config/sector-mapping');
+const controls=require('../config/runtime-controls');
 const SYMBOL=/^[A-Z0-9&-]{1,20}$/;
 
 // Local IST weekday windows. Exchange holidays remain provisional until an
@@ -17,6 +19,18 @@ function dailyWindow(now=Date.now()) {
 function localPersonalEnabled(env=process.env) {
   return env.NODE_ENV!=='production'&&env.EQUITYSAAR_LOCAL_ACCOUNT_SECTION==='true'&&
     String(env.PORT||5000)==='5000'&&env.LOCAL_DAILY_PERSONAL_ACK==='true';
+}
+
+// Personal reads are initiated only by the loopback-checked observations route.
+// Generic services cannot borrow personal rights or expand the shared universe.
+function dailyAllowed(purpose='shared',symbol) {
+  if(require('../config/kite.config').isDemoMode()||!controls.enabled('dailyResearch'))return false;
+  const scheduled=purpose==='scheduled'||purpose==='background';
+  if(!controls.enabled(scheduled?'scheduledRefresh':'requestedResearch'))return false;
+  if(purpose==='personal')return localPersonalEnabled();
+  if(purpose==='scheduled'&&localPersonalEnabled())return true;
+  return ['scheduled','background','shared'].includes(purpose)&&process.env.SHARED_DAILY_APPROVED_ACK==='true'&&
+    (symbol===undefined||dailyUniverse.includes(symbol));
 }
 
 // Per backend instance, generic provider data only. Persist the attempt before
@@ -80,4 +94,4 @@ class DailyAcquisition {
     }
   }
 }
-module.exports={DailyAcquisition,dailyWindow,localPersonalEnabled};
+module.exports={DailyAcquisition,dailyWindow,localPersonalEnabled,dailyAllowed};

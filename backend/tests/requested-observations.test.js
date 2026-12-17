@@ -14,7 +14,8 @@ const config=require('../config/kite.config');
 test('cold authorized personal research uses real-mode provider response, caches evidence and never publishes private symbol requests',async t=>{
   const previousMode=config.getDemoModeOverride();
   config.setDemoModeOverride(false);
-  const previousAck=process.env.SHARED_DAILY_APPROVED_ACK;
+  const originalEnv=process.env;
+  process.env={...originalEnv,NODE_ENV:'development',EQUITYSAAR_LOCAL_ACCOUNT_SECTION:'true',PORT:'5000',LOCAL_DAILY_PERSONAL_ACK:'true'};
   delete process.env.SHARED_DAILY_APPROVED_ACK;
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'equitysaar-cold-research-'));
   const originalStock=provider.stockAcquisition,originalIndex=provider.indexAcquisition;
@@ -23,7 +24,7 @@ test('cold authorized personal research uses real-mode provider response, caches
   provider.indexAcquisition=new DailyAcquisition({directory:path.join(dir,'indices'),now:()=>stamp});
   t.after(()=>{
     config.setDemoModeOverride(previousMode);
-    if(previousAck===undefined)delete process.env.SHARED_DAILY_APPROVED_ACK;else process.env.SHARED_DAILY_APPROVED_ACK=previousAck;
+    process.env=originalEnv;
     provider.stockAcquisition=originalStock;provider.indexAcquisition=originalIndex;
     fs.rmSync(dir,{recursive:true,force:true});
   });
@@ -39,9 +40,10 @@ test('cold authorized personal research uses real-mode provider response, caches
       regularMarketPrice:120,previousClose:100,regularMarketTime:Date.parse(session+'T10:00:00Z')/1000
     }}]}}};
     assert.ok(['INFY.NS','TCS.NS'].includes(symbol));
-    const close=dates.map((_,i)=>100+i);
+    const history=symbol==='TCS.NS'?dates.slice(-2):dates;
+    const close=history.map((_,i)=>100+i);
     return {data:{chart:{result:[{meta:{symbol,currency:'INR'},
-      timestamp:dates.map(d=>Date.parse(d+'T10:00:00Z')/1000),
+      timestamp:history.map(d=>Date.parse(d+'T10:00:00Z')/1000),
       indicators:{quote:[{open:close.map(v=>v-1),high:close.map(v=>v+2),low:close.map(v=>v-2),close,volume:close.map(v=>v*100)}]}
     }]}}};
   });
@@ -82,6 +84,14 @@ test('cold authorized personal research uses real-mode provider response, caches
   const other=await call('/api/account/observations/symbols?symbols=TCS','127.0.0.1:3000',headers);
   assert.equal(other.status,200);
   assert.deepEqual(other.body.stocks.map(row=>row.symbol),['TCS']);
+  const limited=other.body.stocks[0];
+  assert.equal(limited.close,'101');
+  assert.equal(limited.previousClose,null);
+  assert.equal(limited.comparable,false);
+  assert.equal(limited.observedPreviousClose,'100');
+  assert.equal(limited.evidence.priceHistory.length,2);
+  assert.equal(limited.evidence.technicals,undefined);
+  assert.equal(other.body.rankings,undefined);
   assert.equal(calls.filter(symbol=>symbol==='TCS.NS').length,1);
   assert.equal((await call('/api/account/observations')).body,null);
 });

@@ -29,7 +29,7 @@ const MIN_CANDLES = 30;
 const istDate = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const {captureDataMode,assertDataMode}=require('../utils/data-mode');
 const {dailyCache}=require('./daily-cache');
-const {dailyWindow,localPersonalEnabled}=require('./daily-acquisition');
+const {dailyWindow,localPersonalEnabled,dailyAllowed}=require('./daily-acquisition');
 const {expectedClose,cutoff}=require('../utils/today-coverage');
 
 function writeAtomic(file, obj) {
@@ -73,12 +73,13 @@ class SnapshotService {
     catch { return null; }
   }
 
-  _fetchEntry(symbol, demo) {
+  _fetchEntry(symbol, demo, purpose) {
+    if(!demo&&!dailyAllowed(purpose,symbol))return Promise.reject(Error('Daily research disabled'));
     return dailyCache.read({symbol,session:demo?istDate():expectedClose(),demo,dataset:'evidence',window:demo?'':dailyWindow().key},
-      ()=>this._deriveEntry(symbol,demo));
+      ()=>this._deriveEntry(symbol,demo,purpose));
   }
 
-  async _deriveEntry(symbol, demo) {
+  async _deriveEntry(symbol, demo,purpose) {
     let candles;
     let source,observedAt,failed=false;
     if (demo) {
@@ -86,7 +87,7 @@ class SnapshotService {
       source = 'demo';
     } else {
       let observation;
-      try{observation=await freeMarketData.getDailyCandlesObservation(symbol);}
+      try{observation=await freeMarketData.getDailyCandlesObservation(symbol,purpose);}
       catch(error){if(!error.stale||error.notFound)throw error;observation=error.lastGood;failed=true;}
       candles=observation.value;
       observedAt=observation.observedAt;
@@ -96,31 +97,32 @@ class SnapshotService {
       const completed=expectedClose(Date.parse(observation.requestedAt||observedAt));
       candles=candles.filter(row=>row.date<=completed&&cutoff(row.date));
     }
-    if (candles.length < MIN_CANDLES) throw new Error(`only ${candles.length} candles for ${symbol}`);
+    if (!candles.length) throw new Error('No completed candles');
+    const last = candles.at(-1);
+    const prev = candles.at(-2);
+    const mark = {
+      symbol, source, price:last.close, volume:last.volume, candleDate:last.date,
+      previousClose:prev?.close, prevCandleDate:prev?.date,
+      fetchedAt:observedAt||new Date().toISOString(),
+      ...(failed?{failed:true}:{}),
+      priceHistory:candles.slice(-61).map(({date,close})=>({date,close})),
+    };
+    if (candles.length < MIN_CANDLES) return {
+      ...mark, signals:[], summary:`Only ${candles.length} completed daily observations. Technical indicators need at least ${MIN_CANDLES}.`
+    };
 
     const history = candles.map(c => ({ price: c.close, volume: c.volume }));
     const ohlc = candles.map(c => ({ open: c.open, high: c.high, low: c.low, close: c.close }));
     const ev = evidenceService._computeEvidence(symbol, symbol, history, ohlc, 'snapshot', { noVwap: true });
-    const last = candles[candles.length - 1];
-    const prev = candles[candles.length - 2];
     // State as of the previous close, so "what changed" works from a single pull.
     const prevEv = evidenceService._computeEvidence(symbol, symbol, history.slice(0, -1), ohlc.slice(0, -1), 'snapshot', { noVwap: true });
     return {
-      symbol,
+      ...mark,
       ...(demo?{ranking:require('./opportunity.service')._scoreSymbol(symbol,history,16.4,0.6)}:{}),
-      price: last.close,
-      previousClose: prev.close,
-      volume: last.volume,
       averageVolume20: Math.round(candles.slice(-21,-1).reduce((sum,row)=>sum+row.volume,0)/20),
       changePct: demo ? parseFloat(((last.close - prev.close) / prev.close * 100).toFixed(2)) : null,
-      candleDate: last.date,
-      fetchedAt: observedAt||new Date().toISOString(),
-      ...(failed?{failed:true}:{}),
-      priceHistory:candles.slice(-61).map(({date,close})=>({date,close})),
-      source,
       state: computeMarketState(symbol, ev.technicals, ev.price),
       prevState: computeMarketState(symbol, prevEv.technicals, prevEv.price),
-      prevCandleDate: prev.date,
       summary: ev.summary,
       signals: ev.signals,
       technicals: ev.technicals,
@@ -132,13 +134,14 @@ class SnapshotService {
   }
 
   /**
-   * Refresh `symbols` (default: union of all watchlists). Failed symbols keep their
+   * Refresh approved symbols or run the scheduled projection. Failed symbols keep their
    * previous entry. Returns the written snapshot.
    */
   refresh(symbols) {
     const mode=captureDataMode();
     const demo=mode.demo;
-    const targets = symbols ? [...new Set(symbols)].sort() : null;
+    const targets = symbols ? [...new Set(symbols)].filter(s=>demo||dailyAllowed('shared',s)).sort() : null;
+    if(targets?.length===0||(!targets&&!demo&&!dailyAllowed('scheduled')))return Promise.resolve(null);
     const key = JSON.stringify([demo,mode.generation,targets]);
     if (this._running.has(key)) return this._running.get(key);
     if(this._running.size>=32||targets?.length>500)return Promise.reject(Error('Snapshot capacity reached'));
@@ -157,16 +160,16 @@ class SnapshotService {
     const mode=captureDataMode(),session=expectedClose();
     let snap=await this.refresh();
     for(let round=0;round<Math.ceil(dailyUniverse.length/dailyCache.budget);round++){
-      if(mode.demo||!snap.deferred?.length||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
+      if(mode.demo||!snap?.deferred?.length||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
          process.env.SHARED_DAILY_APPROVED_ACK!=='true'&&!localPersonalEnabled())break;
       await wait(61000);
       snap=await this._queue.run('live',()=>{
         assertDataMode(mode);
-        if(expectedClose()!==session||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
+        if(!dailyAllowed('scheduled')||expectedClose()!==session||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
            process.env.SHARED_DAILY_APPROVED_ACK!=='true'&&!localPersonalEnabled())return snap;
         return this._refresh(null,false,mode,new Set(snap.deferred));
       });
-      if(expectedClose()!==session)break;
+      if(!snap||expectedClose()!==session)break;
     }
     return snap;
   }
@@ -175,7 +178,7 @@ class SnapshotService {
     const publishShared=!symbols&&!demo&&process.env.SHARED_DAILY_APPROVED_ACK==='true';
     const publishPersonal=!symbols&&!demo&&localPersonalEnabled();
     const publish=publishShared||publishPersonal;
-    const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...this.getAllWatchlistSymbols(),
+    const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...(demo?this.getAllWatchlistSymbols():[]),
       ...(publishPersonal?freeMarketData.stockAcquisition.symbols():[])])]
       .filter(s=>typeof s==='string'&&/^[A-Z0-9&-]{1,20}$/.test(s)).slice(0,500);
     const prev=this.getLatest(demo);
@@ -193,7 +196,7 @@ class SnapshotService {
         assertDataMode(mode);
         const sym = queue.shift();
         try {
-          entries[sym] = await this._fetchEntry(sym, demo);
+          entries[sym] = await this._fetchEntry(sym, demo, symbols?'shared':'scheduled');
           if(entries[sym].failed)failed.add(sym);else failed.delete(sym);
           invalid.delete(sym);
         } catch (err) {
@@ -209,6 +212,7 @@ class SnapshotService {
     };
     await Promise.all(Array.from({length: Math.min(CONCURRENCY,targets.length)},worker));
     assertDataMode(mode);
+    if(!demo&&!dailyAllowed(symbols?'shared':'scheduled',targets[0]))return null;
     const snap = {deferred:[...deferred],date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
     const dir=snapDir(demo);
     writeAtomic(path.join(dir,`${snap.date}.json`),snap);
@@ -245,7 +249,7 @@ class SnapshotService {
     if (current?.symbols?.[symbol]?.candleDate === expectedClose() && !current.invalid?.includes(symbol) && !current.failed?.includes(symbol)) return;
     const snap = await this.refresh([symbol]);
     if (demo !== isDemoMode()) throw new Error('Snapshot mode changed');
-    if (snap.invalid?.includes(symbol)) { const e = new Error(`${symbol} not found`); e.notFound = true; throw e; }
+    if (snap?.invalid?.includes(symbol)) { const e = new Error(`${symbol} not found`); e.notFound = true; throw e; }
   }
 }
 

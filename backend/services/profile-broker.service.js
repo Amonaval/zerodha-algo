@@ -99,9 +99,10 @@ function status(profile,cfg,accept=()=>true) {
 async function holdings(profile,cfg,accept=()=>true) {
   const s = read(profile,cfg); if (!s||!accept(s.userId)) throw new Error('Reconnect Zerodha');
   const rows = await auditedRequest('kite','legacy-holdings',()=>client(cfg,s.token).getHoldings());
-  if(!accept(s.userId))throw Error('Broker privilege revoked');
+  const current=read(profile,cfg);
+  if(!current||current.token!==s.token||current.userId!==s.userId||!accept(s.userId))throw Error('Broker privilege revoked');
   const {brokerHolding}=require('../broker-preview/kite-readonly');
-  return rows.map(row=>({...brokerHolding(row),lastPrice:Number.isFinite(row.last_price)?row.last_price:null}));
+  return rows.map(brokerHolding);
 }
 async function disconnect(profile,cfg) {
   const s = read(profile,cfg);

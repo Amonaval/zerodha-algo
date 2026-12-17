@@ -64,6 +64,7 @@ function brokerHolding(row){
     symbol:typeof row?.tradingsymbol==='string'?row.tradingsymbol:null,
     quantity:typeof row?.quantity==='number'&&Number.isFinite(row.quantity)?row.quantity:null,
     t1Quantity:typeof row?.t1_quantity==='number'&&Number.isFinite(row.t1_quantity)?row.t1_quantity:null,
+    lastPrice:Number.isFinite(row?.last_price)&&row.last_price>0?row.last_price:null,
     averagePrice:typeof row?.average_price==='number'&&Number.isFinite(row.average_price)?row.average_price:null,
     isin:typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null,
     instrumentToken:Number.isSafeInteger(row?.instrument_token)&&row.instrument_token>0?row.instrument_token:null,

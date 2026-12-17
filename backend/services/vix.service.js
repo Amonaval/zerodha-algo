@@ -1,7 +1,7 @@
 // India VIX Integration Service
 // Fetches and monitors India VIX for volatility-based adjustments
 
-const axios = require('axios');
+
 const logger = require('../utils/logger');
 
 class VIXService {
@@ -40,12 +40,11 @@ class VIXService {
   }
 
   /**
-   * Fetch India VIX from NSE
+   * Use simulated or explicitly enabled Kite quotes only
    */
   async updateVIX() {
     try {
-      // Try Kite Connect first (authenticated, reliable), then NSE as fallback
-      const vix = await this.fetchFromKite() || await this.fetchFromNSE();
+      const vix = await this.fetchFromKite();
 
       if (vix) {
         this.currentVIX = vix;
@@ -102,36 +101,7 @@ class VIXService {
       }
       return null;
     } catch (error) {
-      logger.warn('Kite VIX fetch failed, trying NSE fallback:', error.message);
-      return null;
-    }
-  }
-
-  /**
-   * Fetch VIX from NSE (fallback)
-   */
-  async fetchFromNSE() {
-    try {
-      // NSE API endpoint for India VIX
-      const response = await axios.get('https://www.nseindia.com/api/allIndices', {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Accept': 'application/json',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Accept-Encoding': 'gzip, deflate, br'
-        },
-        timeout: 10000
-      });
-
-      const vixData = response.data.data.find(index => index.index === 'India VIX');
-      
-      if (vixData && vixData.last) {
-        return parseFloat(vixData.last);
-      }
-
-      return null;
-    } catch (error) {
-      logger.error('NSE VIX fetch error:', error.message);
+      logger.warn('Kite VIX fetch failed:', error.message);
       return null;
     }
   }

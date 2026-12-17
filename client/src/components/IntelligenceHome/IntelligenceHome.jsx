@@ -197,14 +197,14 @@ function AttentionSection({ data }) {
   return (
     <Box sx={{ mb: 3 }}>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Tracked" value={data.watchlistCount} /></Grid>
+        <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Owned or followed" value={data.watchlistCount} /></Grid>
         <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Needs review" value={data.comparisonUnavailable ? '—' : attention.length} color={attention.length ? 'warning.main' : 'text.primary'} /></Grid>
         <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="No material change" value={data.comparisonUnavailable ? '—' : unchanged.length} detail="Monitored daily signals" /></Grid>
         <Grid size={{ xs: 6, sm: 3 }}><MetricCard label="Incomplete coverage" value={pending.length} /></Grid>
       </Grid>
       {data.freshness?.stale && <Alert severity="warning" sx={{ mb: 1.5 }}>{data.freshness.reason}</Alert>}
       <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
-        <Typography variant="h6" component="h2">{attention.length ? 'Needs your attention' : 'Your watchlist review'}</Typography>
+        <Typography variant="h6" component="h2">{attention.length ? 'Needs your attention' : 'Your stock review'}</Typography>
         {!attention.length && <Typography variant="body2" sx={{ color: "text.secondary", my: 1 }}>
           {data.comparisonUnavailable ? 'Market comparison is unavailable. No conclusions can be drawn yet.' : pending.length || data.freshness?.stale ? 'No material events reported in the available data. Some information is missing or delayed.' : 'No material change across the monitored daily signals.'}
         </Typography>}
@@ -651,9 +651,9 @@ export default function IntelligenceHome(){
 function MarketDetail({model,refresh}){
   const [showMore,setShowMore]=useState(false);
   const [reviewed,setReviewed]=useState(false);
-  const {market,watchlist}=model;
+  const {market}=model;
   const brief=market?.brief;
-  const tracked=new Set(watchlist.map(row=>row.symbol));
+  const tracked=new Set(model.brief.rows.map(row=>row.symbol));
   const research=(market?.rankings?.opportunities||[]).filter(row=>!tracked.has(row.symbol)).slice(0,3)
     .map(row=>({symbol:row.symbol,score:row.totalScore,reasons:Object.values(row.breakdown)
       .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
@@ -677,7 +677,7 @@ function MarketDetail({model,refresh}){
     {tracked.size>0&&<Button variant="outlined" disabled={reviewed} onClick={()=>{
       track('today_reviewed',{tracked:tracked.size,evaluated:tracked.size-data.pending.length,complete:!data.pending.length});
       setReviewed(true);
-    }}>{reviewed?'Reviewed':'Mark briefing reviewed'}</Button>}
+    }}>{reviewed?'Reviewed':'Mark market detail reviewed'}</Button>}
     <Button size="small" onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore}
       endIcon={showMore?<ExpandLess/>:<ExpandMore/>}>More market detail (sectors, setups, scans, what changed)</Button>
     <Collapse in={showMore} unmountOnExit>

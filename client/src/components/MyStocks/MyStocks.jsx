@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
-  TableBody, IconButton, Collapse, CircularProgress,
+  TableBody, Collapse, CircularProgress,
 } from '@mui/material';
-import Delete from '@mui/icons-material/Delete';
+import {buildToday} from '../../account/todayBriefModel';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer} from 'recharts';
@@ -44,12 +44,17 @@ function CloseHistory({history,symbol}){
 }
 function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
+  const membership = <Typography variant="caption" color="text.secondary" display="block">
+    {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : 'Following'}
+  </Typography>;
+  const unfollow = item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
+    disabled={busy} onClick={() => onRemove(item.symbol)}>Unfollow</Button>;
   if (item.pending) {
     return (
       <TableRow>
-        <TableCell><b>{item.symbol}</b></TableCell>
+        <TableCell><b>{item.symbol}</b>{membership}</TableCell>
         <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'unavailable' ? 'No approved observation for this stock.' : item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
-        <TableCell align="right"><IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton></TableCell>
+        <TableCell align="right">{unfollow}</TableCell>
       </TableRow>
     );
   }
@@ -57,7 +62,7 @@ function Row({ item, onRemove, busy }) {
   return (
     <>
       <TableRow hover>
-        <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} /></TableCell>
+        <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} />{membership}</TableCell>
         <TableCell align="right"><PriceDisplay value={item.price} /></TableCell>
         <TableCell align="right"><PercentChange value={item.changePct} /></TableCell>
         <TableCell>
@@ -67,7 +72,7 @@ function Row({ item, onRemove, busy }) {
         <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Historical · not current" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
           <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
-          <IconButton aria-label={`Remove ${item.symbol}`} size="small" disabled={busy} onClick={() => onRemove(item.symbol)}><Delete fontSize="small" /></IconButton>
+          {unfollow}
         </TableCell>
       </TableRow>
       <TableRow>
@@ -82,6 +87,7 @@ function Row({ item, onRemove, busy }) {
                 </Box>
               ))}
               {item.technicals&&<Typography variant="body2" sx={{mt:1}}>RSI: {item.technicals.rsi??'—'} · SMA 20: {item.technicals.sma20??'—'} · SMA 50: {item.technicals.sma50??'—'} · MACD histogram: {item.technicals.macd?.histogram??'—'}</Typography>}
+              {item.keyLevels && <Typography variant="body2">Support {item.keyLevels.support ?? '—'} · Resistance {item.keyLevels.resistance ?? '—'}</Typography>}
               <CloseHistory history={item.priceHistory} symbol={item.symbol}/>
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
                 Source: {item.source}. Daily observations for research only.
@@ -98,7 +104,10 @@ export default function MyStocks() {
   const scope = usePrivateScope();
   const research=usePrivateQuery('research-observations',{},readScopedResearch);
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
-  const data=query.data?{...query.data,items:query.data.items.map(row=>watchEvidence(research.data,row))}:null;
+  // Membership can change before the observations refetch completes.
+  const data=query.data;
+  const brief=data && research.data && !research.isError && buildToday(research.data.holdings,data.items);
+  const rows=brief?.available ? brief.rows.map(row=>watchEvidence(research.data,row)) : null;
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -141,7 +150,7 @@ export default function MyStocks() {
 
   return (
     <Box>
-      <PageHeader title="My Stocks" description={`Your personal research watchlist.${data ? ` ${data.symbols.length} of ${data.cap} symbols used.` : ''}`} />
+      <PageHeader title="My Stocks" description={`Owned stocks appear automatically. Unfollowing keeps your holdings.${data ? ` ${data.symbols.length} of ${data.cap} follows used.` : ''}`} />
 
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
@@ -152,15 +161,17 @@ export default function MyStocks() {
       </Box>
 
       {error && <Alert severity="error" action={query.error && <Button size="small" onClick={() => { setError(null); void query.refetch(); }}>Retry</Button>} onClose={writeError ? () => setError(null) : undefined} sx={{ mb: 2 }}>{error}</Alert>}
-      {!data && !error && <StatePanel kind="loading" title="Loading your watchlist" />}
+      {!rows && !error && !research.isError && (!data || !research.data) && <StatePanel kind="loading" title="Loading your watchlist" />}
 
-      {data && data.symbols.length === 0 && (
-        <StatePanel title="Build your watchlist" detail="Add the NSE symbols you already own or follow. For example, INFY, DIXON or CDSL." />
+      {rows?.length === 0 && (
+        <StatePanel title="Build your watchlist" detail="Add holdings in Portfolio or follow NSE symbols here. For example, INFY, DIXON or CDSL." />
       )}
 
+      {(research.isError || brief?.available===false) && <Alert severity="error" action={<Button onClick={()=>{void query.refetch();void research.refetch();}}>Retry</Button>}>Could not load your holdings and follows.</Alert>}
+      {research.data?.marketStatus==='approval_required' && <Alert severity="info">No approved daily feed is available. You can still manage your holdings and follows.</Alert>}
       {research.data?.marketStatus==='provider_unavailable'&&<Alert severity="warning" action={<Button onClick={()=>research.refetch()}>Retry observations</Button>}>Market observations could not be loaded. Your saved stocks are unchanged.</Alert>}
       {research.data?.market&&<Typography variant="caption">{research.data.market.source} · {research.data.market.session} · {research.data.market.stale?'Historical':'Daily close'}</Typography>}
-      {data && data.symbols.length > 0 && (
+      {rows?.length > 0 && (
         <FinancialTable>
           <Table size="small">
             <TableHead>
@@ -170,7 +181,7 @@ export default function MyStocks() {
                 <TableCell>As of</TableCell><TableCell />
               </TableRow>
             </TableHead>
-            <TableBody>{data.items.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy||query.isError} />)}</TableBody>
+            <TableBody>{rows.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy||query.isError} />)}</TableBody>
           </Table>
         </FinancialTable>
       )}

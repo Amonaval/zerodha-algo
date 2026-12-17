@@ -40,7 +40,7 @@ export default function BrokerConnection({compact=false}) {
   }, [location, navigate]);
 
   async function action(kind) {
-    setBusy(true);setError('');
+    setBusy(true);setError('');setRows(null);
     try {
       if(kind==='connect'){const r=await apiService.post('/broker/connect'); const url=new URL(r.data.loginUrl); if(url.origin!=='https://kite.zerodha.com')throw new Error('Invalid broker URL');window.location.assign(url.href);return;}
       if(kind==='disconnect'){await apiService.post('/broker/disconnect');setRows(null);await load();}
@@ -70,7 +70,7 @@ export default function BrokerConnection({compact=false}) {
     </Box>}
     {info?.enabled && <Stack direction="row" spacing={1} sx={{mt:1.5,flexWrap:'wrap'}}><Button variant="contained" size="small" disabled={busy} onClick={()=>action('connect')}>{saved?'Reconnect':'Connect Zerodha'}</Button>{saved&&<><Button size="small" disabled={busy} onClick={()=>action('holdings')}>Read holdings</Button><Button size="small" disabled={busy} onClick={()=>action('disconnect')}>Disconnect</Button></>}</Stack>}
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
-    {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
+    {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.exchange??'—'}:{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
     {rows&&<CompareHoldings rows={rows}/> }
   </Paper>;
 }
