@@ -69,6 +69,7 @@ const StockFilter = lazy(() => import('./components/StockFilter/StockFilter'));
 const StrategyBuilder = lazy(() => import('./components/StrategyBuilder/StrategyBuilder'));
 const TradeHistory = lazy(() => import('./components/TradeHistory/TradeHistory'));
 const Settings = lazy(() => import('./components/Settings/Settings'));
+const AdminControlCenter=lazy(()=>import('./components/Settings/AdminControlCenter'));
 const RadarDashboard = lazy(() => import('./components/RadarDashboard/RadarDashboard'));
 const StockScanner = lazy(() => import('./components/StockScanner/StockScanner'));
 const SectorHeatmap = lazy(() => import('./components/Heatmap/SectorHeatmap'));
@@ -264,6 +265,7 @@ function AppShell({ identity }) {
     {
       items: [
         { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
+        ...(verified&&identity.admin?[{text:'Admin Control Center',icon:<SettingsIcon/>,path:'/admin'}]:[]),
         { text: 'My account', icon: <PortfolioIcon />, path: '/account' },
       ]
     },
@@ -349,6 +351,7 @@ function AppShell({ identity }) {
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />
                 <Route path="/settings" element={safeRoute("Profile & settings", <Settings browser={browser} verified={verified} />)} />
+                {verified&&identity.admin&&<Route path="/admin" element={<AdminControlCenter session={identity.sessionKey}/>}/>}
                 <Route path="/account" element={verified ? <AccountSection identity={identity} /> : <ScopedPage title="My account" />} />
                 <Route path="/trades" element={safeRoute("Trade history", <TradeHistory />)} />
                 <Route path="/radar" element={safeRoute("Order flow radar", <RadarDashboard />)} />

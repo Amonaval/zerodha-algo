@@ -1,5 +1,7 @@
 const bootStarted = Date.now();
 require('dotenv').config();
+const {initRuntimeControls,enabled:controlEnabled}=require('./config/runtime-controls');
+initRuntimeControls();
 require('./config/app-auth-mode').assertLegacyRuntime();
 const express = require('express');
 const { configureHttp, handleError, createSockets, bindTicker } = require('./middleware/transport');
@@ -266,7 +268,7 @@ server.listen(...listenArgs, () => {
 
     // Shared daily watchlist snapshot — 8:30 AM and 4:30 PM IST, Mon–Fri (+ once at startup if none today)
     const snapshotService = require('./services/snapshot.service');
-    const runSnapshot = () => snapshotService.refreshScheduled().catch(err => logger.warn('[Snapshot] refresh failed:', err.message));
+    const runSnapshot = () => {if(controlEnabled('scheduledRefresh'))return snapshotService.refreshScheduled().catch(err => logger.warn('[Snapshot] refresh failed:', err.message));};
     cron.schedule('30 8,16 * * 1-5', runSnapshot, { timezone: 'Asia/Kolkata' });
     const latestSnap = snapshotService.getLatest();
     if (!latestSnap || latestSnap.date !== new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)||

@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const profileService = require('../services/profile.service');
 const logger = require('../utils/logger');
 const profileAuth = require('../middleware/profile-auth');
+const {enabled:controlEnabled}=require('../config/runtime-controls');
 
 const router = express.Router();
 const { SerialQueue } = require('../utils/serial-queue');
@@ -34,7 +35,7 @@ function limited(ip) {
 }
 
 const inviteCodes = () => (process.env.INVITE_CODES || '').split(',').map(s => s.trim()).filter(Boolean);
-const guestEnabled = () => process.env.GUEST_ACCESS !== 'false';
+const guestEnabled = () => process.env.GUEST_ACCESS !== 'false'&&controlEnabled('guestAccess');
 const MAX_GUESTS = 500;
 
 // null = sign-up disabled (no codes configured, production). Dev with no codes = open.
@@ -54,7 +55,7 @@ const track = (name, event, meta) =>
 // What the sign-in screen needs to know
 router.get('/access/config', (req, res) => {
   const needsCode = inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV === 'production';
-  res.json({ success: true, data: { needsCode, signupEnabled: inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV !== 'production', guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
+  res.json({ success: true, data: { needsCode, signupEnabled: controlEnabled('namedSignup')&&(inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV !== 'production'), guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
 });
 
 // One-click "explore" account: no code, random name, sample watchlist, paper trading.
@@ -77,6 +78,7 @@ router.post('/access/guest', async (req, res) => {
 });
 
 router.post('/access/signup', async (req, res) => {
+  if(!controlEnabled('namedSignup'))return res.status(403).json({success:false,message:'Named profile registration is disabled.'});
   if (limited(req.ip)) return res.status(429).json({ success: false, message: 'Too many attempts. Try again later.' });
   const name = String(req.body?.name || '').trim().toLowerCase();
   const reserved = name === process.env.OWNER_PROFILE;

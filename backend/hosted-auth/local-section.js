@@ -11,6 +11,7 @@ const { configureMarketPreview }=require('../market-preview/service');
 const { configureConsentBroker,configurePersonalBroker }=require('../broker-preview/personal');
 const {localPersonalEnabled}=require('../services/daily-acquisition');
 const {isDemoMode}=require('../config/kite.config');
+const {getRuntimeControls,enabled:controlEnabled}=require('../config/runtime-controls');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback|guest-broker\/callback)\/?$/i.test(path);
 function localResearchAllowed(req,accountApp){
   if(accountApp?.locals.personalDaily!==true)return false;
@@ -24,7 +25,7 @@ function localResearchAllowed(req,accountApp){
 function mountAccountSection(app,accountApp){
   const {createObservations,readRequestedObservations}=require('../services/observations');
   const read=createObservations(accountApp?.locals.sharedMarket);
-  const researchAccess=req=>isDemoMode()?null:localResearchAllowed(req,accountApp)?'personal':
+  const researchAccess=req=>isDemoMode()||!controlEnabled('dailyResearch')||!controlEnabled('requestedResearch')?null:localResearchAllowed(req,accountApp)?'personal':
     process.env.SHARED_DAILY_APPROVED_ACK==='true'?'shared':null;
   app.get('/api/account/observations/symbols',async(req,res)=>{
     res.set('Cache-Control','no-store');
@@ -42,12 +43,14 @@ function mountAccountSection(app,accountApp){
       return res.json(compactHistories(market));
     }catch{return res.status(503).json({code:'observations_unavailable'});}
   });
+  app.get('/api/account/launch-capabilities',(req,res)=>res.set('Cache-Control','no-store').json({samplePlayground:controlEnabled('samplePlayground')}));
   const encoded=new WeakMap();
   app.get('/api/account/observations',async(req,res)=>{
     res.set('Cache-Control','no-store');
     const access=researchAccess(req);
     if(access)res.set('X-EquitySaar-Symbol-Research',access);
     try{
+      if(!isDemoMode()&&!controlEnabled('dailyResearch'))return res.json(null);
       const market=await read();
       if(!market)return res.json(null);
       // Serialize only the immutable public bundle once per refresh.
@@ -88,7 +91,15 @@ function createLocalAccountSection(env=process.env,logger=console){
   brokerPreview=optional('personal broker connection',()=>configurePersonalBroker(env,workspaceRepository));
   if(!brokerPreview)brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
   marketPreview=optional('account market observations',()=>configureMarketPreview(env));
-  const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
+  if(brokerPreview){
+    const broker=brokerPreview;
+    const enabled=()=>controlEnabled('personalBroker');
+    const denied=()=>{throw Object.assign(Error('broker_approval_required'),{code:'broker_approval_required',status:403});};
+    brokerPreview={status:c=>enabled()?broker.status(c):{available:false,synthetic:false,state:'approval_required',reason:'personal_disabled'},
+      start:c=>enabled()?broker.start(c):denied(),complete:(c,q)=>enabled()?broker.complete(c,q):denied(),
+      holdings:c=>enabled()?broker.holdings(c):denied(),disconnect:c=>broker.disconnect(c),endSession:c=>broker.endSession(c)};
+  }
+  const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,adminRuntime:getRuntimeControls(),shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
   section.locals.personalDaily=localPersonalEnabled(env);
   return section;
 }

@@ -13,6 +13,7 @@
 
 const axios = require('axios');
 const {auditedRequest}=require('../utils/provider-audit');
+const {enabled:controlEnabled}=require('../config/runtime-controls');
 const logger = require('../utils/logger');
 
 const BASE_URL = 'https://query2.finance.yahoo.com/v8/finance/chart';
@@ -57,6 +58,7 @@ class FreeMarketDataService {
   }
 
   getMarketData() {
+    if(!controlEnabled('dailyResearch'))return Promise.reject(Error('Daily research disabled'));
     const mode=captureDataMode();
     if(mode.demo)return Promise.reject(Error('Live indices unavailable in demo'));
     if(!this._inflight)this._inflight=this._getMarketData().then(data=>{
@@ -124,6 +126,7 @@ class FreeMarketDataService {
    * Returns [{ date, open, high, low, close, volume }] oldest → newest.
    */
   getDailyCandlesObservation(symbol) {
+    if(!controlEnabled('dailyResearch'))return Promise.reject(Error('Daily research disabled'));
     return this.stockAcquisition.read(symbol,()=>dailyCache.fetch(symbol,()=>this._loadCandles(symbol)));
   }
 

@@ -15,7 +15,7 @@ const COOKIE = { httpOnly: true, sameSite: 'lax', path: '/' };
 // Loopback preview only. Hosted TLS, durable sessions and distributed limits
 // require a separate review; no legacy routes, sockets or data are imported.
 function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000',
-  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, marketPreview = null, canonical = false, devOrigin = null, section = false, shareMarket = false, guestBrokerDemo = false } = {}) {
+  buildDir = path.resolve(__dirname, '../../client/build'), now = Date.now, workspaceRepository = null, brokerPreview = null, adminPreview = null, adminRuntime = null, marketPreview = null, canonical = false, devOrigin = null, section = false, shareMarket = false, guestBrokerDemo = false } = {}) {
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
     throw new Error('Account preview must use an exact loopback HTTP origin.');
@@ -175,7 +175,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       return deny(res, 401, 'authentication_required');
     }
     return available(req, res, () => withSession(req, res, session =>
-      res.json({ kind: 'verified', sessionKey: session.viewId, expiresAt: session.expires, storageReady: !!workspaceRepository })));
+      res.json({ kind: 'verified', sessionKey: session.viewId, expiresAt: session.expires, storageReady: !!workspaceRepository, ...(adminRuntime?.canRead(session.subject)?{admin:true}:{}) })));
   });
   app.get('/api/account/session', available, (req, res) => withSession(req, res, session => res.json(sessionView(session))));
   if (workspaceRepository) mountWorkspaceRoutes(app, async (req, res, action) => available(req, res, () =>
@@ -199,6 +199,18 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
           codes.has(error?.code) ? error.code : 'storage_unavailable');
       }
     })), brokerPreview, adminPreview, section ? null : marketPreview);
+  // Real control center is a separate, local-only verified session boundary.
+  if(section&&adminRuntime){
+    const control=(req,res,action)=>available(req,res,()=>withSession(req,res,async(session,id)=>{
+      if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||req.get('forwarded')||req.get('x-forwarded-for')||req.get('x-forwarded-host'))return deny(res,403,'admin_forbidden');
+      if(req.headers['x-workspace-session']!==session.viewId)return deny(res,409,'workspace_session_changed');
+      if(Object.keys(req.query).length||!adminRuntime.canRead(session.subject))return deny(res,403,'admin_forbidden');
+      try{const result=action(session.subject,req.body);if(!get(sessions,id))return deny(res,401,'authentication_required');return res.json(result);}
+      catch(error){return deny(res,[400,403,409,503].includes(error.status)?error.status:503,['invalid_input','conflict','admin_forbidden','admin_unavailable'].includes(error.code)?error.code:'admin_unavailable');}
+    }));
+    app.get('/api/account/control-center',(req,res)=>control(req,res,subject=>adminRuntime.read(subject)));
+    app.post('/api/account/control-center',(req,res)=>control(req,res,(subject,body)=>adminRuntime.update(subject,body)));
+  }
   // Admin preview is separately authorised and never receives a portfolio repository.
   // The real account entry does not inject this synthetic service.
   if (workspaceRepository && adminPreview) app.get('/api/account/admin', available, (req,res) =>
