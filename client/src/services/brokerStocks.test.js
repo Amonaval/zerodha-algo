@@ -93,3 +93,23 @@ test('manual, broker and watchlist rows remain independent',()=>{
   expect(stockSourceRows(ownership,[broker],follows,'all').map(row=>row.symbol)).toEqual(['INFY','TCS']);
   expect(stockSourceRows(null,[],follows,'watchlist').map(row=>row.symbol)).toEqual(['ITC','INFY']);
 });
+
+test('review replacement and disconnect purge broker-derived research, not ordinary saved research',()=>{
+  const scope=createPrivateScope('a','account'),other=createPrivateScope('b','account');
+  showBrokerStocks(scope,report);
+  const plain=['private','a','account','research-observations',{}];
+  const reviewed=['private','a','account','research-observations',{brokerRead:scope.brokerStocks.receivedAt}];
+  const otherKey=['private','b','account','research-observations',{brokerRead:scope.brokerStocks.receivedAt}];
+  scope.client.setQueryData(plain,{saved:true});
+  scope.client.setQueryData(reviewed,{reviewed:true});
+  other.client.setQueryData(otherKey,{other:true});
+  showBrokerStocks(scope,report);
+  expect(scope.client.getQueryData(reviewed)).toBeUndefined();
+  expect(scope.client.getQueryData(plain)).toEqual({saved:true});
+  const next=['private','a','account','research-observations',{brokerRead:scope.brokerStocks.receivedAt}];
+  scope.client.setQueryData(next,{reviewed:true});
+  forgetBrokerStocks(scope);
+  expect(scope.client.getQueryData(next)).toBeUndefined();
+  expect(other.client.getQueryData(otherKey)).toEqual({other:true});
+  clearPrivateScope(scope);clearPrivateScope(other);
+});

@@ -52,7 +52,7 @@ export async function readScopedResearch(context,brokerSymbols=[]){
   let marketStatus=shared?'available':response.status==='available'?'approval_required':response.status;
   if(!sample&&['personal','shared'].includes(response.access)&&(!shared||shared.source==='Yahoo Finance daily')){
     const symbols=[...requested].filter(symbol=>/^[A-Z0-9&-]{1,20}$/.test(symbol)).sort().slice(0,125);
-    try{
+    if(symbols.length)try{
       const r=await fetch('/api/account/observations/symbols?symbols='+encodeURIComponent(symbols.join(',')),
         {...request,headers:{'X-EquitySaar-Research':'daily'}});
       if(r.ok){shared=await r.json();marketStatus=shared?'available':'provider_unavailable';}

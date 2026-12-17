@@ -10,9 +10,16 @@ export function useInvestmentResearch(scope){
   const {snapshot,error:brokerError,pending:brokerPending,reviewRequired,refresh:refreshBroker,refreshing:brokerRefreshing}=useBrokerStocks(scope);
   const query=useQuery({
     ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
-      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
-    enabled:scope.mode!=='unknown'&&!scope.revoked,
-    ...(snapshot?{gcTime:0}:{}),
+      async context=>{
+        const result=await readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[]);
+        if(snapshot&&(scope.brokerStocks!==snapshot||snapshot.expiresAt<=Date.now()))
+          throw new DOMException('Reviewed connection changed','AbortError');
+        return result;
+      }),
+    enabled:scope.mode!=='unknown'&&!scope.revoked&&!brokerPending,
+    // The same reviewed snapshot can reuse fresh research across navigation.
+    // No persistence: validation still precedes display, and revocation purges it.
+    ...(snapshot?{gcTime:30_000,staleTime:30_000}:{}),
   });
   const data=!scope.revoked&&!query.isError?query.data??null:null;
   const ownership=data?effectiveInvestments(data.holdings,snapshot?.rows,snapshot?.decisions):null;

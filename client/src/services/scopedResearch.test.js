@@ -83,3 +83,14 @@ test('raw moves are labeled and historical marks never produce a day change',()=
   expect(evidence(false)).toMatchObject({observed:true,changePct:2.19});
   expect(evidence(true)).toMatchObject({observed:false,changePct:null,status:'failed'});
 });
+
+test('empty personal research does not request an empty symbols endpoint',async()=>{
+  const workspace=vi.spyOn(accountApi,'workspace').mockResolvedValue({holdings:[],watchlist:[]});
+  const fetcher=vi.fn(async()=>({ok:true,json:async()=>null,headers:{get:()=> 'personal'}}));
+  vi.stubGlobal('fetch',fetcher);
+  try{
+    const result=await readScopedResearch({mode:'account',subject:'fixture'});
+    expect(result.brief.uniqueCount).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  }finally{workspace.mockRestore();vi.unstubAllGlobals();}
+});

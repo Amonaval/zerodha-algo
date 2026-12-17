@@ -27,8 +27,19 @@ export function markBrokerRefresh(scope){
   scope.brokerIssue=true;
 }
 
+// Only the derived research query is reusable, never a broker response.
+// Remove all broker-derived keys on refresh replacement or lost validation.
+export function clearBrokerResearch(scope){
+  scope.client.removeQueries({predicate:query=>{
+    const [prefix,subject,mode,feature,params]=query.queryKey;
+    return prefix==='private'&&subject===scope.subject&&mode===scope.mode&&
+      feature==='research-observations'&&params?.brokerRead!==undefined;
+  }});
+}
+
 export function forgetBrokerStocks(scope,issue=false){
   delete scope.brokerStocks;
+  clearBrokerResearch(scope);
   scope.brokerIssue=issue;
 }
 
@@ -44,6 +55,7 @@ export function showBrokerStocks(scope,report,{confirmMissing=false}={}){
   const receivedAt=Math.max(report.receivedAt??Date.now(),(previous?.receivedAt??0)+1);
   scope.brokerStocks={rows,decisions:previous?.connectedAt===report.connectedAt&&previous.expiresAt===report.expiresAt?previous.decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt};
   scope.brokerIssue=false;
+  if(previous)clearBrokerResearch(scope);
 }
 
 export function brokerConnectionActive(scope,status,now=Date.now()){
@@ -144,6 +156,7 @@ export function useBrokerStocks(scope){
           if(report){
             // Keep private memory for revalidation, but don't expose it.
             scope.brokerIssue=true;
+            clearBrokerResearch(scope);
             setSnapshot(null);
             setError(true);
           }
@@ -161,7 +174,7 @@ export function useBrokerStocks(scope){
       window.removeEventListener('focus',check);
     };
   },[scope,report,eligible]);
-  const validated=scope.revoked?null:report===snapshot?snapshot:null;
+  const validated=!scope.revoked&&report===snapshot&&report?.expiresAt>Date.now()?snapshot:null;
   async function refresh(){
     if(!validated||refreshRef.current||scope.revoked||validated.expiresAt<=Date.now())return;
     const controller=new AbortController();
