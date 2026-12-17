@@ -193,7 +193,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
       } catch (error) {
         const statuses = new Set([400, 401, 403, 409, 503]);
         const codes = new Set(['invalid_input','invalid_symbol','invalid_decimal','invalid_revision','invalid_rows',
-          'duplicate_symbol','capacity','capacity_review_required','conflict','authentication_required','storage_unavailable',
+          'duplicate_symbol','capacity','capacity_review_required','conflict','authentication_required','storage_unavailable','rules_storage_not_configured',
           'invalid_csv','preview_conflict','preview_changed','broker_not_connected','broker_callback_invalid','broker_approval_required','broker_unavailable','broker_invalid_token']);
         return deny(res, statuses.has(error?.status) && codes.has(error?.code) ? error.status : 503,
           codes.has(error?.code) ? error.code : 'storage_unavailable');

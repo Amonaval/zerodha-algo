@@ -156,7 +156,7 @@ export default function PortfolioIntelligence() {
       {view!=='manual'&&brokerError&&<Alert severity="warning" sx={{mb:2}}>Broker refresh or connection review is incomplete. Combined totals are withheld. Saved records are unchanged.</Alert>}
       {view!=='manual'&&reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once in this tab to include them in combined totals.</Alert>}
       {view!=='manual'&&!snapshot&&!brokerPending&&!brokerError&&!reviewRequired&&<Alert severity="info" sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
-      {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>Reviewed Zerodha holdings as of {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Private to this tab until reload or expiry; not saved or exported.</Alert>}
+      {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>{snapshot.rows.length} Zerodha rows · reviewed {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Session-only.</Alert>}
       {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
       {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision})=>
         <Alert key={reviewKey} severity={decision?'info':'warning'} sx={{mb:1}}>
@@ -167,8 +167,8 @@ export default function PortfolioIntelligence() {
           </Box>
         </Alert>)}
       {unresolved.length>0&&<Alert severity="warning" sx={{mb:2}}>
-        {unresolved.length} ownership rows need review. Complete totals and allocations are withheld.
-        {unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · Reported avg. cost ₹{row.averagePrice??'—'}{Number.isFinite(row.lastPrice)?` · Zerodha last price ₹${row.lastPrice} (undated)`:''} · {reason}</Typography>)}
+        {unresolved.length} rows need review; complete totals unavailable.
+        <Box component="details"><Typography component="summary" sx={{cursor:'pointer'}}>See affected holdings and reasons</Typography>{unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · Reported avg. cost ₹{row.averagePrice??'—'}{Number.isFinite(row.lastPrice)?` · Zerodha last price ₹${row.lastPrice} (undated)`:''} · {reason}</Typography>)}</Box>
       </Alert>}
       {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Saved workspace'}/></Box>}
       <Typography variant="h6" sx={{mt:2}}>Manage saved manual and CSV holdings</Typography>

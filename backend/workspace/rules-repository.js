@@ -14,7 +14,13 @@ function rulesRepository({url,key,request,subject,token}){
     }catch{throw fail('storage_unavailable',503);}
     if(response.status===409)throw fail('conflict',409);
     if(response.status===401||response.status===403)throw fail('authentication_required',401);
-    if(!response.ok)throw fail('storage_unavailable',503);
+    if(!response.ok){
+      // Do not expose PostgREST details. A missing relation is actionable,
+      // unlike a transport failure or a rejected owner-scoped record.
+      const detail=await response.json().catch(()=>null);
+      if(['PGRST205','42P01'].includes(detail?.code))throw fail('rules_storage_not_configured',503);
+      throw fail('storage_unavailable',503);
+    }
     try{
       const rows=await response.json();
       if(!Array.isArray(rows)||rows.length>RULE_CAP*2)throw Error('rows');

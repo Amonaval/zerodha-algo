@@ -95,9 +95,9 @@ function MarketModeNotice({ mode }) {
 
 function AccountSection({ identity }) {
   return <Box sx={{ minWidth: 0 }}>
-    <PageHeader title="My account" description="Verified account access in the original EquitySaar dashboard." />
-    <Alert severity="success" sx={{ mb: 2 }}>Your account has been verified. No broker or invitation is required.</Alert>
-    <Alert severity="info">{identity.storageReady ? 'Account storage is configured; original-screen data adapters are being verified.' : 'Account storage is not configured. Your existing local profile remains separate.'}</Alert>
+    <PageHeader title="My account" description="Manage access to your private investment workspace." />
+    <Alert severity="success" sx={{ mb: 2 }}>Signed in to your verified account. Connecting Zerodha is optional.</Alert>
+    <Alert severity="info">{identity.storageReady ? 'Your private account workspace is configured. Individual features may require their own storage setup.' : 'Account storage is not configured. Your existing local profile remains separate.'}</Alert>
   </Box>;
 }
 

@@ -37,7 +37,7 @@ export default function ScopedRules({kind}){
   return <Box>
     <PageHeader title={alert?'Alerts':'Strategy builder'} description={alert?'Save personal alert definitions.':'Save personal long-only strategy drafts for research.'}/>
     <Alert severity="info" sx={{mb:2}}>{alert?'Saved definitions only. No live monitoring, trigger history or notifications are enabled.':'Single-instrument, single-condition drafts only. No execution, orders, backtest integration or generated performance statistics.'}</Alert>
-    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Saved rules unavailable. Existing records have not been changed.</Alert>:!rows?<Typography>Loading saved rules…</Typography>:<Stack spacing={2}>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>{query.error?.message==='rules_storage_not_configured'?'Saved-rule storage has not been installed for this account. Ask the administrator to complete the rules-storage setup.':'Could not load your saved rules. Retry; existing records have not been changed.'}</Alert>:!rows?<Typography>Loading saved rules…</Typography>:<Stack spacing={2}>
       <Paper variant="outlined" sx={{p:2}}>
         <Typography variant="h6">{revision?'Edit saved rule':alert?'Create alert definition':'Create strategy draft'}</Typography>
         <Box component="form" onSubmit={save} sx={{display:'flex',flexWrap:'wrap',gap:1,mt:2}}>

@@ -24,7 +24,7 @@ export default function ScopedBacktest(){
   return <Box>
     <PageHeader title="Backtesting" description="Run a deterministic, local simulation using your saved strategy draft and supplied daily candles."/>
     <Alert severity="info" sx={{mb:2}}>Research simulation only. No provider data is fetched and no records or orders are created. Only single-instrument long price conditions are supported; other indicators, portfolio backtests and out-of-sample analysis are not yet available for this identity.</Alert>
-    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Saved strategy drafts unavailable.</Alert>:!query.data?<Typography>Loading strategy drafts…</Typography>:<Paper variant="outlined" sx={{p:2,mb:2}}>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>{query.error?.message==='rules_storage_not_configured'?'Saved-strategy storage has not been installed for this account. Ask the administrator to complete rules-storage setup.':'Could not load strategy drafts. Retry to continue.'}</Alert>:!query.data?<Typography>Loading strategy drafts…</Typography>:<Paper variant="outlined" sx={{p:2,mb:2}}>
       <Stack component="form" spacing={2} onSubmit={run}>
         <TextField select label="Backtest strategy draft" value={draft?form.id:''} onChange={event=>set('id',event.target.value)}>
           <MenuItem value="">Select a saved draft</MenuItem>{drafts.map(row=><MenuItem key={row.id} value={row.id}>{row.name} · {row.exchange}:{row.symbol}</MenuItem>)}

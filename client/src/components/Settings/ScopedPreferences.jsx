@@ -18,9 +18,9 @@ function Editor({profile,scope}){
   return <Box component="form" onSubmit={save}><Stack spacing={1.5}>
     {error&&<Alert severity="error">{error}</Alert>}
     <TextField label="Display name" required value={value.displayName} onChange={set('displayName')} slotProps={{htmlInput:{maxLength:60}}}/>
-    <Box component="details" open={!profile}><Typography component="summary" variant="body2" sx={{cursor:'pointer'}}>Optional planning details</Typography>
+    <Box component="details" open={!profile}><Typography component="summary" variant="body2" sx={{cursor:'pointer'}}>Paper-trading planning details</Typography>
       <TextField sx={{mt:1}} label="Planned paper capital (₹)" required value={value.capital} onChange={set('capital')} slotProps={{htmlInput:{inputMode:'decimal'}}}/>
-      <Typography variant="caption" color="text.secondary" display="block">Required for the existing profile format; not used as a broker balance or automatic risk control. Existing risk preferences are preserved.</Typography>
+      <Typography variant="caption" color="text.secondary" display="block">A personal planning amount only. It does not change your portfolio, broker balance, alerts or strategy execution.</Typography>
     </Box>
     <Button type="submit" variant="contained" disabled={busy||!value.displayName.trim()||!value.capital}>Save profile preferences</Button>
     {profile&&<Typography variant="caption">Saved profile: {profile.displayName}</Typography>}
@@ -29,7 +29,8 @@ function Editor({profile,scope}){
 export default function ScopedPreferences(){
   const scope=usePrivateScope();
   const query=usePrivateQuery('preferences',{},context=>readPersonal('preferences',context));
-  return <Paper variant="outlined" sx={{p:2,mb:2}}><Typography variant="h6" gutterBottom>Profile preferences</Typography>
-    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Profile storage unavailable. If using a verified account, the reviewed M2 schema must be installed first.</Alert>:query.data?<Editor key={query.data.profile?.revision||'new'} profile={query.data.profile} scope={scope}/>:<Typography>Loading profile preferences…</Typography>}
+  return <Paper variant="outlined" sx={{p:2,mb:2}}><Typography variant="h6" gutterBottom>Personal profile</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Optional profile details. Not required to connect Zerodha or view your investments.</Typography>
+    {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Could not load your profile details. Your investments remain separate.</Alert>:query.data?<Editor key={query.data.profile?.revision||'new'} profile={query.data.profile} scope={scope}/>:<Typography>Loading profile preferences…</Typography>}
   </Paper>;
 }
