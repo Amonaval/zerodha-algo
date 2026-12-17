@@ -1,15 +1,18 @@
-import { units, rupees, closeReturn, percentChange } from './portfolioCostMath.js';
+import { units, rupees, closeReturn, percentChange, instrumentKey } from './portfolioCostMath.js';
 const signed=(value,format)=>value<0n?'−'+format(-value):value>0n?'+'+format(value):format(0n);
 export const signedMoney=value=>signed(value,rupees);
 export const pct=percentChange;
 export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
-export function buildPulse(holdings,brief,market){
-  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],volumeRows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null};
+export function buildPulse(holdings,brief,market,{complete:ownershipComplete=true}={}){
+  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],volumeRows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null,observedChange:null,observedPct:null,observedOwnedCovered:0};
   if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
-  for(const rows of [holdings,market.stocks,market.indices]){
-    if(new Set(rows.map(row=>row.symbol)).size!==rows.length)return empty;
+  const label=row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol;
+  for(const rows of [holdings,market.stocks]){
+    const keys=rows.map(instrumentKey);
+    if(keys.includes(null)||new Set(keys).size!==keys.length)return empty;
   }
-  const observations=new Map(market.stocks.map(row=>[row.symbol,row]));
+  if(new Set(market.indices.map(row=>row.symbol)).size!==market.indices.length)return empty;
+  const observations=new Map(market.stocks.map(row=>[label(row),row]));
   const parse=row=>{
     const close=units(row?.close),previous=units(row?.previousClose);
     if(close===null||previous===null||row.comparable!==true)return null;
@@ -23,23 +26,30 @@ export function buildPulse(holdings,brief,market){
     const observation=observations.get(row.symbol),close=units(observation?.close);
     return close===null?[]:[{...row,close,previous:null,changePct:null,volume:observation.volume,averageVolume20:observation.averageVolume20}];
   });
-  let value=0n,prior=0n,ownedCovered=0;
+  let value=0n,prior=0n,ownedCovered=0,observedValue=0n,observedPrior=0n,observedOwnedCovered=0;
+  const comparable=new Map(rows.map(row=>[row.symbol,row]));
   for(const holding of holdings){
-    const row=rows.find(x=>x.symbol===holding.symbol),q=units(holding.quantity);
-    if(!row||q===null)continue;
-    value+=q*row.close;prior+=q*row.previous;ownedCovered++;
+    const symbol=label(holding),row=comparable.get(symbol),q=units(holding.quantity);
+    if(q===null)continue;
+    if(row){value+=q*row.close;prior+=q*row.previous;ownedCovered++;}
+    const raw=observations.get(symbol),close=units(raw?.close);
+    const previous=units(raw?.comparable===true?raw.previousClose:raw?.observedPreviousClose);
+    if(close!==null&&previous!==null){observedValue+=q*close;observedPrior+=q*previous;observedOwnedCovered++;}
   }
-  const complete=holdings.length>0&&ownedCovered===holdings.length;
+  const complete=ownershipComplete&&holdings.length>0&&ownedCovered===holdings.length;
+  const observedComplete=ownershipComplete&&holdings.length>0&&observedOwnedCovered===holdings.length;
   const indices=market.indices.flatMap(row=>{const values=parse(row);return values?[{symbol:row.symbol,...values}]:[];});
   const contributions=holdings.flatMap(holding=>{
-    const row=rows.find(x=>x.symbol===holding.symbol),q=units(holding.quantity);
-    return row&&q!==null?[{symbol:holding.symbol,change:q*(row.close-row.previous)}]:[];
+    const row=comparable.get(label(holding)),q=units(holding.quantity);
+    return row&&q!==null?[{symbol:label(holding),change:q*(row.close-row.previous)}]:[];
   }).sort((a,b)=>a.change===b.change?a.symbol.localeCompare(b.symbol):a.change>b.change?-1:1);
   // A fixed basket has no external flows by construction.
   const returnPct=complete?closeReturn(prior,value,0n,0n):null;
   const benchmark=indices.find(row=>row.symbol==='NIFTY50');
   return {available:true,contributions,covered:rows.length,total:brief.uniqueCount,rows,volumeRows,indices,ownedCovered,ownedTotal:holdings.length,
     value:complete?value:null,change:complete?value-prior:null,returnPct,
+    observedChange:observedComplete?observedValue-observedPrior:null,
+    observedPct:observedComplete?pct(observedValue-observedPrior,observedPrior):null,observedOwnedCovered,
     benchmarkGap:returnPct!==null&&benchmark?
       pct(value*benchmark.previous-prior*benchmark.close,prior*benchmark.previous):null};
 }

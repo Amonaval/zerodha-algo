@@ -8,11 +8,11 @@ import {buildPulse,pct} from '../account/marketPulseMath';
 import {units,expandHistory} from '../account/portfolioCostMath';
 import {buildAttention} from '../account/attentionRules';
 
-export function scopedResearchModel(workspace){
+export function scopedResearchModel(workspace,options={}){
   const {holdings,watchlist,market=null}=workspace;
-  const brief=buildToday(holdings,watchlist);
+  const brief=buildToday(holdings,watchlist,options);
   if(!brief.available)throw new Error('Saved research universe unavailable');
-  const pulse=buildPulse(holdings,brief,market);
+  const pulse=buildPulse(holdings,brief,market,options);
   return {holdings,watchlist,brief,pulse,attention:buildAttention(pulse),market};
 }
 export async function readWorkspace({subject,mode,signal}){
