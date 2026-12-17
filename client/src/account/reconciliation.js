@@ -44,10 +44,13 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     usedQuantity: row?.usedQuantity, collateralQuantity: row?.collateralQuantity,
     realisedQuantity: row?.realisedQuantity, mtfQuantity: row?.mtfQuantity, discrepancy: row?.discrepancy,
   }));
-  const counts = new Map();
+  const counts = new Map(),isins=new Map(),tokens=new Map();
   for (const row of rows) {
     const key = row.exchange + ':' + row.symbol;
     counts.set(key, (counts.get(key) || 0) + 1);
+    if(typeof row.isin==='string')isins.set(row.isin,(isins.get(row.isin)||0)+1);
+    if(Number.isSafeInteger(row.instrumentToken)&&row.instrumentToken>0)
+      tokens.set(row.instrumentToken,(tokens.get(row.instrumentToken)||0)+1);
   }
   const seen = new Set();
   const compared = rows.map(row => {
@@ -55,7 +58,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     const existing = row.exchange === 'NSE' && validSymbol ? workspace.find(item => (item.exchange??'NSE')==='NSE' && item.symbol === row.symbol) : undefined;
     if (existing) seen.add(existing);
     const quantity = decimalKey(row.quantity, true), t1 = decimalKey(row.t1Quantity, true), cost = decimalKey(row.averagePrice);
-    const duplicate=counts.get(row.exchange + ':' + row.symbol)!==1;
+    const duplicate=counts.get(row.exchange + ':' + row.symbol)!==1||(tokens.get(row.instrumentToken)||0)>1;
     let status;
     if (!validSymbol || row.exchange !== 'NSE') status = 'unsupported';
     else if (duplicate) status = 'duplicate';
@@ -66,7 +69,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     else if (!existing) status = 'broker_only';
     else if (quantity === decimalKey(existing.quantity) && cost === decimalKey(existing.avgPrice)) status = 'matching';
     else status = 'different';
-    const sameIsin = typeof row.isin === 'string' && rows.some(other=>other!==row && other.isin===row.isin);
+    const sameIsin = (isins.get(row.isin)||0)>1;
     const reviewReason=synthetic?'Sample only':positionReview(row,duplicate,sameIsin);
     const reportedCost=reviewReason?null:amount(row.quantity,row.averagePrice);
     const reportedValue=reviewReason?null:amount(row.quantity,row.lastPrice);

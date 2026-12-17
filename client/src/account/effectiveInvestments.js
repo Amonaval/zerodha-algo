@@ -11,11 +11,12 @@ const decimal=value=>String(value/10000n)+'.'+String(value%10000n).padStart(4,'0
 export function effectiveInvestments(saved,rows=[],decisions={}){
   const manual=saved.slice(),zerodha=[],combined=saved.slice(),unresolved=[],overlaps=[];
   const validSaved=summarizePortfolio(manual,[]).available;
-  const keyCount=new Map(),isinCount=new Map();
+  const keyCount=new Map(),isinCount=new Map(),tokenCount=new Map();
   for(const row of rows){
     const key=instrumentKey(row);
     keyCount.set(key,(keyCount.get(key)||0)+1);
     if(row.isin)isinCount.set(row.isin,(isinCount.get(row.isin)||0)+1);
+    if(Number.isSafeInteger(row.instrumentToken)&&row.instrumentToken>0)tokenCount.set(row.instrumentToken,(tokenCount.get(row.instrumentToken)||0)+1);
   }
   for(const row of rows){
     const key=instrumentKey(row);
@@ -23,7 +24,7 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
     if(!key||!row.exchange||row.reviewReason||quantity===null||price===null||
       !/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin||'')||
       !Number.isSafeInteger(row.instrumentToken)||row.instrumentToken<=0||
-      keyCount.get(key)!==1||isinCount.get(row.isin)!==1){
+      keyCount.get(key)!==1||isinCount.get(row.isin)!==1||tokenCount.get(row.instrumentToken)!==1){
       unresolved.push({row,reason:row.reviewReason||'Ownership or acquisition cost needs review.',scope:'broker'});
       continue;
     }

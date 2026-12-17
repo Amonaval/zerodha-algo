@@ -1,0 +1,71 @@
+import {describe,it,expect} from 'vitest';
+import {reconcileHoldings} from './reconciliation';
+import {effectiveInvestments,ownershipReviewKey} from './effectiveInvestments';
+import {summarizePortfolio,summarizeValuation,analyzePortfolio} from './portfolioCostMath';
+import {buildToday} from './todayBriefModel';
+import {buildPulse} from './marketPulseMath';
+import {brokerStockRows} from '../services/brokerStocks';
+const infy={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25,lastPrice:1201,
+  isin:'INE009A01021',instrumentToken:408065,product:'CNC',usedQuantity:0,collateralQuantity:0,
+  realisedQuantity:3,mtfQuantity:0,discrepancy:false};
+const tcs={symbol:'TCS',quantity:'2',avgPrice:'1000',source:'csv',revision:1};
+const market={stale:false,synthetic:false,stocks:[
+  {symbol:'INFY',close:'1200',previousClose:'1250',comparable:true},
+  {symbol:'TCS',close:'1000',previousClose:'1000',comparable:true},
+  {symbol:'ITC',close:'500',previousClose:'400',comparable:true}],indices:[]};
+const report=rows=>reconcileHoldings(rows,[]);
+describe('reviewed ownership integration golden fixtures',()=>{
+  it('projects the same exact broker quantities through portfolio, Today and My Stocks',()=>{
+    const reviewed=report([infy]);
+    expect(reviewed[0].reviewReason).toBeNull();
+    const result=effectiveInvestments([],reviewed);
+    expect(result.complete.combined).toBe(true);
+    const brief=buildToday(result.combined,[],{effective:true});
+    const value=summarizeValuation(result.combined,[],market),pulse=buildPulse(result.combined,brief,market);
+    expect(summarizePortfolio(result.combined,[]).total).toBe(30075000000n);
+    expect(value.value).toBe(360000000000n);
+    expect(value.profit).toBe(329925000000n);
+    expect(pulse.change).toBe(-15000000000n);
+    expect(pulse.returnPct).toBe(-4);
+    expect(analyzePortfolio(result.combined,market).holdings[0].pnlAbs).toBe(3299.25);
+    expect(brokerStockRows(brief.rows,reviewed)).toHaveLength(1);
+  });
+  it('keeps CSV, broker and followed-only research distinct; unfollowing never changes ownership',()=>{
+    const reviewed=report([infy]),model=effectiveInvestments([tcs],reviewed);
+    const follows=[{symbol:'ITC'},{symbol:'INFY'}];
+    const brief=buildToday(model.combined,follows,{effective:true});
+    expect(brief.uniqueCount).toBe(3);
+    expect(brief.holdingCount).toBe(2);
+    expect(brief.watchOnlyCount).toBe(1);
+    expect(model.manual).toEqual([tcs]);
+    expect(model.zerodha).toHaveLength(1);
+    expect(summarizeValuation(model.combined,follows,market).value).toBe(560000000000n);
+    expect(buildPulse(model.combined,brief,market).change).toBe(-15000000000n);
+    expect(buildToday(model.combined,[follows[0]],{effective:true}).holdingCount).toBe(2);
+  });
+  it('withholds totals for unresolved overlap, BSE missing coverage and duplicated identifiers',()=>{
+    const reviewed=report([infy]),saved={symbol:'INFY',quantity:'3',avgPrice:'100.25',source:'manual',revision:1};
+    const unresolved=effectiveInvestments([saved],reviewed);
+    expect(unresolved.complete.combined).toBe(false);
+    const same=effectiveInvestments([saved],reviewed,{[ownershipReviewKey(saved,reviewed[0])]:'same'});
+    expect(same.combined[0].quantity).toBe('3.0000');
+    const bse=effectiveInvestments([],report([{...infy,exchange:'BSE'}]));
+    expect(bse.complete.combined).toBe(true);
+    expect(summarizeValuation(bse.combined,[],market).value).toBeNull();
+    expect(buildPulse(bse.combined,buildToday(bse.combined,[],{effective:true}),market).change).toBeNull();
+    const duplicate=report([infy,{...infy,symbol:'OTHER',isin:'INE467B01029'}]);
+    expect(effectiveInvestments([],duplicate).zerodha).toHaveLength(0);
+    expect(duplicate.every(row=>row.reviewReason)).toBe(true);
+  });
+  it('retains coverage across 100 saved, 25 follows and additional broker instruments',()=>{
+    const saved=Array.from({length:100},(_,i)=>({symbol:'S'+i,quantity:'1',avgPrice:'1',source:'manual'}));
+    const followed=Array.from({length:25},(_,i)=>({symbol:'W'+i}));
+    const reviewed=report(Array.from({length:30},(_,i)=>({...infy,symbol:'B'+i,isin:'INE'+String(i).padStart(8,'0')+'1',instrumentToken:1000+i})));
+    const model=effectiveInvestments(saved,reviewed),brief=buildToday(model.combined,followed,{effective:true});
+    expect(model.complete.combined).toBe(true);
+    expect(brief.holdingCount).toBe(130);
+    expect(brief.uniqueCount).toBe(155);
+    expect(brief.watchCapacity).toBe(0);
+    expect(summarizeValuation(model.combined,followed,market).value).toBeNull();
+  });
+});

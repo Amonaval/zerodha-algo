@@ -51,7 +51,7 @@ function HoldingRow({ h }) {
         </TableCell>
         <TableCell align="right">{h.qty}</TableCell>
         <TableCell align="right"><PriceDisplay value={h.entryPrice} />{h.source==='combined'&&<Typography variant="caption" display="block">Weighted average</Typography>}</TableCell>
-        <TableCell align="right"><PriceDisplay value={h.currentPrice} /></TableCell>
+        <TableCell align="right"><PriceDisplay value={h.currentPrice} />{h.currentPrice===null&&Number.isFinite(h.reportedLastPrice)&&<Typography variant="caption" display="block">Zerodha last price (undated): <PriceDisplay value={h.reportedLastPrice}/></Typography>}</TableCell>
         <TableCell align="right">
           <Box><PercentChange value={h.pnlPct} /></Box>
           <Typography variant="caption" color="textSecondary">
@@ -126,7 +126,16 @@ export default function PortfolioIntelligence() {
   const market=view==='manual'?data?.market:combinedMarket;
   const analysis=selected.length?analyzePortfolio(selected,market):null;
   const summary=analysis?.summary;
-  const holdings=analysis?.holdings.map((row,index)=>({...row,source:selected[index].source}))??[];
+  const brokerMarks=new Map();
+  for(const row of snapshot?.rows??[]){
+    const key=instrumentKey(row);
+    if(key&&!row.reviewReason)brokerMarks.set(key,row);
+  }
+  const holdings=analysis?.holdings.map((row,index)=>{
+    const position=selected[index],reported=brokerMarks.get(instrumentKey(position));
+    return {...row,source:position.source,reportedLastPrice:position.source!=='manual'&&position.source!=='csv'&&
+      reported?.isin===position.isin?reported?.lastPrice:null};
+  })??[];
   const sectors=complete?analysis?.sectors??[]:[];
   const correlations=complete?analysis?.correlations??[]:[];
   const unresolved=ownership?.unresolved.filter(item=>view==='combined'||(view==='zerodha'&&item.scope==='broker'))??[];
@@ -159,7 +168,7 @@ export default function PortfolioIntelligence() {
         </Alert>)}
       {unresolved.length>0&&<Alert severity="warning" sx={{mb:2}}>
         {unresolved.length} ownership rows need review. Complete totals and allocations are withheld.
-        {unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · {reason}</Typography>)}
+        {unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · Reported avg. cost ₹{row.averagePrice??'—'}{Number.isFinite(row.lastPrice)?` · Zerodha last price ₹${row.lastPrice} (undated)`:''} · {reason}</Typography>)}
       </Alert>}
       {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Saved workspace'}/></Box>}
       <Typography variant="h6" sx={{mt:2}}>Manage saved manual and CSV holdings</Typography>

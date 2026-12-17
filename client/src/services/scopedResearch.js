@@ -5,7 +5,7 @@ import {readBrowserProfile} from './browserWorkspace';
 import {isSampleProfile} from './sampleProfiles';
 import {buildToday} from '../account/todayBriefModel';
 import {buildPulse,pct} from '../account/marketPulseMath';
-import {units,expandHistory} from '../account/portfolioCostMath';
+import {units,expandHistory,instrumentKey} from '../account/portfolioCostMath';
 import {buildAttention} from '../account/attentionRules';
 
 export function scopedResearchModel(workspace,options={}){
@@ -68,10 +68,14 @@ export async function readScopedResearch(context,brokerSymbols=[]){
   return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[],marketStatus,deferred:[...deferred],researchAccess:response.access};
 }
 
+const observationSymbol=row=>{
+  const key=instrumentKey(row);
+  return key?.startsWith('NSE:')?row.symbol:key;
+};
 export function watchEvidence(model,item){
   const market=model?.market;
-  const row=market?.stocks.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===item.symbol);
-  const historical=market?.historicalStocks?.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===item.symbol);
+  const row=market?.stocks.find(stock=>observationSymbol(stock)===item.symbol);
+  const historical=market?.historicalStocks?.find(stock=>observationSymbol(stock)===item.symbol);
   const observation=row||historical;
   const status=market?.requestedStatus?.[item.symbol];
   if(!observation&&model?.deferred?.includes(item.symbol))return {...item,pending:true,status:'capacity'};
@@ -110,10 +114,10 @@ export function filterObservedStocks(model,filters){
   const [low,high]=rsiBounds;
   if(low!==null&&high!==null&&low>high)throw Error('Invalid RSI range');
   const selected=new Map(brief.rows.map(row=>[row.symbol,row]));
-  const rows=filters.all?model.universe.map(({symbol})=>selected.get(symbol)||{symbol,discovery:true}):brief.rows;
+  const rows=filters.all?model.universe.map(observationSymbol).filter(Boolean).map(symbol=>selected.get(symbol)||{symbol,discovery:true}):brief.rows;
   const universe=rows.filter(row=>!symbol||row.symbol===symbol);
   const stocks=filters.all?model.universe:market?.stocks;
-  const observations=new Map((market?.stale===false&&Array.isArray(stocks)?stocks:[]).map(row=>[row.symbol,row]));
+  const observations=new Map((market?.stale===false&&Array.isArray(stocks)?stocks:[]).map(row=>[observationSymbol(row),row]).filter(([key])=>key!==null));
   const comparisons=new Map(pulse.rows.map(row=>[row.symbol,row]));
   const matches=[];
   let evaluated=0;
