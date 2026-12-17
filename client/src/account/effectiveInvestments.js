@@ -47,11 +47,13 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
       const q=units(existing.quantity),p=units(existing.avgPrice);
       if(q===null||p===null){unresolved.push({row,reason:'Saved acquisition cost needs review.',scope:'combined'});continue;}
       const total=q+quantity,cost=q*p+quantity*price;
-      if(cost%total!==0n||units(decimal(total))===null||units(decimal(cost/total))===null){
-        unresolved.push({row,reason:'Separate ownership confirmed; exact combined average cannot be represented by the current cost model.',scope:'combined'});
+      const average=(cost+total/2n)/total;
+      if(units(decimal(total))===null||units(decimal(average))===null){
+        unresolved.push({row,reason:'Separate ownership exceeds the supported quantity or price limit.',scope:'combined'});
         continue;
       }
-      combined[combined.indexOf(existing)]={...holding,quantity:decimal(total),avgPrice:decimal(cost/total),source:'combined'};
+      combined[combined.indexOf(existing)]={...holding,quantity:decimal(total),avgPrice:decimal(average),source:'combined',
+        ownershipLots:[{quantity:existing.quantity,avgPrice:existing.avgPrice},{quantity:holding.quantity,avgPrice:holding.avgPrice}]};
     }else unresolved.push({row,reason:'Confirm whether saved and broker shares are the same or separate.',scope:'combined'});
   }
   return {manual,zerodha,combined,unresolved,overlaps,

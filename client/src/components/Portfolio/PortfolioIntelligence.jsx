@@ -53,7 +53,7 @@ function HoldingRow({ h }) {
           <Typography variant="caption" color="text.secondary">{h.source==='broker'?'Zerodha':h.source==='combined'?'Manual + Zerodha':h.source==='csv'?'CSV':'Manual'}</Typography>
         </TableCell>
         <TableCell align="right">{h.qty}</TableCell>
-        <TableCell align="right"><PriceDisplay value={h.entryPrice} /></TableCell>
+        <TableCell align="right"><PriceDisplay value={h.entryPrice} />{h.source==='combined'&&<Typography variant="caption" display="block">Weighted average</Typography>}</TableCell>
         <TableCell align="right"><PriceDisplay value={h.currentPrice} /></TableCell>
         <TableCell align="right">
           <Box><PercentChange value={h.pnlPct} /></Box>

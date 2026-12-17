@@ -35,17 +35,33 @@ function observationIndex(market) {
   return marks;
 }
 
+// Only the ephemeral, explicitly reconciled combined row carries constituent
+// lots. Keep their exact products rather than using a rounded weighted average.
+function acquisition(row) {
+  const quantity=units(row?.quantity),price=units(row?.avgPrice);
+  if(quantity===null||price===null)return null;
+  if(row.ownershipLots===undefined)return {quantity,cost:quantity*price};
+  if(row.source!=='combined'||!Array.isArray(row.ownershipLots)||row.ownershipLots.length!==2)return null;
+  let total=0n,cost=0n;
+  for(const lot of row.ownershipLots){
+    const q=units(lot?.quantity),p=units(lot?.avgPrice);
+    if(q===null||p===null)return null;
+    total+=q;cost+=q*p;
+  }
+  return total===quantity&&round(cost,total)===price?{quantity,cost}:null;
+}
+
 export function summarizePortfolio(holdings,watchlist) {
   const seen=new Set(), isins=new Set(), tracked=new Set(watchlist.map(instrumentKey));
   const rows=[];
   for(const row of holdings){
-    const quantity=units(row?.quantity),price=units(row?.avgPrice);
+    const basis=acquisition(row);
     const key=instrumentKey(row);
     const isin=typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null;
-    if(quantity===null||price===null||!key||seen.has(key)||(isin&&isins.has(isin)))return {available:false};
+    if(!basis||!key||seen.has(key)||(isin&&isins.has(isin)))return {available:false};
     seen.add(key);
     if(isin)isins.add(isin);
-    rows.push({symbol:row.symbol,...(row.exchange==='BSE'?{exchange:row.exchange}:{}),cost:quantity*price,tracked:tracked.has(key),source:row.source});
+    rows.push({symbol:row.symbol,...(row.exchange==='BSE'?{exchange:row.exchange}:{}),cost:basis.cost,tracked:tracked.has(key),source:row.source});
   }
   rows.sort((a,b)=>a.cost===b.cost?a.symbol.localeCompare(b.symbol):a.cost>b.cost?-1:1);
   const total=rows.reduce((sum,row)=>sum+row.cost,0n);
@@ -62,10 +78,10 @@ export function summarizeValuation(holdings,watchlist,market){
   const marks=observationIndex(market);
   let value=0n,coveredCost=0n,largest=0n,covered=0;
   for(const row of holdings){
-    const mark=units(marks.get(instrumentKey(row))?.close),quantity=units(row.quantity);
-    if(mark===null||mark===undefined||quantity===null)continue;
-    const amount=quantity*mark;
-    value+=amount;coveredCost+=quantity*units(row.avgPrice);covered++;
+    const mark=units(marks.get(instrumentKey(row))?.close),basis=acquisition(row);
+    if(mark===null||!basis)continue;
+    const amount=basis.quantity*mark;
+    value+=amount;coveredCost+=basis.cost;covered++;
     if(amount>largest)largest=amount;
   }
   const complete=holdings.length>0&&covered===holdings.length;
@@ -207,26 +223,28 @@ export function analyzePortfolio(rows,market) {
   const valuation=summarizeValuation(rows,[],market);
   const bySector=new Map();
   const counts={URGENT:0,WATCH:0,REVIEW:0,HOLD:0};
-  const holdings=rows.map(({symbol,quantity,avgPrice,exchange})=>{
+  const holdings=rows.map(holding=>{
+    const {symbol,quantity,avgPrice,exchange}=holding;
     const row=marks.get(instrumentKey({symbol,exchange}));
     const sector=row?.sector||'Unknown';
     const base={symbol,...(exchange==='BSE'?{exchange}:{}),sector,qty:Number(quantity),entryPrice:Number(avgPrice)};
-    const close=units(row?.close),qty=units(quantity),price=units(avgPrice);
-    if(close===null||qty===null||price===null){
+    const close=units(row?.close),basis=acquisition(holding);
+    if(close===null||!basis){
       counts.REVIEW++;
       return {...base,currentPrice:null,pnlAbs:null,pnlPct:null,currentValue:null,health:'REVIEW',
         healthReason:'A current mark or valid cost is unavailable.',signals:[],riskFlags:[],noData:true};
     }
+    const qty=basis.quantity;
     const bucket=bySector.get(sector)||{sector,symbols:[],total:0n};
     bucket.total+=qty*close;
     bucket.symbols.push(symbol);
     bySector.set(sector,bucket);
-    const delta=close-price;
-    const pnlPct=percentChange(delta,price);
+    const delta=close*qty-basis.cost;
+    const pnlPct=percentChange(delta,basis.cost);
     const marketState=row.evidence?.state||{};
     const health=deriveHealth(marketState,pnlPct,row.evidence?.technicals||{});
     counts[health.health]++;
-    return {...base,...health,currentPrice:Number(row.close),pnlAbs:asNumber(delta*qty),pnlPct,
+    return {...base,...health,currentPrice:Number(row.close),pnlAbs:asNumber(delta),pnlPct,
       currentValue:asNumber(qty*close),marketState};
   });
   const sectors=valuation.value===null?[]:[...bySector.values()].map(({sector,symbols,total})=>{
