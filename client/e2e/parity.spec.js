@@ -120,7 +120,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
   });
 }
 
-test('an explicit copy preserves the browser source and prevents account replay',async({page,context})=>{
+test('an explicit copy preserves the browser source and prevents account replay',async({page,context,browser})=>{
   const documents=[];
   await context.route('**/*',route=>{
     if(new URL(route.request().url()).origin!==origin)return route.abort();
@@ -153,6 +153,26 @@ test('an explicit copy preserves the browser source and prevents account replay'
   await expect(page.getByText(/previously transferred/)).toBeVisible();
   await nav('My Stocks');
   await expect(button('Remove WIPRO')).toBeVisible();
+  // Fresh cookies, storage and login. Check the server copy before deleting
+  // it from the first session, without sharing the original browser profile.
+  const second=await browser.newContext({serviceWorkers:'block'});
+  try{
+    await second.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const other=await second.newPage();
+    await other.goto(origin+'/account');
+    await other.getByLabel(/^Email address\s*\*?$/).fill('eve@example.invalid');
+    await other.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
+    await other.getByRole('button',{name:'Sign in',exact:true}).click();
+    await other.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+    await expect(other.getByRole('button',{name:'Remove WIPRO'})).toBeVisible();
+    const firstView=await (await context.request.get(origin+'/api/account/identity')).json();
+    const wrongView=await second.request.get(origin+'/api/account/workspace',{
+      headers:{'x-workspace-session':firstView.sessionKey}
+    });
+    expect(wrongView.status()).toBe(409);
+    await other.getByRole('button',{name:'Sign out',exact:true}).click();
+    await expect(other.getByRole('navigation')).toHaveCount(0);
+  }finally{await second.close();}
   await button('Remove WIPRO').click();
   await expect(page.getByText('Build your watchlist')).toBeVisible();
   await button('Sign out').click();

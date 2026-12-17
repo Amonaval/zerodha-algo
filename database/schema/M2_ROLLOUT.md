@@ -12,6 +12,8 @@ No database was modified. The five existing versioned source SQL files are the a
 
 Seven owner-scoped tables; three functions at the final schema state. All seven tables enable and force RLS; owner policies and narrowly scoped authenticated grants are part of source. RPCs remain security invoker. No broker token, shared market data, or guest identity table is required by this candidate. Browser data remains local; the synthetic broker stores only temporary fixture state.
 
+Run `sh database/tests/transfer-recovery.sh` as a non-root user with PostgreSQL 16+ server and client tools on PATH. This creates a disposable Unix-socket cluster, runs the RLS fixture and transfer prototype, races two owners’ writes, restarts, restores into a fresh database and checks replay. It makes no staging changes.
+
 ## Preflight and approval
 1. Inspect migration history and actual existing object definitions, constraints, RLS policies, grants, API exposure and function signatures in an authorized staging project. Compare to these exact source files. Never rerun a CREATE against an existing object or drop/recreate user data.
 2. Back up and reconcile existing data; test restore independently. Generate a migration delta using the supported Supabase CLI only after review of the actual starting schema. For an empty disposable database use the source sequence above, not a blind re-run in an existing project. Confirm no service-role key is placed in the browser.

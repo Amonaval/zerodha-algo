@@ -92,3 +92,21 @@ test('consent binds distinct provider identities without per-user configuration'
   assert.throws(()=>configureConsentBroker({HOSTED_KITE_CONSENT_ENABLED:'true'},{}),/approval/);
   assert.throws(()=>configureConsentBroker({HOSTED_KITE_CONSENT_ENABLED:'true',HOSTED_KITE_MULTI_USER_APPROVAL_ACK:'true',NODE_ENV:'production'},{}),/approval/);
 });
+
+test('a delayed holdings response cannot cross logout and fresh consent, or survive expiry',async()=>{
+  const f=fixture(),first=ctx(A),next=ctx(A,'b');
+  await f.broker.complete(first,f.q(first));
+  let finish;
+  f.adapter.holdings=()=>new Promise(resolve=>{finish=resolve;});
+  const priorRead=f.broker.holdings(first);
+  f.broker.endSession(first);
+  await f.broker.complete(next,f.q(next));
+  finish([{symbol:'OLD'}]);
+  await assert.rejects(priorRead,/broker_not_connected/);
+  assert.equal(f.broker.status(next).state,'connected');
+  const expiredRead=f.broker.holdings(next);
+  f.advance(1000000);
+  finish([{symbol:'EXPIRED'}]);
+  await assert.rejects(expiredRead,/broker_not_connected/);
+  assert.equal(f.broker.status({...ctx(A,'c'),expires:2000000}).state,'disconnected');
+});
