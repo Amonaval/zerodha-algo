@@ -28,21 +28,21 @@ test.beforeEach(async ({ context }) => {
 
 test('confirmed writes survive navigation and a replacement account sees its own watchlist', async ({ page }) => {
   await guest(page);
-  await page.getByRole('link', { name: 'My Stocks', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Watchlist', exact: true }).click();
   await expect(page.getByText('5 of 25 symbols used.', { exact: false })).toBeVisible();
   await page.getByLabel('Add NSE symbol (e.g. INFY)').fill('WIPRO');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove WIPRO' })).toBeVisible();
   await page.getByRole('link', { name: 'Today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'My Stocks', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Watchlist', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove WIPRO' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Remove WIPRO' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(guestButton(page)).toBeVisible();
   await guest(page);
-  await page.getByRole('link', { name: 'My Stocks', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Watchlist', exact: true }).click();
   await expect(page.getByText('5 of 25 symbols used.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove WIPRO' })).toHaveCount(0);
 });
@@ -51,18 +51,27 @@ test('holdings write, reload and quantity update preserve authoritative values',
   await guest(page);
   await page.goto('/portfolio');
   await expect(page.getByRole('heading', { name: 'Portfolio intelligence' })).toBeVisible();
+  await page.getByText('Manage saved manual and CSV holdings',{exact:true}).click();
   await page.getByLabel('NSE symbol', { exact: true }).fill('INFY');
   await page.getByLabel('Quantity', { exact: true }).fill('7');
   await page.getByLabel('Avg buy price (₹)', { exact: true }).fill('1234.5');
   await page.getByRole('button', { name: 'Add / update' }).click();
   await expect(page.getByText('INFY · 7 @ ₹1234.5', { exact: true })).toBeVisible();
   await page.reload();
+  await page.getByText('Manage saved manual and CSV holdings',{exact:true}).click();
   await page.getByText('INFY · 7 @ ₹1234.5', { exact: true }).click();
   await expect(page.getByLabel('Quantity', { exact: true })).toHaveValue('7');
   await page.getByLabel('Quantity', { exact: true }).fill('8');
   await page.getByRole('button', { name: 'Add / update' }).click();
   await expect(page.getByText('INFY · 8 @ ₹1234.5', { exact: true })).toBeVisible();
   await expect(page.getByText('INFY · 7 @ ₹1234.5', { exact: true })).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove manual holding INFY'})).toBeVisible();
+  await page.getByRole('button',{name:'Remove manual holding INFY'}).click();
+  await page.getByRole('button',{name:'Confirm remove',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove manual holding INFY'})).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('link',{name:'Watchlist',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
 });
 
 test('unconfirmed server mode cannot load a private screen', async ({ page }) => {
@@ -82,7 +91,7 @@ test('all existing production routes render their headings and core pages fit ea
   page.on('pageerror', error => errors.push(error.message));
   await guest(page);
   const routes = [
-    ['/', 'Today'], ['/my-stocks', 'My Stocks'], ['/portfolio', 'Portfolio intelligence'],
+    ['/', 'Today'], ['/my-stocks', 'My Stocks'], ['/portfolio', 'Portfolio intelligence'], ['/watchlist','Watchlist'],
     ['/dashboard', 'Trading dashboard'], ['/filter', 'Stock filter'],
     ['/strategies', 'Strategy builder'], ['/settings', 'Profile & settings'],
     ['/trades', 'Trade history'], ['/radar', 'Order flow radar'], ['/scanner', 'Market scanner'],

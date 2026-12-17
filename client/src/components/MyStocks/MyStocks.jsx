@@ -72,7 +72,7 @@ function Row({ item, onRemove, onRemoveHolding, busy, watchlistOnly }) {
   </Typography>;
   const unfollow = watchlistOnly&&item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
     disabled={busy} onClick={() => onRemove(item.symbol)}>Unfollow</Button>;
-  const removeHolding=!watchlistOnly&&item.manual&&<>{confirmRemove?<><Button color="error" size="small" disabled={busy} onClick={async()=>{await onRemoveHolding(item.symbol);setConfirmRemove(false);}}>Confirm remove</Button><Button size="small" onClick={()=>setConfirmRemove(false)}>Cancel</Button></>:<Button color="error" size="small" disabled={busy} aria-label={'Remove manual holding '+item.symbol} onClick={()=>setConfirmRemove(true)}>Remove</Button>}</>;
+  const removeHolding=!watchlistOnly&&item.manual&&<>{confirmRemove?<><Button color="error" size="small" disabled={busy} onClick={async()=>{await onRemoveHolding(item.manualSymbol??item.symbol);setConfirmRemove(false);}}>Confirm remove</Button><Button size="small" onClick={()=>setConfirmRemove(false)}>Cancel</Button></>:<Button color="error" size="small" disabled={busy} aria-label={'Remove manual holding '+item.symbol} onClick={()=>setConfirmRemove(true)}>Remove</Button>}</>;
   if (item.pending) {
     return (
       <TableRow>
@@ -136,13 +136,16 @@ export default function MyStocks({watchlistOnly=false}) {
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
-  const brief=data&&ownership&&buildToday(watchlistOnly?ownership.combined:ownership.manual,data.items,{effective:!!snapshot,complete:ownership.complete.combined&&brokerConfirmed});
-  const manualSymbols=new Set(ownership?.manual.map(row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol)??[]);
+  const [filter,setFilter]=useState('all');
+  const brief=data&&ownership&&buildToday(watchlistOnly||filter==='all'?ownership.combined:ownership.manual,data.items,{effective:!!snapshot,complete:ownership.complete.combined&&brokerConfirmed});
+  const manualSymbols=new Map(ownership?.manual.map(row=>[row.symbol,row.symbol])??[]);
+  if(filter==='all')for(const overlap of ownership?.overlaps??[]){
+    if(overlap.crossExchange&&overlap.decision==='same')manualSymbols.set(overlap.row.exchange==='BSE'?'BSE:'+overlap.row.symbol:overlap.row.symbol,overlap.existing.symbol);
+  }
   const unresolved=new Map(ownership?.unresolved.map(item=>[item.row,item.reason])??[]);
   const stocks=brief?.available?(watchlistOnly?brief.rows.filter(row=>row.tracked):brokerStockRows(brief.rows.filter(row=>row.owned),snapshot?.rows||[])):null;
-  const [filter,setFilter]=useState('all');
   const rows=stocks?.map(row=>{
-    row={...row,manual:manualSymbols.has(row.symbol),ownershipReason:unresolved.get(row.broker)};
+    row={...row,manual:manualSymbols.has(row.symbol),manualSymbol:manualSymbols.get(row.symbol),ownershipReason:unresolved.get(row.broker)};
     if(row.pending)return row;
     if(row.broker&&research.data.market&&research.data.market.synthetic!==false)return {...row,pending:true,status:'practice'};
     const item=watchEvidence(research.data,row);
@@ -203,7 +206,7 @@ export default function MyStocks({watchlistOnly=false}) {
   };
   return (
     <Box>
-      <PageHeader title={watchlistOnly?'Watchlist':'My Stocks'} description={watchlistOnly?'Follow companies and ETFs without adding them to your investments.':'Your manually entered and broker-reported investments.'} actions={<Button component={Link} to={watchlistOnly?'/my-stocks':'/watchlist'}>{watchlistOnly?'My Stocks':'Watchlist'}</Button>}/>
+      <PageHeader title={watchlistOnly?'Watchlist':'My Stocks'} description={watchlistOnly?`Follow companies and ETFs without adding them to your investments.${data?` ${data.symbols.length} of ${data.cap} symbols used.`:''}`:'Your manually entered and broker-reported investments.'} actions={<Button component={Link} to={watchlistOnly?'/my-stocks':'/watchlist'}>{watchlistOnly?'My Stocks':'Watchlist'}</Button>}/>
 
       {!watchlistOnly&&snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
@@ -211,7 +214,7 @@ export default function MyStocks({watchlistOnly=false}) {
       </Alert>}
       {!watchlistOnly&&reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once to include them in your research.</Alert>}
       {!watchlistOnly&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking reviewed Zerodha holdings.</Alert>}
-      {!watchlistOnly&&brokerError&&<Alert severity="warning" action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha refresh or connection review is incomplete. Last reviewed rows may be shown only for a revalidated connection. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
+      {!watchlistOnly&&brokerError&&<Alert severity="warning" action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha connection or refresh could not be confirmed. Review holdings in Settings.</Alert>}
       {!watchlistOnly&&<Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
         {Object.entries({all:'All',owned:'Owned (manually entered)',broker:'Broker'}).map(([id,label])=>
           <Button key={id} size="small" variant={filter===id?'contained':'outlined'} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</Button>)}

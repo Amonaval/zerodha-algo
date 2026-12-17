@@ -44,7 +44,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await page.getByText('Data coverage and review details',{exact:true}).click();
     await expect(page.getByText(/Shared feed covers 4.*4 stocks/)).toBeVisible();
     console.log(identity,'entry to Today with observations (ms)',Math.round(performance.now()-started));
-    await nav('My Stocks');
+    await nav('Watchlist');
     if (['guest','named'].includes(identity)) {
       for (const symbol of ['RELIANCE','TCS','HDFCBANK','SBIN']) {
         await button('Remove '+symbol).click();
@@ -68,6 +68,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
       await draft.clear();
     }
     await nav('Portfolio');
+    await page.getByText('Manage saved manual and CSV holdings',{exact:true}).click();
     await field('NSE symbol','INFY');
     await field('Quantity','3');
     await page.getByLabel(/Avg buy price/).fill('100.25');
@@ -76,10 +77,13 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await field('Virtual portfolio name','Same basket');
     await button('Create virtual portfolio').click();
     await expect(page.getByRole('heading',{name:'Same basket'})).toBeVisible();
-    await nav('My Stocks');
-    await expect(page.getByText('Owned · Following',{exact:true})).toBeVisible();
+    await nav('Watchlist');
+    await expect(button('Remove INFY')).toBeVisible();
     await button('Remove INFY').click();
-    await expect(page.getByText('Owned',{exact:true})).toBeVisible();
+    await expect(button('Remove INFY')).toHaveCount(0);
+    await nav('My Stocks');
+    await expect(page.getByText('Manually entered',{exact:true})).toBeVisible();
+    await expect(button('Remove manual holding INFY')).toBeVisible();
     await expect(button('Remove INFY')).toHaveCount(0);
     await button('Why?').click();
     await expect(page.getByText(/Source: Synthetic EOD fixture/)).toBeVisible();
@@ -92,7 +96,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await page.getByRole('button',{name:/More market detail/}).click();
     await expect(page.getByText('Owned or followed',{exact:true})).toBeVisible();
     await nav('Scanner');
-    await expect(page.getByText('Evaluated 1 / 1 saved stocks for this rule.')).toBeVisible();
+    await expect(page.getByText('1 of 1 stocks checked · 1 matches')).toBeVisible();
     await expect(page.getByRole('table',{name:'Observed scanner matches'})).toContainText('INFY');
     await nav('Stock Filter');
     await button('Search saved stocks').click();
@@ -121,6 +125,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await button('Close trade').click();
     await expect(page.getByText('₹30.00',{exact:true}).first()).toBeVisible();
     await nav('Portfolio');
+    await page.getByText('Manage saved manual and CSV holdings',{exact:true}).click();
     await field('CSV contents','symbol,quantity,avgPrice\nINFY,5,2');
     await button('Preview import').click();
     await expect(page.getByText(/Holding already exists/)).toBeVisible();
@@ -170,8 +175,8 @@ test('an explicit copy preserves the browser source and prevents account replay'
   await page.getByLabel(/^Email address\s*\*?$/).fill('eve@example.invalid');
   await page.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
   await button('Sign in').click();
-  await nav('My Stocks');
-  await expect(page.getByText('Build your watchlist')).toBeVisible();
+  await nav('Watchlist');
+  await expect(page.getByText('Your watchlist is empty')).toBeVisible();
   await nav('Settings');
   await button('Find browser profiles').click();
   await button('Copy source').click();
@@ -180,7 +185,7 @@ test('an explicit copy preserves the browser source and prevents account replay'
   await expect(page.getByText(/Workspace copied to your account/)).toBeVisible();
   await button('Copy source').click();
   await expect(page.getByText(/previously transferred/)).toBeVisible();
-  await nav('My Stocks');
+  await nav('Watchlist');
   await expect(button('Remove WIPRO')).toBeVisible();
   // Fresh cookies, storage and login. Check the server copy before deleting
   // it from the first session, without sharing the original browser profile.
@@ -192,7 +197,7 @@ test('an explicit copy preserves the browser source and prevents account replay'
     await other.getByLabel(/^Email address\s*\*?$/).fill('eve@example.invalid');
     await other.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
     await other.getByRole('button',{name:'Sign in',exact:true}).click();
-    await other.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+    await other.getByRole('navigation').getByRole('link',{name:'Watchlist',exact:true}).click();
     await expect(other.getByRole('button',{name:'Remove WIPRO'})).toBeVisible();
     const firstView=await (await context.request.get(origin+'/api/account/identity')).json();
     const wrongView=await second.request.get(origin+'/api/account/workspace',{
@@ -203,10 +208,10 @@ test('an explicit copy preserves the browser source and prevents account replay'
     await expect(other.getByRole('navigation')).toHaveCount(0);
   }finally{await second.close();}
   await button('Remove WIPRO').click();
-  await expect(page.getByText('Build your watchlist')).toBeVisible();
+  await expect(page.getByText('Your watchlist is empty')).toBeVisible();
   await button('Sign out').click();
   await button('Back to guest or local profile access').click();
-  await nav('My Stocks');
+  await nav('Watchlist');
   await expect(button('Remove WIPRO')).toBeVisible();
   expect(documents).toEqual([origin+'/']);
 });
@@ -218,7 +223,7 @@ test('sample profile edit and reset stay inside the browser workspace',async({pa
  await page.goto(origin);
  await page.getByRole('button',{name:'Explore The beginner',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
- await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+ await page.getByRole('navigation').getByRole('link',{name:'Watchlist',exact:true}).click();
  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
  await page.getByRole('button',{name:'Remove INFY'}).click();
  await expect(page.getByRole('button',{name:'Remove INFY'})).toHaveCount(0);
@@ -226,7 +231,7 @@ test('sample profile edit and reset stay inside the browser workspace',async({pa
  await page.getByRole('button',{name:'Reset',exact:true}).first().click();
  await page.getByRole('button',{name:'Confirm reset'}).click();
  await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
- await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+ await page.getByRole('navigation').getByRole('link',{name:'Watchlist',exact:true}).click();
  await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
  expect(external).toEqual([]);
 });

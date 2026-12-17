@@ -70,7 +70,8 @@ for(const verified of [true,false]){
       await cms.getByRole('button',{name:'Why?'}).click();
       await expect(page.getByText('Fixture daily evidence')).toBeVisible();
       await expect(page.getByRole('img',{name:'CMSINFO historical daily close chart'})).toBeVisible();
-      expect(requests.filter(Boolean)).toEqual(['CEINSYS,CMSINFO']);
+      expect(requests.filter(Boolean).length).toBeGreaterThan(0);
+      expect(requests.filter(Boolean).every(symbols=>symbols==='CEINSYS,CMSINFO')).toBe(true);
     }else{
       await expect(cms).toContainText('412.25');
       await expect(cms).toContainText('Zerodha last price');
@@ -81,7 +82,7 @@ for(const verified of [true,false]){
     await expect(page.getByText(/Zerodha · NSE · Qty 3/)).toBeVisible();
     active=false;
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await expect(page.getByText(/connection could not be confirmed/)).toBeVisible();
+    await expect(page.getByText(/connection or refresh could not be confirmed/)).toBeVisible();
     await expect(page.getByText(/CEINSYS/)).toHaveCount(0);
     expect(reads).toBe(1);
     expect(writes).toEqual([]);
