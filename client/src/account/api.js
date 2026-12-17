@@ -15,7 +15,8 @@ async function call(path, body, workspaceSession, signal) {
       if(!lifetime.aborted && (response.status===401 || error.code==='workspace_session_changed')) refreshIdentity();
       throw new Error(['broker_approval_required','admin_forbidden'].includes(error.code) ? error.code : response.status === 401 || response.status === 403 ? 'signed_out' : error.code || 'unavailable');
     }
-    throw new Error(response.status === 401 ? 'signed_out' : 'unavailable');
+    const error=await response.json().catch(()=>({}));
+    throw new Error(response.status===401?'signed_out': ['auth_unconfigured','identity_unavailable','wrong_origin','verified_account_required'].includes(error.code)?error.code:'unavailable');
   }
   const result=await response.json();
   lifetime.throwIfAborted();

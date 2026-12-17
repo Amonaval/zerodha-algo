@@ -8,7 +8,7 @@ const { SESSION, hasAccountCookie }=require('./account-cookie');
 const { createProvider }=require('./provider');
 const { configureWorkspace }=require('../workspace/config');
 const { configureMarketPreview }=require('../market-preview/service');
-const { configureConsentBroker }=require('../broker-preview/personal');
+const { configureConsentBroker,configurePersonalBroker }=require('../broker-preview/personal');
 const {localPersonalEnabled}=require('../services/daily-acquisition');
 const {isDemoMode}=require('../config/kite.config');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback|guest-broker\/callback)\/?$/i.test(path);
@@ -85,8 +85,8 @@ function createLocalAccountSection(env=process.env,logger=console){
   function optional(label,fn){try{return fn();}catch{logger.warn('Optional '+label+' is unavailable; the application remains usable.');return null;}}
   provider=optional('verified account sign-in',()=>createProvider(env));
   workspaceRepository=optional('account storage',()=>configureWorkspace(env,provider));
-  // Existing personal-only environment bindings are intentionally not used here.
-  brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
+  brokerPreview=optional('personal broker connection',()=>configurePersonalBroker(env,workspaceRepository));
+  if(!brokerPreview)brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
   marketPreview=optional('account market observations',()=>configureMarketPreview(env));
   const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
   section.locals.personalDaily=localPersonalEnabled(env);

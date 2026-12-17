@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
+const {audit}=require('../utils/provider-audit');
 const SYMBOL=/^[A-Z0-9&-]{1,20}$/;
 
 // Local IST weekday windows. Exchange holidays remain provisional until an
@@ -32,6 +33,7 @@ class DailyAcquisition {
   }
   read(symbol,load) {
     if(typeof symbol!=='string'||!SYMBOL.test(symbol))return Promise.reject(Error('Invalid daily instrument'));
+    if(this.pending.has(symbol))audit('yahoo','COALESCED',symbol);
     if(!this.pending.has(symbol)){
       const pending=this._read(symbol,load).finally(()=>this.pending.delete(symbol));
       this.pending.set(symbol,pending);
@@ -46,7 +48,7 @@ class DailyAcquisition {
     if(previous&&(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}:(am|pm)$/.test(previous.slot)||!['ok','pending','failed','invalid'].includes(previous.status)))throw Error('Invalid daily acquisition record');
     const window=dailyWindow(this.now());
     const stored=record=>{
-      if(record?.status==='ok'&&record.observation)return record.observation;
+      if(record?.status==='ok'&&record.observation){audit('yahoo','CACHE_HIT',symbol);return record.observation;}
       if(!record)throw Object.assign(Error('Daily acquisition window not open'),{deferred:true});
       const lastGood=record.status==='invalid'?undefined:record.observation;
       throw Object.assign(Error('Daily provider observation unavailable'),{notFound:record.status==='invalid',stale:!!lastGood,lastGood});
@@ -60,15 +62,18 @@ class DailyAcquisition {
     };
     const requestedAt=new Date(this.now()).toISOString();
     const reserved={slot:window.slot,status:'pending',observation:previous?.status==='invalid'?undefined:previous?.observation};
+    audit('yahoo','CACHE_MISS',symbol);
     write(reserved);
     try{
       const value=await load();
       if(value==null||Array.isArray(value)&&!value.length)throw Error('Empty daily observation');
       const observation={value,requestedAt,observedAt:new Date(this.now()).toISOString()};
       write({...reserved,status:'ok',observation});
+      audit('yahoo','CACHE_UPDATED',symbol);
       return observation;
     }catch(error){
-      if(error.deferred){if(previous)write(previous);else fs.unlinkSync(file);throw error;}
+      if(error.deferred){audit('yahoo','BUDGET_DEFERRED',symbol);if(previous)write(previous);else fs.unlinkSync(file);throw error;}
+      audit('yahoo','CACHE_FAILED',symbol);
       const failed={...reserved,status:error.notFound?'invalid':'failed'};
       write(failed);
       return stored(failed);

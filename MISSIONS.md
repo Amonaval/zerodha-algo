@@ -47,3 +47,5 @@ Founder reported missing real market observations after unification and unwanted
 
 ## S1–S6 founder-directed stabilization
 S1 candidate: compact canonical Today, separate unadjusted stock observations, independent volume coverage and timestamped sector snapshots. Preserve adjusted-return gates. S2 auth diagnostics, optimizer, provider audit and personal broker; S3 admin controls; S4 playground; S5 invitations and broker privilege; S6 integrated acceptance. Existing M4 activation remains frozen. Source candidates require verification; no live requests or cloud changes.
+
+S2 source candidate: explicit identity failure messages, Vite startup discovery, rolling allowlisted Yahoo/cache/Supabase Auth/Kite preview diagnostics and canonical personal broker wiring. Actual provider and browser validation pending; legacy provider SDK logging is not yet comprehensive.

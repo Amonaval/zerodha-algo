@@ -1,4 +1,5 @@
 'use strict';
+const {auditedRequest}=require('../utils/provider-audit');
 // Protocol adapter candidate, intentionally NOT imported by either startup.
 // No provider approval or real token exchange is assumed. No order methods.
 const { createHash } = require('node:crypto');
@@ -13,12 +14,12 @@ function createKiteReadOnlyAdapter({ apiKey, apiSecret, request = fetch }) {
   async function call(path,{method='GET',token,body}={}) {
     let response;
     try {
-      response=await request('https://api.kite.trade'+path,{
+      response=await auditedRequest('kite',method+':'+path.split('?')[0].replaceAll('/','-'),()=>request('https://api.kite.trade'+path,{
         method,redirect:'error',signal:AbortSignal.timeout(5000),
         headers:{'X-Kite-Version':'3',...(token?{Authorization:'token '+apiKey+':'+requireToken(token)}:{}),
           ...(body?{'Content-Type':'application/x-www-form-urlencoded'}:{})},
         ...(body?{body:body.toString()}:{}),
-      });
+      }));
     } catch { throw fail('broker_unavailable',503); }
     if ([401,403].includes(response.status)) throw fail('broker_session_rejected',401);
     if (!response.ok) throw fail('broker_unavailable',503);

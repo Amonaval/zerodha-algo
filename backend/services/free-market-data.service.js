@@ -12,6 +12,7 @@
  */
 
 const axios = require('axios');
+const {auditedRequest}=require('../utils/provider-audit');
 const logger = require('../utils/logger');
 
 const BASE_URL = 'https://query2.finance.yahoo.com/v8/finance/chart';
@@ -45,7 +46,7 @@ class FreeMarketDataService {
 
   async _fetchOne(symbol) {
     const url = BASE_URL+'/'+encodeURIComponent(symbol)+'?interval=1d&range=1d';
-    const res = await axios.get(url,{timeout:8000,headers:{'User-Agent':'Mozilla/5.0'}});
+    const res = await auditedRequest('yahoo',symbol,()=>axios.get(url,{timeout:8000,headers:{'User-Agent':'Mozilla/5.0'}}));
     const meta = res.data?.chart?.result?.[0]?.meta;
     const price = meta?.regularMarketPrice;
     const prevClose = meta?.chartPreviousClose ?? meta?.previousClose;
@@ -134,7 +135,7 @@ class FreeMarketDataService {
     const path = `${encodeURIComponent(nseSymbol + '.NS')}?interval=1d&range=6mo`;
     let res;
     try {
-      res = await axios.get(`${BASE_URL}/${path}`, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+      res = await auditedRequest('yahoo',nseSymbol,()=>axios.get(`${BASE_URL}/${path}`, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } }));
     } catch (err) {
       if (err.response?.status === 404) {
         const e = new Error(`${nseSymbol} not found`); e.notFound = true; throw e;

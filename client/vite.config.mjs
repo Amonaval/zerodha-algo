@@ -40,6 +40,8 @@ export default defineConfig(({mode})=>{
   return {
     root, envDir:root, envPrefix:[], define,
     plugins:[canonicalAccountEntry(),react()],
+    // Discover dependencies of lazy routes at startup, not during navigation.
+    optimizeDeps:{entries:['index.html','account.html','src/**/*.{js,jsx}','!src/**/*.{test,spec}.{js,jsx}']},
     server:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
     preview:{host:'127.0.0.1',port:3000,strictPort:true,proxy},
     build:{outDir:'build',emptyOutDir:true,target:'es2020',sourcemap:false,

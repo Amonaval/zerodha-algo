@@ -31,7 +31,7 @@ export async function resolveIdentity(api = accountApi) {
     return { kind: 'unavailable' };
   } catch (error) {
     if(error.message!=='signed_out'&&!hasAccountMarker()&&selectedBrowserProfile()&&!window.location.pathname.startsWith('/account'))return browserIdentity();
-    return { kind: error.message === 'signed_out' ? 'entry' : 'unavailable' };
+    return { kind: error.message === 'signed_out' ? 'entry' : 'unavailable',reason:error.message };
   }
 }
 
@@ -129,7 +129,7 @@ export default function CommonIdentity({ renderApp }) {
   const theme = createAlgoTheme(localStorage.getItem('algox.colorMode') === 'light' ? 'light' : 'dark');
   return <ThemeProvider theme={theme}><CssBaseline /><Container maxWidth="md" sx={{ pt: 4, pb: 4 }}>
     {identity.kind === 'checking' ? <StatePanel kind="loading" title="Checking access…" /> :
-      identity.kind === 'unavailable' ? <Alert severity="warning" action={<Button onClick={() => refreshIdentity()}>Retry</Button>}>Identity could not be verified. No private data has been loaded.</Alert> :
+      identity.kind === 'unavailable' ? <Alert severity="warning" action={<Button onClick={() => refreshIdentity()}>Retry</Button>}>{identity.reason==='wrong_origin'?'Open the configured application at http://127.0.0.1:3000.':identity.reason==='auth_unconfigured'?'Verified account sign-in is not configured on the backend.':identity.reason==='identity_unavailable'?'The identity provider could not verify your session. Retry after checking connectivity.':'Identity could not be verified. Check that the backend is running and retry.'} No private data has been loaded.</Alert> :
         <Box>
           <Button onClick={returnToLocal} sx={{ mb: 2 }}>Back to guest or local profile access</Button>
           <Account inline onVerified={enterAccount} onSignedOut={accountSignedOut} />

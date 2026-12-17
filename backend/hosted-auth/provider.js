@@ -1,4 +1,5 @@
 'use strict';
+const {auditedRequest}=require('../utils/provider-audit');
 
 // Narrow Supabase Auth HTTP adapter. No privileged key, no data API.
 // Official Auth API and auth-js GoTrueClient are the protocol references.
@@ -12,12 +13,13 @@ function createProvider(env = process.env, request = fetch) {
       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return null;
   const base = url + '/auth/v1';
   async function call(path, { body, token, method = 'POST' } = {}) {
-    const response = await request(base + path, {
+    const operation=method+':'+path.split('?')[0].replaceAll('/','-');
+    const response = await auditedRequest('supabase',operation,()=>request(base + path, {
       method, redirect: 'error', signal: AbortSignal.timeout(5000),
       headers: { apikey: key, 'Content-Type': 'application/json',
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    }));
     if (!response.ok) return { error: { status: response.status } };
     return { data: response.status === 204 || path === '/logout?scope=local' ? null : await response.json() };
   }

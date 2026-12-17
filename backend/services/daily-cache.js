@@ -1,4 +1,5 @@
 'use strict';
+const {audit}=require('../utils/provider-audit');
 // Process-local, generic NSE data only. The caller owns the provider and
 // dataset, never a request parameter. Broker quotes have a separate coordinator.
 class DailyCache {
@@ -54,11 +55,13 @@ class DailyCache {
       entry={symbol,session,demo,dataset,window,until:0};
       this.entries.set(id,entry);
     }
+    if(!demo&&dataset==='evidence'&&now<entry.until&&!entry.error)audit('yahoo','ANALYSIS_HIT',symbol);
     if(now>=entry.until && !entry.pending) {
       const upstream=!demo&&dataset!=='evidence';
       entry.pending=Promise.resolve().then(()=>upstream?this.fetch(symbol,load):load()).then(value=>{
         if(value==null||Array.isArray(value)&&!value.length)throw Error('Empty observation');
         entry.value=structuredClone(value);
+        if(!demo&&dataset==='evidence')audit('yahoo','ANALYSIS_CALCULATED',symbol);
         entry.until=this.now()+(window?86400000:this.ttl);
         entry.error=null;
       }).catch(error=>{

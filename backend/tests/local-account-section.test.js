@@ -8,7 +8,7 @@ test('optional account routing leaves the original dashboard usable without prov
   const warnings=[];
   const env={NODE_ENV:'development',EQUITYSAAR_LOCAL_ACCOUNT_SECTION:'true',PORT:'5000',HOSTED_WORKSPACE_ENABLED:'true',HOSTED_KITE_CONSENT_ENABLED:'true',HOSTED_EOD_APPROVED_ACK:'true',HOSTED_KITE_PERSONAL_ENABLED:'true'};
   const section=createLocalAccountSection(env,{warn:m=>warnings.push(m)});
-  assert.ok(section);assert.equal(warnings.length,3);
+  assert.ok(section);assert.equal(warnings.length,4);
   assert.equal(createLocalAccountSection({...env,NODE_ENV:'production'}),null);
   const app=express();mountAccountSection(app,section);
   app.get('/',(req,res)=>res.json({dashboard:'original'}));
