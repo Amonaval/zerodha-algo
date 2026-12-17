@@ -1,4 +1,4 @@
-import {showBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from '../../services/brokerStocks';
+import {useBrokerReport,showBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from '../../services/brokerStocks';
 import ReconciliationPreview from '../../account/ReconciliationPreview';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
 import {readScopedHoldings} from '../../services/scopedHoldings';
@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { clearActiveProfile } from '../../services/activeProfile';
 const apiService={get:(p,_params,config)=>axios.get('/api'+p,config),post:p=>axios.post('/api'+p,{},{timeout:15000})};
 export default function BrokerConnection({compact=false,scope}) {
-  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false),[report,setReport]=useState(null),[error,setError]=useState('');
+  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false),[report,setReport]=useBrokerReport(info),[error,setError]=useState('');
   const rows=report?.holdings;
   const load=useCallback(async()=>{
     try {
@@ -47,7 +47,7 @@ export default function BrokerConnection({compact=false,scope}) {
     try {
       if(kind==='connect'){const r=await apiService.post('/broker/connect'); const url=new URL(r.data.loginUrl); if(url.origin!=='https://kite.zerodha.com')throw new Error('Invalid broker URL');window.location.assign(url.href);return;}
       if(kind==='disconnect'){await apiService.post('/broker/disconnect');if(scope)forgetBrokerStocks(scope);await load();}
-      if(kind==='holdings'){const r=await apiService.get('/broker/holdings',{}, {timeout:15000});if(!Array.isArray(r.data.data))throw Error('Invalid report');
+      if(kind==='holdings'){const r=await apiService.get('/broker/holdings',{}, {timeout:15000});if(!r.data.success||!Array.isArray(r.data.data)||r.data.connectedAt!==info.connectedAt||r.data.expiresAt!==info.expiresAt||!(r.data.expiresAt>Date.now()))throw Error('Invalid report');
         setReport({holdings:r.data.data,synthetic:false,connectedAt:r.data.connectedAt,expiresAt:r.data.expiresAt,receivedAt:Date.now()});}
     } catch(e){setError(e.response?.data?.error||'Broker service unavailable. Try again.');} finally{setBusy(false);}
   }

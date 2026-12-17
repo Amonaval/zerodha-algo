@@ -4,6 +4,7 @@ import {useQuery} from '@tanstack/react-query';
 import axios from 'axios';
 import {accountApi} from '../../account/api';
 import {usePrivateScope} from '../../services/PrivateQueryProvider';
+import {brokerConnectionActive} from '../../services/brokerStocks';
 import {privateReadOptions} from '../../services/privateQuery';
 
 const money=value=>Number.isFinite(value)?'₹'+value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
@@ -35,9 +36,7 @@ function Report({scope}){
     mode==='account'?accountApi.brokerStatus(subject,signal):(await axios.get('/api/broker/status',{signal,timeout:8000})).data),
     staleTime:0,gcTime:0,retry:false,refetchOnMount:'always',refetchOnWindowFocus:'always',refetchInterval:30000});
   const connection=status.data;
-  const active=status.isFetchedAfterMount&&!status.isError&&!scope.revoked&&
-    connection?.expiresAt>Date.now()&&Number.isFinite(connection.connectedAt)&&
-    (scope.mode==='account'?connection.available&&connection.synthetic===false&&connection.state==='connected':connection.enabled&&connection.state==='saved');
+  const active=status.isFetchedAfterMount&&!status.isError&&brokerConnectionActive(scope,connection);
   const expiresAt=active?connection.expiresAt:null;
   const connectedAt=active?connection.connectedAt:null;
   const activity=useQuery({...privateReadOptions(scope,'broker-activity',{connectedAt,expiresAt},async({signal,subject,mode})=>{

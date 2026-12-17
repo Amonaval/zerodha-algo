@@ -62,7 +62,7 @@ router.get('/callback',async(req,res)=>{
 router.get('/holdings',profile,async(req,res)=>{
   if (!allowed(req)) return res.status(403).json({success:false,error:'Broker connection unavailable'});
   try { res.json({success:true,...await broker.holdings(req.brokerProfile,broker.settings(),id=>profiles.verify(req.brokerProfile,req.get('x-profile-token'))&&accept(req.brokerProfile,id))}); }
-  catch (_) { res.status(503).json({success:false,error:'Holdings unavailable. Check your broker connection and reconnect if needed.'}); }
+  catch (error) { res.status(error.code==='broker_session_rejected'?409:503).json({success:false,error:'Holdings unavailable. Check your broker connection and reconnect if needed.'}); }
 });
 router.get('/activity',profile,async(req,res)=>{
   if(!allowed(req))return res.status(403).json({success:false,error:'Broker connection unavailable'});
@@ -70,6 +70,10 @@ router.get('/activity',profile,async(req,res)=>{
     const result=await broker.activity(req.brokerProfile,broker.settings(),id=>profiles.verify(req.brokerProfile,req.get('x-profile-token'))&&accept(req.brokerProfile,id));
     return res.json({success:true,...result});
   }catch{return res.status(503).json({success:false,error:'Broker activity unavailable. Check the connection and retry.'});}
+});
+router.post('/end-session',profile,(req,res)=>{
+  broker.endSession(req.brokerProfile);
+  res.json({success:true});
 });
 router.post('/disconnect',profile,async(req,res)=>{
   if (!broker.settings()) return res.status(403).json({success:false,error:'Broker connection unavailable'});

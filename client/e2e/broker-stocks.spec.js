@@ -91,3 +91,74 @@ for(const verified of [true,false]){
     expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toContain('CEINSYS');
   });
 }
+
+test('reviewed INFY flows through investment views, failed refresh, activity and disconnect',async({page,context})=>{
+  const prefix='/api/account/workspace/broker';
+  let active=true,reads=0,research=0;
+  const connection={connectedAt:Date.now()-1000,expiresAt:Date.now()+600000,synthetic:false};
+  const status=()=>({...connection,available:true,state:active?'connected':'disconnected'});
+  const infy={symbol:'INFY',exchange:'NSE',quantity:3,realisedQuantity:3,t1Quantity:0,averagePrice:100.25,
+    product:'CNC',isin:'INE009A01021',instrumentToken:408065,usedQuantity:0,collateralQuantity:0,mtfQuantity:0,discrepancy:false};
+  await context.route('**/*',async route=>{
+    const url=new URL(route.request().url()),path=url.pathname;
+    if(url.origin!==origin)return route.abort();
+    if(path==='/api/account/workspace'){
+      const response=await route.fetch();
+      return route.fulfill({response,json:{...await response.json(),brokerStatus:status()}});
+    }
+    if(path===prefix+'/status')return route.fulfill({json:status()});
+    if(path===prefix+'/holdings')return route.fulfill({json:{...connection,holdings:++reads===2?[]:[infy]}});
+    if(path===prefix+'/activity')return route.fulfill({json:{...connection,orders:[{symbol:'ORDERONLY'}],positions:[{symbol:'NETONLY'}]}});
+    if(path===prefix+'/disconnect'){active=false;return route.fulfill({json:status()});}
+    if(path==='/api/account/observations')return route.fulfill({headers:{'X-EquitySaar-Symbol-Research':'personal'},body:'null',contentType:'application/json'});
+    if(path==='/api/account/observations/symbols'){
+      research++;
+      expect(url.searchParams.get('symbols')).toBe('INFY');
+      return route.fulfill({json:{synthetic:false,source:'Offline fixture',stale:false,session:'2026-12-16',
+        previousSession:'2026-12-15',indices:[],stocks:[{symbol:'INFY',close:'1200',previousClose:'1250',comparable:true}]}});
+    }
+    return route.continue();
+  });
+  await page.addInitScript(()=>localStorage.setItem('signedOut','1'));
+  await page.goto(origin);
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const nav=name=>page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
+  await page.getByRole('link',{name:/Sign in or create/}).click();
+  await page.getByLabel(/^Email address\s*\*?$/).fill('eve@example.invalid');
+  await page.getByLabel(/^Password\s*\*?$/).fill('fixture-password');
+  await button('Sign in').click();
+  await nav('Settings');
+  await button('Preview Zerodha holdings').click();
+  await button('Show in My Stocks').click();
+  await expect(page.getByText(/Zerodha · NSE · Qty 3/)).toBeVisible();
+  await nav('Today');
+  for(const value of ['₹300.75','₹3,600.00','+₹3,299.25','−₹150.00','-4.00%'])
+    await expect(page.getByText(value).first()).toBeVisible();
+  await nav('Portfolio');
+  await expect(page.getByText(/Daily comparable close movement: −₹150.00 \(-4.00%\)/)).toBeVisible();
+  await nav('Scanner');
+  await expect(page.getByText('1 of 1 stocks checked · 1 matches')).toBeVisible();
+  expect(research).toBe(1);
+  await nav('My Stocks');
+  await button('Refresh holdings').click();
+  await expect(page.getByText(/connection or refresh could not be confirmed/)).toBeVisible();
+  await expect(page.getByText(/Zerodha · NSE · Qty 3/)).toBeVisible();
+  await button('Refresh holdings').click();
+  await expect(page.getByText(/connection or refresh could not be confirmed/)).toHaveCount(0);
+  await expect.poll(()=>research).toBe(2);
+  await page.getByRole('button',{name:/Advanced/}).first().click();
+  await nav('Dashboard');
+  await button('Open broker activity').click();
+  await button('Read orders and net positions').click();
+  await expect(page.getByRole('table',{name:'Broker orders'})).toContainText('ORDERONLY');
+  await expect(page.getByRole('table',{name:'Broker net positions'})).toContainText('NETONLY');
+  await nav('Settings');
+  await button('Disconnect Zerodha').click();
+  await expect(page.getByText('Zerodha disconnected',{exact:true})).toBeVisible();
+  await nav('My Stocks');
+  await expect(button('Broker')).toBeVisible();
+  await expect(page.getByText('No investments in this view')).toBeVisible();
+  await expect(page.getByRole('row').filter({hasText:/INFY|ORDERONLY|NETONLY/})).toHaveCount(0);
+  await expect(page.getByText(/Zerodha · NSE · Qty/)).toHaveCount(0);
+  expect(research).toBe(2);
+});

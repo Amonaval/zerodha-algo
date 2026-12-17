@@ -1,4 +1,5 @@
-import { refreshIdentity } from './services/lifecycle';
+import axios from 'axios';
+import { refreshIdentity,sessionSignal } from './services/lifecycle';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router';
 import {
@@ -111,7 +112,15 @@ function AppShell({ identity }) {
   const [signingOut, setSigningOut] = useState(false);
   const signOut = async () => {
     if(browser){leaveBrowserProfile();if(!identity.sample)clearActiveProfile();refreshIdentity('/');return;}
-    if (!verified) { clearActiveProfile(); refreshIdentity('/'); return; }
+    if (!verified) {
+      const lifetime=sessionSignal();
+      setSigningOut(true);
+      // Drop only this profile's local broker session. Explicit disconnect revokes upstream.
+      try { await axios.post('/api/broker/end-session',{}, {timeout:3000}); }
+      catch { /* Offline logout must still clear this browser. */ }
+      if(!lifetime.aborted&&getActiveProfile()===activeProfile){clearActiveProfile();refreshIdentity('/');}
+      return;
+    }
     setSigningOut(true); setSignOutError(false);
     try { await signOutAccount(); }
     catch { setSignOutError(true); setSigningOut(false); }

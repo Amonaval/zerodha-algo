@@ -60,3 +60,22 @@ test('strategy execution cannot reach real broker or save a fictitious live trad
     {_id:'strategy',tradeConfig:{transactionType:'BUY',quantity:3,stopLoss:2,takeProfit:4},async updateStats(){throw Error('Unexpected live trade');}}, {data:{}});
   assert.deepEqual(calls,{kite:0,mock:0,paper:0,writes:0});
 });
+
+test('the HTTP order router denies every live mutation with legacy and automation enabled',async t=>{
+  const express=require('express');
+  process.env.ENABLE_AUTO_TRADING='true';
+  process.env.ENABLE_LEGACY_BROKER='true';
+  process.env.DEMO_MODE='false';
+  const app=express();
+  app.use(express.json());
+  app.use('/api/orders',require('../routes/order.routes'));
+  const server=app.listen(0,'127.0.0.1');
+  await require('node:events').once(server,'listening');
+  t.after(()=>server.close());
+  for(const [method,path] of [['POST','place'],['PUT','123'],['DELETE','123'],['POST','positions/exit']]){
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/orders/'+path,{
+      method,headers:{'Content-Type':'application/json'},body:JSON.stringify(order)});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).success,false);
+  }
+});

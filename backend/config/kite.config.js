@@ -26,7 +26,7 @@ const validateConfig = () => {
     throw new Error('KITE_API_SECRET is not defined in environment variables');
   }
   if (!kiteConfig.accessToken) {
-    logger.warn('⚠️  KITE_ACCESS_TOKEN not set. Will attempt to load from saved token file.');
+    logger.warn('⚠️  KITE_ACCESS_TOKEN not set. Connect for this server session.');
   }
   return true;
 };
@@ -65,7 +65,7 @@ const getKiteInstance = () => {
   return kiteInstance;
 };
 
-// Set access token dynamically (called after loading from file or generating new one)
+// Set access token dynamically (called after login or logout)
 const setAccessToken = (accessToken) => {
   kiteConfig.accessToken = accessToken;
   

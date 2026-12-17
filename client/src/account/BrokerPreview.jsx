@@ -1,11 +1,12 @@
 import { useEffect,useRef,useState } from 'react';
+import {useBrokerReport} from '../services/brokerStocks';
 import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
 export default function BrokerPreview({api,onShowStocks,missingRows,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
-  const [report,setReport]=useState(null);
+  const [report,setReport]=useBrokerReport(status);
   const holdings=report?.holdings;
   const missing=report&&missingRows?missingRows(report):[];
   const [busy,setBusy]=useState(false);
@@ -25,7 +26,7 @@ export default function BrokerPreview({api,onShowStocks,missingRows,session,onSe
   });
   async function run(action,apply) {
     if(busy||disabled)return;
-    setBusy(true);setError('');
+    setBusy(true);setError('');setReport(null);
     try { const result=await api.workspaceAction(session,'broker/'+action,{});if(mounted.current)apply(result); }
     catch(e) {
       if(!mounted.current)return;
@@ -62,7 +63,8 @@ export default function BrokerPreview({api,onShowStocks,missingRows,session,onSe
         if(!allowed||url.username||url.password)throw new Error('invalid redirect');
         window.location.assign(url.href);
       })}>{status.synthetic?'Connect demo broker':'Connect Zerodha'}</Button>:<Stack direction="row" sx={{flexWrap:'wrap',gap:1}}>
-        <Button variant="outlined" disabled={disabled||busy} onClick={()=>void run('holdings',result=>{if(result.synthetic!==status.synthetic||!Array.isArray(result.holdings))throw new Error('invalid result');setReport({...result,receivedAt:Date.now()});})}>{status.synthetic?'Preview demo holdings':'Preview Zerodha holdings'}</Button>
+        <Button variant="outlined" disabled={disabled||busy} onClick={()=>void run('holdings',result=>{if(result.synthetic!==status.synthetic||!Array.isArray(result.holdings)||
+          (!status.synthetic&&(result.connectedAt!==status.connectedAt||result.expiresAt!==status.expiresAt||!(result.expiresAt>Date.now()))))throw new Error('invalid result');setReport({...result,receivedAt:Date.now()});})}>{status.synthetic?'Preview demo holdings':'Preview Zerodha holdings'}</Button>
         <Button disabled={disabled||busy} onClick={()=>void run('disconnect',result=>{onStatusChange(result);setReport(null);})}>{status.synthetic?'Disconnect demo broker':'Disconnect Zerodha'}</Button>
       </Stack>}
       {status.state==='connected'&&holdings&&<><Typography variant="body2">{status.synthetic?'Sample broker holdings only — nothing added to your portfolio.':'Broker-reported holdings ready for review. Quantity and T1 are separate; saved investments will not be changed.'}</Typography>

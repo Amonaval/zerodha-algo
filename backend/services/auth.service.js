@@ -1,14 +1,14 @@
-const crypto = require('crypto');
 const { getKiteInstance, kiteConfig, setAccessToken } = require('../config/kite.config');
+const { KiteConnect } = require('kiteconnect');
 const logger = require('../utils/logger');
 const safeError = require('../utils/safe-error');
-const fs = require('fs').promises;
-const path = require('path');
+
 
 class AuthService {
   constructor() {
     this.kite = getKiteInstance();
-    this.tokenFilePath = path.join(__dirname, '../../.kite_token');
+    this.session=null;
+    this.generation=0;
   }
 
   /**
@@ -45,36 +45,13 @@ class AuthService {
 
       logger.info('Generating access token from request token...');
 
-      // Generate checksum: SHA256(api_key + request_token + api_secret)
-      const checksum = crypto
-        .createHash('sha256')
-        .update(kiteConfig.apiKey + requestToken + kiteConfig.apiSecret)
-        .digest('hex');
-
-      logger.info('Checksum generated successfully');
-
-      // Generate session (access token)
-      const response = await this.kite.generateSession(requestToken, kiteConfig.apiSecret);
-
-      if (!response || !response.access_token) {
-        throw new Error('Failed to generate access token');
-      }
-
-      logger.info('✅ Access token generated successfully');
-      logger.info(`User ID: ${response.user_id}`);
-
-      // Never log access-token material, including prefixes.
-      // Save access token to file for persistence
-      await this.saveAccessToken({
-        access_token: response.access_token,
-        user_id: response.user_id,
-        user_name: response.user_name,
-        user_type: response.user_type,
-        email: response.email,
-        generated_at: new Date().toISOString(),
-        checksum: checksum
-      });
-
+      const generation=++this.generation;
+      // The SDK mutates its own token before resolving. Exchange on a disposable
+      // client so an obsolete response cannot silently reauthenticate the operator.
+      const client=new KiteConnect({api_key:kiteConfig.apiKey,debug:false,timeout:10000});
+      const response=await client.generateSession(requestToken,kiteConfig.apiSecret);
+      if (!response?.access_token||generation!==this.generation)throw Error('Broker session unavailable');
+      this.session={user_id:response.user_id,user_name:response.user_name,generated_at:new Date().toISOString()};
       // Set access token in Kite instance
       setAccessToken(response.access_token);
 
@@ -92,41 +69,9 @@ class AuthService {
     }
   }
 
-  /**
-   * Save access token to file
-   */
-  async saveAccessToken(tokenData) {
-    try {
-      await fs.writeFile(
-        this.tokenFilePath,
-        JSON.stringify(tokenData, null, 2),
-        'utf8'
-      );
-      logger.info('Access token saved to file');
-    } catch (error) {
-      logger.error('Error saving access token:', safeError(error));
-    }
-  }
-
-  /**
-   * Load saved access token from file
-   */
+  // Compatibility endpoint exposes metadata about this process only.
   async loadSavedAccessToken() {
-    try {
-      const fileContent = await fs.readFile(this.tokenFilePath, 'utf8');
-      const tokenData = JSON.parse(fileContent);
-      
-      if (tokenData.access_token) {
-        // Set access token globally in kite instance
-        setAccessToken(tokenData.access_token);
-        logger.info('✅ Loaded saved access token');
-        logger.info(`User: ${tokenData.user_name} (${tokenData.user_id})`);
-        return tokenData;
-      }
-    } catch (error) {
-      logger.warn('⚠️  No saved access token found');
-      return null;
-    }
+    return this.session;
   }
 
   /**
@@ -134,9 +79,7 @@ class AuthService {
    */
   async validateAccessToken() {
     try {
-      const profile = await this.kite.getProfile();
-      logger.info('✅ Access token is valid');
-      logger.info(`Logged in as: ${profile.user_name} (${profile.user_id})`);
+      await this.kite.getProfile();
       return true;
     } catch (error) {
       logger.error('❌ Access token is invalid or expired');
@@ -149,15 +92,10 @@ class AuthService {
    */
   async invalidateSession() {
     try {
-      await this.kite.invalidateAccessToken();
-      
-      // Delete saved token file
-      try {
-        await fs.unlink(this.tokenFilePath);
-      } catch (err) {
-        // File might not exist
-      }
-      
+      const generation=++this.generation;
+      this.session=null;
+      try{await this.kite.invalidateAccessToken();}
+      finally{if(generation===this.generation)setAccessToken(null);}
       logger.info('Session invalidated successfully');
       return true;
     } catch (error) {

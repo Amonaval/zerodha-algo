@@ -28,7 +28,7 @@ exports.getLoginURL = async (req, res) => {
     logger.error('Error in getLoginURL:', safeError(error));
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };
@@ -69,7 +69,7 @@ exports.generateAccessToken = async (req, res) => {
     logger.error('Error in generateAccessToken:', safeError(error));
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };
@@ -98,7 +98,7 @@ exports.validateToken = async (req, res) => {
     res.status(500).json({
       success: false,
       valid: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };
@@ -133,7 +133,7 @@ exports.getSessionInfo = async (req, res) => {
     logger.error('Error in getSessionInfo:', safeError(error));
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };
@@ -160,7 +160,7 @@ exports.logout = async (req, res) => {
     logger.error('Error in logout:', safeError(error));
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };
@@ -182,7 +182,7 @@ exports.loadSavedToken = async (req, res) => {
     if (tokenData) {
       res.json({
         success: true,
-        message: 'Token loaded successfully',
+        message: 'Broker session active',
         data: {
           user_id: tokenData.user_id,
           user_name: tokenData.user_name,
@@ -192,14 +192,14 @@ exports.loadSavedToken = async (req, res) => {
     } else {
       res.status(404).json({
         success: false,
-        error: 'No saved token found'
+        error: 'No active session'
       });
     }
   } catch (error) {
     logger.error('Error in loadSavedToken:', safeError(error));
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Broker request failed'
     });
   }
 };

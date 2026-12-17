@@ -32,7 +32,6 @@ const attributionRoutes = require('./routes/attribution.routes');
 // Import services
 const TickerService = require('./services/ticker.service');
 const StrategyService = require('./services/strategy.service');
-const authService = require('./services/auth.service');
 const vixService = require('./services/vix.service');
 const RadarService = require('./services/radar.service');
 const ScannerService = require('./services/scanner.service');
@@ -64,31 +63,7 @@ app.use((req, res, next) => {
 // Connect to database
 connectDB().then(() => logger.info(`Database initialization finished in ${Date.now() - bootStarted}ms`));
 
-// Load saved Kite access token on startup (if available)
-const initializeAuth = async () => {
-  const { isDemoMode } = require('./config/kite.config');
-  
-  if (!isDemoMode() && require('./config/kite.config').getKiteInstance()) {
-    logger.info('🔑 Attempting to load saved access token...');
-    const tokenData = await authService.loadSavedAccessToken();
-    
-    if (tokenData) {
-      logger.info('✅ Access token loaded successfully');
-      // Validate the token
-      const isValid = await authService.validateAccessToken().catch(() => false);
-      if (!isValid) {
-        logger.error('❌ Saved token is invalid or expired');
-        logger.info('💡 Please authenticate at: http://localhost:' + (process.env.PORT || 5000) + '/auth.html');
-      }
-    } else {
-      logger.warn('⚠️  No saved access token found');
-      logger.info('💡 Please authenticate at: http://localhost:' + (process.env.PORT || 5000) + '/auth.html');
-    }
-  }
-};
 
-// Initialize auth after a short delay to ensure server is ready
-setTimeout(initializeAuth, 1000);
 
 // Seed demo data into MemoryStore before services start (runs when either demo flag is set)
 const { isDemoModeDb, isDemoMode } = require('./config/kite.config');

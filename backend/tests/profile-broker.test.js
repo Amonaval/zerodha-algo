@@ -27,17 +27,44 @@ test('configuration reports missing fields without exposing values',()=>{
  assert.deepEqual(configurationIssues({ENABLE_PROFILE_BROKER:'true',PROFILE_KITE_API_KEY:'key',PROFILE_KITE_API_SECRET:'secret',BROKER_SESSION_KEY:'a'.repeat(64),NODE_ENV:'development',PUBLIC_APP_ORIGIN:'http://localhost:3000',OWNER_PROFILE:'amol'}),[]);
 });
 
+const broker=require('../services/profile-broker.service');
+const cfg={apiKey:'fixture',secret:'fixture',key:crypto.randomBytes(32)};
+function fakeSession(t){
+  const sdk=require('kiteconnect').KiteConnect.prototype;
+  t.mock.method(sdk,'generateSession',async token=>({access_token:token,user_id:'AB1234'}));
+  t.mock.method(sdk,'invalidateAccessToken',async()=>true);
+  t.after(()=>broker.endSession('fixture'));
+}
+
 test('a profile session replaced during a holdings read cannot return private rows',async t=>{
-  const fs=require('node:fs');
-  const broker=require('../services/profile-broker.service');
-  const cfg={apiKey:'fixture',key:crypto.randomBytes(32)};
-  const session={token:'first',userId:'AB1234',expiresAt:Date.now()+60000};
-  const read=fs.readFileSync;
-  t.mock.method(fs,'readFileSync',(file,...args)=>String(file).endsWith('/broker-sessions/fixture.json')
-    ?JSON.stringify(seal('fixture',session,cfg.key)):read(file,...args));
-  t.mock.method(require('kiteconnect').KiteConnect.prototype,'getHoldings',async()=>{
-    session.token='replacement';
-    return [{exchange:'BSE',tradingsymbol:'CEINSYS',quantity:3}];
+  fakeSession(t);
+  await broker.exchange('fixture','first',cfg);
+  t.mock.method(global,'fetch',async()=>{
+    await broker.exchange('fixture','replacement',cfg);
+    return Response.json({status:'success',data:[{exchange:'BSE',tradingsymbol:'CEINSYS',quantity:3}]});
   });
   await assert.rejects(broker.holdings('fixture',cfg),/privilege revoked/);
+});
+
+test('sign-out cancels pending callbacks and delayed exchanges without writing broker files',async t=>{
+  fakeSession(t);
+  const fs=require('node:fs');
+  const writes=t.mock.method(fs,'writeFileSync',()=>{throw Error('Disk write');});
+  await broker.exchange('fixture','first',cfg);
+  assert.equal(broker.status('fixture',cfg).state,'saved');
+  const flow=start('fixture','local',cfg);
+  const late=broker.exchange('fixture','late',cfg);
+  broker.endSession('fixture');
+  await assert.rejects(late);
+  assert.equal(consume(flow.state,flow.state),null);
+  assert.equal(broker.status('fixture',cfg).state,'disconnected');
+  assert.equal(writes.mock.callCount(),0);
+});
+
+test('provider rejection drops only the rejected session',async t=>{
+  fakeSession(t);
+  await broker.exchange('fixture','first',cfg);
+  t.mock.method(global,'fetch',async()=>new Response(null,{status:403}));
+  await assert.rejects(broker.holdings('fixture',cfg),/broker_session_rejected/);
+  assert.equal(broker.status('fixture',cfg).state,'disconnected');
 });

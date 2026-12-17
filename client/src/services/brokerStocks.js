@@ -115,6 +115,21 @@ export function brokerStockRows(saved,report){
   return rows;
 }
 
+// Settings must stop showing a raw report when its reviewed connection changes
+// or expires, even when the investor stays on the same page.
+export function useBrokerReport(status){
+  const [report,setReport]=useState(null);
+  const active=report?.synthetic===true||(
+    ['connected','saved'].includes(status?.state)&&report?.expiresAt>Date.now()&&
+    report.connectedAt===status.connectedAt&&report.expiresAt===status.expiresAt);
+  useEffect(()=>{
+    if(!report||report.synthetic)return;
+    const timer=setTimeout(()=>setReport(null),active?Math.max(0,report.expiresAt-Date.now()):0);
+    return ()=>clearTimeout(timer);
+  },[active,report]);
+  return [active?report:null,setReport];
+}
+
 export function useBrokerStocks(scope){
   const [snapshot,setSnapshot]=useState(null);
   const [error,setError]=useState(()=>!!scope.brokerIssue);
@@ -195,8 +210,16 @@ export function useBrokerStocks(scope){
       const next=replaceReviewedBrokerStocks(scope,validated,{...result,receivedAt:Date.now()});
       setSnapshot(next);
       setError(false);
-    }catch{
-      if(!signal.aborted&&!scope.revoked)setError(true);
+    }catch(error){
+      if(!signal.aborted&&!scope.revoked&&scope.brokerStocks===validated){
+        if(['broker_not_connected','broker_approval_required','signed_out','workspace_session_changed'].includes(error.message)||
+          [401,403,409].includes(error.response?.status)){
+          forgetBrokerStocks(scope,true);
+          setSnapshot(null);
+          setConnection(null);
+        }
+        setError(true);
+      }
     }finally{
       if(refreshRef.current===controller)refreshRef.current=null;
       if(!signal.aborted&&!scope.revoked)setRefreshing(false);

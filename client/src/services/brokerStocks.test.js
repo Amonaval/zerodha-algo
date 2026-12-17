@@ -1,3 +1,5 @@
+import {renderHook,act} from '@testing-library/react';
+import {useBrokerReport} from './brokerStocks';
 import {createPrivateScope,clearPrivateScope} from './privateQuery';
 import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks,replaceReviewedBrokerStocks,brokerConnectionActive,stockSourceRows} from './brokerStocks';
 const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
@@ -112,4 +114,19 @@ test('review replacement and disconnect purge broker-derived research, not ordin
   expect(scope.client.getQueryData(next)).toBeUndefined();
   expect(other.client.getQueryData(otherKey)).toEqual({other:true});
   clearPrivateScope(scope);clearPrivateScope(other);
+});
+
+test('Settings hides reports on connection replacement and expiry without navigation',()=>{
+  vi.useFakeTimers();
+  const status={state:'connected',...report,expiresAt:Date.now()+1000};
+  const hook=renderHook(current=>useBrokerReport(current),{initialProps:status});
+  try{
+    act(()=>hook.result.current[1](status));
+    expect(hook.result.current[0]).toBe(status);
+    hook.rerender({...status,connectedAt:2});
+    expect(hook.result.current[0]).toBeNull();
+    act(()=>hook.result.current[1]({...status,connectedAt:2}));
+    act(()=>vi.advanceTimersByTime(1001));
+    expect(hook.result.current[0]).toBeNull();
+  }finally{hook.unmount();vi.useRealTimers();}
 });
