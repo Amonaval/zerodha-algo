@@ -31,8 +31,9 @@ export function parseDailyCandles(text){
 export function simulateSavedDraft({csv,draft,capital,slippageBps,fee}){
   const rule=validateRule(draft);
   if(rule.kind!=='strategy'||!['price_above','price_below'].includes(rule.condition))throw bad();
-  const qty=whole(rule.quantity,1000000);
-  if(qty===0n)throw bad();
+  const quantity=positive(rule.quantity);
+  if(quantity%SCALE!==0n||quantity>1000000n*SCALE)throw bad();
+  const qty=quantity/SCALE;
   const start=positive(capital),slip=whole(slippageBps,1000);
   if(typeof fee!=='string'||!/^(0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(fee))throw bad();
   const cost=fee==='0'||Number(fee)===0?0n:positive(fee);

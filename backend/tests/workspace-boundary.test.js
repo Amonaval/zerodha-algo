@@ -215,7 +215,10 @@ test('named virtual portfolios and manual observations isolate owners and requir
 test('guest transfer previews, binds confirmation to session, preserves dates and is idempotent',async t=>{
   const f=await setup(t),a=await f.login(f.users[0].email),b=await f.login(f.users[1].email);
   const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-  const backup={version:3,name:'Browser A',watchlist:[{symbol:'INFY'}],holdings:[holding],
+  const backup={version:4,rules:[
+    {id,kind:'alert',name:'Review',symbol:'INFY',exchange:'NSE',condition:'price_above',threshold:'99',enabled:true},
+    {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',kind:'strategy',name:'Draft',symbol:'INFY',exchange:'NSE',condition:'price_above',threshold:'100',quantity:'2.0000',stopLoss:'2',takeProfit:'5'}
+  ],name:'Browser A',watchlist:[{symbol:'INFY'}],holdings:[holding],
     preferences:{displayName:'Browser A',riskLevel:'MODERATE',capital:'10000'},
     paper:[{id,symbol:'INFY',quantity:'2',entryPrice:'100.25',exitPrice:'110',openedAt:'2026-12-01T00:00:00.000Z',closedAt:'2026-12-02T00:00:00.000Z'}],
     virtual:[{id,name:'Learning',positions:[holding],observations:[{date:'2026-12-15',value:'9000'}]}]};
@@ -231,7 +234,11 @@ test('guest transfer previews, binds confirmation to session, preserves dates an
   assert.equal((await (await f.call(url+'confirm',a,{backup,digest:preview.digest})).json()).state,'imported');
   assert.equal((await (await f.call(url+'confirm',a,{backup,digest:preview.digest})).json()).state,'already_imported');
   assert.equal((await (await f.call(base,a)).json()).holdings.length,1);
-  const paper=await (await f.call(base+'/paper',a)).json();
+  const again=await f.login(f.users[0].email);
+  const restored=(await (await f.call(base+'/rules',again)).json()).rows;
+  assert.deepEqual(restored.map(({revision,...rule})=>rule),backup.rules);
+  assert.deepEqual((await (await f.call(base+'/rules',b)).json()).rows,[]);
+  const paper=await (await f.call(base+'/paper',again)).json();
   const {revision:_,...record}=paper.rows[0];
   assert.deepEqual(record,backup.paper[0]);
   assert.equal((await (await f.call(base+'/virtual',a)).json()).rows.length,1);

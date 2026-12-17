@@ -3,6 +3,10 @@ const draft={id:'11111111-1111-4111-8111-111111111111',kind:'strategy',name:'Pri
 const header='date,open,high,low,close,volume\n';
 const csv=header+'2026-01-01,100,102,99,101,100\n2026-01-02,110,112,109,111,100\n2026-01-03,100,125,90,105,100';
 const run=(overrides={})=>simulateSavedDraft({csv,draft,capital:'1000',slippageBps:'0',fee:'1',...overrides});
+test('saved whole shares retain their meaning across decimal formats',()=>{
+  expect(run({draft:{...draft,quantity:'2.0000'}}).trades).toEqual(run().trades);
+  expect(()=>run({draft:{...draft,quantity:'2.0001'}})).toThrow();
+});
 test('prior close signal fills next open, gap stops execute at open and fees reconcile',()=>{
   const result=run();
   expect(result.trades).toEqual([{entryDate:'2026-01-02',exitDate:'2026-01-03',entry:'110.00',exit:'100.00',pnl:'-22.00',reason:'Stop gap',sign:-1}]);

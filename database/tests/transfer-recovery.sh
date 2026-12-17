@@ -25,7 +25,8 @@ payload='{"version":4,"name":"Test","watchlist":[{"symbol":"TCS"}],"holdings":[]
  "preferences":{"displayName":"Sample","riskLevel":"MODERATE","capital":"10000"},
  "paper":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","symbol":"TCS","quantity":"2","entryPrice":"100.25","exitPrice":"110","openedAt":"2026-12-01T00:00:00.000Z","closedAt":"2026-12-02T00:00:00.000Z"}],
  "virtual":[{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","name":"Learning","positions":[],"observations":[]}],
- "rules":[{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","kind":"alert","name":"Review","symbol":"TCS","exchange":"NSE","condition":"price_above","threshold":"1200","enabled":true}]}'
+ "rules":[{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","kind":"alert","name":"Review","symbol":"TCS","exchange":"NSE","condition":"price_above","threshold":"1200","enabled":true},
+ {"id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","kind":"strategy","name":"Draft","symbol":"TCS","exchange":"NSE","condition":"price_above","threshold":"100","quantity":"2.0000","stopLoss":"2","takeProfit":"5"}]}'
 transfer="select public.es_guest_import('$payload',repeat('1',64),true)->>'state'"
 wait_lock() {
   for i in $(seq 1 100); do
@@ -59,10 +60,11 @@ check() {
     (select count(*) from es_paper_trades),(select count(*) from es_virtual_portfolios),
     (select count(*) from es_profile_preferences),(select count(*) from es_saved_rules)"
   test "$(as_user "$a" "$query")" = '1|0|0|0|0|0|0'
-  test "$(as_user "$b" "$query")" = '0|1|1|1|1|1|1'
+  test "$(as_user "$b" "$query")" = '0|1|1|1|1|1|2'
   test "$(as_user "$a" "select symbol='INFY' and quantity*avg_price=313.12085 from es_holdings")" = t
   test "$(as_user "$b" "select closed_at='2026-12-02T00:00:00Z' and (exit_price-entry_price)*quantity=19.50 from es_paper_trades")" = t
-  test "$(as_user "$b" "select definition->>'threshold' from es_saved_rules")" = 1200
+  test "$(as_user "$b" "select definition->>'threshold' from es_saved_rules where kind='alert'")" = 1200
+  test "$(as_user "$b" "select definition->>'quantity' from es_saved_rules where kind='strategy'")" = 2.0000
   test "$(as_user "$b" "$transfer")" = already_imported
 }
 check

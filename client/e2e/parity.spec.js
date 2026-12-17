@@ -116,6 +116,22 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await field('Rule threshold','1200');
     await button('Save alert definition').click();
     await expect(button('Edit Review')).toBeVisible();
+    if(identity==='carol'){
+      await button('Advanced').click();
+      await nav('Strategies');
+      await field('Strategy name','INFY close');
+      await field('Rule symbol','INFY');
+      await field('Rule threshold','100');
+      await field('Planned quantity','2.0000');
+      await button('Save strategy draft').click();
+      await expect(button('Edit INFY close')).toBeVisible();
+      await nav('Backtest');
+      await page.getByRole('combobox',{name:'Backtest strategy draft'}).click();
+      await page.getByRole('option',{name:/INFY close/}).click();
+      await field('Daily OHLCV CSV','date,open,high,low,close,volume\n2026-01-01,100,102,99,101,100\n2026-01-02,110,112,109,111,100\n2026-01-03,100,125,90,105,100');
+      await button('Run local backtest').click();
+      await expect(page.getByRole('table',{name:'Simulated trades'})).toContainText('Stop gap');
+    }
     await nav('Settings');
     await field('Paper NSE symbol','INFY');
     await field('Paper quantity','3');
@@ -143,7 +159,8 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     expect(backup.holdings).toHaveLength(2);
     expect(backup.virtual[0].name).toBe('Same basket');
     expect(backup.paper[0].exitPrice).toBe('110.25');
-    expect(backup.rules[0].name).toBe('Review');
+    expect(backup.rules.find(row=>row.kind==='alert').name).toBe('Review');
+    if(identity==='carol')expect(backup.rules.find(row=>row.kind==='strategy')).toMatchObject({name:'INFY close',quantity:'2.0000'});
     expect(json).not.toMatch(/token|password|revision|sessionKey|brokerUserId/i);
     await button('Sign out').click();
     await expect(page.getByRole('navigation')).toHaveCount(0);
