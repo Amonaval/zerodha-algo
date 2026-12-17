@@ -1,6 +1,6 @@
 // Help describes the shared investor screens. Operator tools have separate access.
 export const HELP = {
-  '/': ['Today', 'Check the close date and price coverage before comparing values. Movers show the rupee impact on current quantities. Open Portfolio to resolve overlapping records or review missing prices.'],
+  '/': ['Today', 'Prices & filings includes disclosures and missing data. Market signals shows sector moves and scans. Use Portfolio to check overlapping holdings.'],
   '/my-stocks': ['My Stocks', 'Owned shows manual and CSV holdings. Broker shows the Zerodha report you reviewed in Settings. Use All to see them together and Portfolio to resolve overlaps. Removing a saved holding leaves your broker shares and watchlist intact.'],
   '/watchlist': ['Watchlist', 'Follow up to 25 NSE symbols. Choose Why? for available evidence. Unfollowing leaves your investments unchanged.'],
   '/portfolio': ['Portfolio', 'Switch between Combined, Zerodha and Manual to check ownership. Use Same shares for a duplicate record or Separate investments for additional shares. Covered figures include only the holdings with usable prices.'],

@@ -7,7 +7,7 @@ async function guest(page) {
   const started=performance.now();
   await guestButton(page).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await page.getByText('Data coverage and review details',{exact:true}).click();
+  await page.getByRole('button',{name:'Prices & filings',exact:true}).click();
   await expect(page.getByText(/Shared feed covers [1-9].* return histories/)).toBeVisible();
   console.log('Built guest entry to Today with observations (ms)',Math.round(performance.now()-started));
 }

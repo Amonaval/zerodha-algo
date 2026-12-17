@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { render,screen,within,fireEvent } from '@testing-library/react';
 import { describe,it,expect,vi } from 'vitest';
 import TodayBrief from './TodayBrief.jsx';
@@ -35,4 +36,26 @@ describe('Today briefing',()=>{
     expect(screen.getByText(/Saved records need review/)).toBeTruthy();
     expect(screen.queryByRole('list',{name:'Personal stock review list'})).toBeNull();
   });
+});
+
+it('preserves the chosen layout and only attributes a complete comparable move',()=>{
+  const props={embedded:true,holdings:[holding('INFY','3'),holding('TCS','18'),holding('WIPRO','82')],watchlist:[],
+    market:{stale:false,indices:[],stocks:[['INFY','1200','1250'],['TCS','1050','1000'],['WIPRO','101','100']]
+      .map(([symbol,close,previousClose])=>({symbol,close,previousClose,comparable:true}))}};
+  const view=values=><MemoryRouter><TodayBrief {...values}/></MemoryRouter>;
+  const {rerender,unmount}=render(view(props));
+  const layout=()=>screen.getByRole('combobox',{name:'Layout'});
+  fireEvent.change(layout(),{target:{value:'Focus'}});
+  expect(screen.getByText(/Your other holdings lost ₹68.00 combined/)).toBeTruthy();
+  rerender(view({...props,complete:false}));
+  expect(screen.queryByText(/Your other holdings/)).toBeNull();
+  fireEvent.change(layout(),{target:{value:'Classic'}});
+  expect(screen.getByText('Day movement · covered holdings')).toBeTruthy();
+  unmount();
+  render(view(props));
+  expect(layout().value).toBe('Classic');
+  fireEvent.change(layout(),{target:{value:'Detailed'}});
+  fireEvent.click(screen.getByRole('button',{name:'Expand all'}));
+  expect(screen.getByRole('list',{name:'Personal stock review list'})).toBeTruthy();
+  localStorage.removeItem('equitysaar.today.layout');
 });

@@ -195,6 +195,12 @@ function AttentionSection({ data }) {
   const attention = data.needAttention || [];
   const unchanged = data.unchanged || [];
   const pending = data.pending || [];
+  if(data.comparisonUnavailable)return <Box sx={{my:1}}>
+    <Typography variant="subtitle1" fontWeight={700}>Market signals</Typography>
+    <Typography variant="body2"><strong>Owned or followed</strong> · {data.watchlistCount}</Typography>
+    <Typography variant="body2" color="text.secondary">Technical history is missing for {pending.length} stocks. Price moves above can still be available.</Typography>
+    <Typography variant="caption" color="text.secondary" sx={{overflowWrap:'anywhere'}}>{pending.join(' · ')}</Typography>
+  </Box>;
   return (
     <Box sx={{ mb: 3 }}>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
@@ -641,9 +647,13 @@ export default function IntelligenceHome(){
       await invalidatePrivateFeatures(scope,['watchlist','today','research-observations']);
     }finally{setBusy(false);}
   }
-  const actions=<Box sx={{display:'flex',justifyContent:'flex-end',gap:1,flexWrap:'wrap'}}>
+  const trackedSymbols=new Set(model?.brief.rows.map(row=>row.symbol));
+  const research=(model?.market?.rankings?.opportunities||[]).filter(row=>!trackedSymbols.has(row.symbol)).slice(0,3)
+    .map(row=>({symbol:row.symbol,score:row.totalScore,reasons:Object.values(row.breakdown)
+      .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
+  const actions=<Box sx={{flexShrink:0,maxWidth:"50%",display:'flex',justifyContent:'flex-end',gap:1,flexWrap:'wrap'}}>
       {snapshot&&<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>Refresh holdings</Button>}
-      <Button variant="outlined" size="small" startIcon={<Refresh/>} disabled={query.isFetching||busy||brokerPending} onClick={()=>{setError(null);void query.refetch();}}>Refresh market</Button>
+      <Button variant="outlined" aria-label="Refresh market" size="small" sx={{minWidth:40,minHeight:40,'& .MuiButton-startIcon':{m:{xs:0,sm:1}}}} startIcon={<Refresh/>} disabled={query.isFetching||busy||brokerPending} onClick={()=>{setError(null);void query.refetch();}}><Box component="span" sx={{display:{xs:"none",sm:"inline"}}}>Refresh market</Box></Button>
     </Box>;
   return <Box>
     {!model&&actions}
@@ -652,21 +662,17 @@ export default function IntelligenceHome(){
     {reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once in this tab to include them in Today and your portfolio.</Alert>}
     {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld.</Alert>}
     {brokerError&&<Alert severity="warning" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha refresh or connection review is incomplete. Last reviewed rows are not a confirmed current portfolio; combined totals are withheld. Review the connection in Settings.</Alert>}
-    {model?<TodayBrief embedded actions={actions} holdings={model.holdings} watchlist={model.watchlist} market={model.market} brokerValuation={brokerValuation} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
-    {model&&<MarketDetail model={model} refresh={query.refetch} />}
-    <AdvancedTools />
+    {model?<TodayBrief embedded signals={<MarketDetail model={model} refresh={query.refetch}/>} tools={<AdvancedTools/>} actions={actions} holdings={model.holdings} watchlist={model.watchlist} market={model.market} brokerValuation={brokerValuation} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
+    {model&&<ResearchSection research={research}/>}
   </Box>;
 }
 
 function MarketDetail({model,refresh}){
-  const [showMore,setShowMore]=useState(false);
+
   const [reviewed,setReviewed]=useState(false);
   const {market}=model;
   const brief=market?.brief;
   const tracked=new Set(model.brief.rows.map(row=>row.symbol));
-  const research=(market?.rankings?.opportunities||[]).filter(row=>!tracked.has(row.symbol)).slice(0,3)
-    .map(row=>({symbol:row.symbol,score:row.totalScore,reasons:Object.values(row.breakdown)
-      .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
   const data={watchlistCount:tracked.size,needAttention:[],unchanged:[],pending:[],coverage:[]};
   for(const symbol of tracked){
     const row=market?.stocks.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===symbol);
@@ -683,40 +689,33 @@ function MarketDetail({model,refresh}){
   }
   data.comparisonUnavailable=data.pending.length===tracked.size;
   return <Box sx={{my:2}}>
-    <ResearchSection research={research}/>
-    {tracked.size>0&&<Button variant="outlined" disabled={reviewed} onClick={()=>{
-      track('today_reviewed',{tracked:tracked.size,evaluated:tracked.size-data.pending.length,complete:!data.pending.length});
-      setReviewed(true);
-    }}>{reviewed?'Reviewed':'Mark market detail reviewed'}</Button>}
-    <Button size="small" onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore}
-      endIcon={showMore?<ExpandLess/>:<ExpandMore/>}>More market detail (sectors, setups, scans, what changed)</Button>
-    <Collapse in={showMore} unmountOnExit>
       <MarketStrip market={brief}/>
       {tracked.size?<AttentionSection data={data}/>:<EmptyWatchlist/>}
       <Grid container spacing={2} sx={{mt:1}}>
         {brief?<><Grid size={{xs:12,md:4}}><MorningBriefCard brief={brief} onRetry={refresh}/></Grid>
           <Grid size={{xs:12,md:4}}><OpportunitiesCard brief={brief}/></Grid>
           <Grid size={{xs:12,md:4}}><ScanSummaryCard brief={brief}/></Grid></>:
-          <Grid size={12}><Alert severity="info">A full market brief requires index breadth, volatility and scan history. See the supplied index moves and saved-stock observations above.</Alert></Grid>}
-        <Grid size={12}><WhatChangedCard model={model} load={refresh}/></Grid>
+          <Grid size={12}><Alert severity="info">Sector breadth, volatility and scans are unavailable for this briefing.</Alert></Grid>}
+        {(!data.comparisonUnavailable||market?.stocks.some(row=>row.evidence?.events?.length))&&<Grid size={12}><WhatChangedCard model={model} load={refresh}/></Grid>}
       </Grid>
-    </Collapse>
+    {tracked.size>0&&!data.comparisonUnavailable&&<Button variant="outlined" disabled={reviewed} onClick={()=>{
+      track('today_reviewed',{tracked:tracked.size,evaluated:tracked.size-data.pending.length,complete:!data.pending.length});
+      setReviewed(true);
+    }}>{reviewed?'Reviewed':'Mark market detail reviewed'}</Button>}
+
   </Box>;
 }
 
 function AdvancedTools(){
   const navigate=useNavigate();
-  const [showTools,setShowTools]=useState(false);
-  return <Box sx={{mt:2}}>
-      <Button size="small" onClick={() => setShowTools(v => !v)} aria-expanded={showTools} endIcon={showTools ? <ExpandLess /> : <ExpandMore />}>Advanced tools</Button>
-      <Collapse in={showTools} unmountOnExit><Grid container spacing={1.5} sx={{ mt: .5 }}>
+  return <Grid container spacing={1} sx={{mt:1}}>
         {[
           { label: 'Scanner',        desc: 'Template-based scans',      icon: <Search fontSize="small" />,              path: '/scanner' },
           { label: 'Order Radar',    desc: 'Buyer/seller imbalance',    icon: <RadarIcon fontSize="small" />,           path: '/radar' },
           { label: 'Sector Heatmap', desc: 'Sector performance grid',   icon: <GridView fontSize="small" />,            path: '/heatmap' },
-          { label: 'Strategies',     desc: 'Builder + paper trading',   icon: <TrendingUp fontSize="small" />,          path: '/strategies' },
+          { label: 'Strategies',     desc: 'Saved drafts',   icon: <TrendingUp fontSize="small" />,          path: '/strategies' },
           { label: 'Backtest',       desc: 'Strategy simulation',       icon: <TrendingFlat fontSize="small" />,        path: '/backtest' },
-          { label: 'Alerts',         desc: 'Price & indicator watches', icon: <NotificationsActive fontSize="small" />, path: '/alerts' },
+          { label: 'Alerts',         desc: 'Saved conditions', icon: <NotificationsActive fontSize="small" />, path: '/alerts' },
         ].map(item => (
           <Grid size={{ xs: 6, sm: 4, md: 2 }} key={item.label}>
             <Paper component="button" type="button" variant="outlined" onClick={() => navigate(item.path)}
@@ -727,6 +726,5 @@ function AdvancedTools(){
             </Paper>
           </Grid>
         ))}
-      </Grid></Collapse>
-  </Box>;
+  </Grid>;
 }

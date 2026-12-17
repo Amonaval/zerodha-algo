@@ -52,7 +52,7 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByRole('region',{name:'What matters today'})).toBeVisible();
   await expect(page.getByText('Synthetic demo · Synthetic EOD fixture',{exact:false}).first()).toBeVisible();
   await expect(page.getByText('Close-to-close move: -4.00%.')).toBeVisible();
-  await page.getByText('Data coverage and review details',{exact:true}).click();
+  await page.getByRole('button',{name:'Prices & filings',exact:true}).click();
   await expect(page.getByText('Sample business disclosure for review')).toBeVisible();
   await page.getByRole('button',{name:'Show stock review list'}).click();
   await expect(page.getByRole('list',{name:'Personal stock review list'}).getByText('INFY',{exact:true})).toBeVisible();

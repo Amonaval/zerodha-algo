@@ -5,7 +5,7 @@ import { HELP } from './helpContent';
 export default function PageHelp() {
   const { pathname } = useLocation();
   const help = HELP[pathname];
-  if (!help) return null;
+  if (!help || pathname==='/') return null;
   return <Box key={pathname} component="details" sx={{ mt: 3, maxWidth: '72ch' }}>
     <Typography component="summary" variant="body2" sx={{ cursor: 'pointer', color: 'primary.main', fontWeight: 600 }}>
       Help with {help[0]}
