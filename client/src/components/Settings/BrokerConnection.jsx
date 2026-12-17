@@ -1,3 +1,4 @@
+import {showBrokerStocks} from '../../services/brokerStocks';
 import ReconciliationPreview from '../../account/ReconciliationPreview';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
 import {readScopedHoldings} from '../../services/scopedHoldings';
@@ -8,8 +9,9 @@ import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router';
 import { clearActiveProfile } from '../../services/activeProfile';
 const apiService={get:(p,_params,config)=>axios.get('/api'+p,config),post:p=>axios.post('/api'+p,{},{timeout:15000})};
-export default function BrokerConnection({compact=false}) {
-  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false),[rows,setRows]=useState(null),[error,setError]=useState('');
+export default function BrokerConnection({compact=false,scope}) {
+  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false),[report,setReport]=useState(null),[error,setError]=useState('');
+  const rows=report?.holdings;
   const load=useCallback(async()=>{
     try {
       const r=await apiService.get('/broker/status',{}, {timeout:8000});
@@ -40,11 +42,13 @@ export default function BrokerConnection({compact=false}) {
   }, [location, navigate]);
 
   async function action(kind) {
-    setBusy(true);setError('');setRows(null);
+    setBusy(true);setError('');setReport(null);
+    if(scope)delete scope.brokerStocks;
     try {
       if(kind==='connect'){const r=await apiService.post('/broker/connect'); const url=new URL(r.data.loginUrl); if(url.origin!=='https://kite.zerodha.com')throw new Error('Invalid broker URL');window.location.assign(url.href);return;}
-      if(kind==='disconnect'){await apiService.post('/broker/disconnect');setRows(null);await load();}
-      if(kind==='holdings'){const r=await apiService.get('/broker/holdings',{}, {timeout:15000});setRows(r.data.data);}
+      if(kind==='disconnect'){await apiService.post('/broker/disconnect');await load();}
+      if(kind==='holdings'){const r=await apiService.get('/broker/holdings',{}, {timeout:15000});if(!Array.isArray(r.data.data))throw Error('Invalid report');
+        setReport({holdings:r.data.data,synthetic:false,connectedAt:r.data.connectedAt,expiresAt:r.data.expiresAt,receivedAt:Date.now()});}
     } catch(e){setError(e.response?.data?.error||'Broker service unavailable. Try again.');} finally{setBusy(false);}
   }
   const saved=info?.state==='saved';
@@ -72,6 +76,10 @@ export default function BrokerConnection({compact=false}) {
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
     {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.exchange??'—'}:{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
     {rows&&<CompareHoldings rows={rows}/> }
+    {scope&&rows?.length>0&&<Button onClick={()=>{
+      try{showBrokerStocks(scope,report);navigate('/my-stocks');}
+      catch{setError('Refresh your broker holdings before opening My Stocks.');}
+    }}>Show in My Stocks</Button>}
   </Paper>;
 }
 

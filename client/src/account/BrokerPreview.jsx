@@ -2,10 +2,11 @@ import { useEffect,useRef,useState } from 'react';
 import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
-export default function BrokerPreview({api,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
+export default function BrokerPreview({api,onShowStocks,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
-  const [holdings,setHoldings]=useState(null);
+  const [report,setReport]=useState(null);
+  const holdings=report?.holdings;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(()=>{
     const reason=new URLSearchParams(window.location.search).get('broker');
@@ -27,7 +28,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
     try { const result=await api.workspaceAction(session,'broker/'+action,{});if(mounted.current)apply(result); }
     catch(e) {
       if(!mounted.current)return;
-      setHoldings(null);
+      setReport(null);
       if(['signed_out','workspace_session_changed','authentication_required'].includes(e.message))onSessionLost();
       else if(e.message==='broker_not_connected'){
         onStatusChange({...status,state:'disconnected'});
@@ -50,7 +51,7 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
       status.reason==='status_unavailable'?'Broker status could not be determined. Retry; manual holdings and CSV remain available.':
       'Multi-user broker connection requires provider approval. No broker credentials are needed for this workspace.'
     }</Alert>}
-    {(!status||status.state==='unavailable'||error)&&<Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||busy} onClick={()=>{setError('');setHoldings(null);void onRefresh();}}>Check connection again</Button>}
+    {(!status||status.state==='unavailable'||error)&&<Button variant="outlined" sx={{alignSelf:'flex-start'}} disabled={disabled||busy} onClick={()=>{setError('');setReport(null);void onRefresh();}}>Check connection again</Button>}
     {status?.available&&<>
       <Alert severity="info">{status.synthetic?'Synthetic connection demo only. No real Zerodha account, credentials or network request.':status.mode==='consent'?'Authorize your own Zerodha account on the official Kite sign-in page. No API key or secret is requested from you. Read-only local preview; disconnect to revoke the session.':'Private personal-use connection. Holdings are read on demand; no orders or automatic portfolio changes. Disconnect before signing out to revoke the broker session.'}</Alert>
       <Typography fontWeight={600}>{status.synthetic?(status.state==='connected'?'Demo broker connected':'Demo broker disconnected'):(status.state==='connected'?'Zerodha connected':'Zerodha disconnected')}</Typography>
@@ -60,11 +61,14 @@ export default function BrokerPreview({api,session,onSessionLost,disabled,status
         if(!allowed||url.username||url.password)throw new Error('invalid redirect');
         window.location.assign(url.href);
       })}>{status.synthetic?'Connect demo broker':'Connect Zerodha'}</Button>:<Stack direction="row" sx={{flexWrap:'wrap',gap:1}}>
-        <Button variant="outlined" disabled={disabled||busy} onClick={()=>void run('holdings',result=>{if(result.synthetic!==status.synthetic||!Array.isArray(result.holdings))throw new Error('invalid result');setHoldings(result.holdings);})}>{status.synthetic?'Preview demo holdings':'Preview Zerodha holdings'}</Button>
-        <Button disabled={disabled||busy} onClick={()=>void run('disconnect',result=>{onStatusChange(result);setHoldings(null);})}>{status.synthetic?'Disconnect demo broker':'Disconnect Zerodha'}</Button>
+        <Button variant="outlined" disabled={disabled||busy} onClick={()=>void run('holdings',result=>{if(result.synthetic!==status.synthetic||!Array.isArray(result.holdings))throw new Error('invalid result');setReport({...result,receivedAt:Date.now()});})}>{status.synthetic?'Preview demo holdings':'Preview Zerodha holdings'}</Button>
+        <Button disabled={disabled||busy} onClick={()=>void run('disconnect',result=>{onStatusChange(result);setReport(null);})}>{status.synthetic?'Disconnect demo broker':'Disconnect Zerodha'}</Button>
       </Stack>}
       {status.state==='connected'&&holdings&&<><Typography variant="body2">{status.synthetic?'Sample broker holdings only — nothing added to your portfolio.':'Broker-reported holdings — nothing added to your portfolio. Quantity and T1 shown separately.'}</Typography>
-        <TableContainer><Table size="small" aria-label={status.synthetic?"Demo broker holdings":"Zerodha holdings"}><TableHead><TableRow><TableCell>Symbol</TableCell>{!status.synthetic&&<TableCell>Exchange</TableCell>}<TableCell>Quantity</TableCell>{!status.synthetic&&<TableCell>T1 quantity</TableCell>}<TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{holdings.map((row,index)=><TableRow key={(row.exchange||'')+':'+row.symbol+':'+index}><TableCell>{row.symbol}</TableCell>{!status.synthetic&&<TableCell>{row.exchange??'—'}</TableCell>}<TableCell>{row.quantity??'—'}</TableCell>{!status.synthetic&&<TableCell>{row.t1Quantity??'—'}</TableCell>}<TableCell>{(status.synthetic?row.avgPrice:row.averagePrice)??'—'}</TableCell></TableRow>)}</TableBody></Table></TableContainer><ReconciliationPreview holdings={holdings} workspaceHoldings={workspaceHoldings} synthetic={status.synthetic}/></>}
+        <TableContainer><Table size="small" aria-label={status.synthetic?"Demo broker holdings":"Zerodha holdings"}><TableHead><TableRow><TableCell>Symbol</TableCell>{!status.synthetic&&<TableCell>Exchange</TableCell>}<TableCell>Quantity</TableCell>{!status.synthetic&&<TableCell>T1 quantity</TableCell>}<TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{holdings.map((row,index)=><TableRow key={(row.exchange||'')+':'+row.symbol+':'+index}><TableCell>{row.symbol}</TableCell>{!status.synthetic&&<TableCell>{row.exchange??'—'}</TableCell>}<TableCell>{row.quantity??'—'}</TableCell>{!status.synthetic&&<TableCell>{row.t1Quantity??'—'}</TableCell>}<TableCell>{(status.synthetic?row.avgPrice:row.averagePrice)??'—'}</TableCell></TableRow>)}</TableBody></Table></TableContainer><ReconciliationPreview holdings={holdings} workspaceHoldings={workspaceHoldings} synthetic={status.synthetic}/>
+        {onShowStocks&&!status.synthetic&&holdings.length>0&&<Button disabled={busy||disabled} onClick={()=>{
+          try{onShowStocks(report);}catch{setError('Refresh your broker holdings before opening My Stocks.');}
+        }}>Show in My Stocks</Button>}</>}
     </>}
   </Stack></Paper>;
 }

@@ -30,6 +30,9 @@ test('only bound owner and login can complete callback and read; no token in res
   await assert.rejects(f.broker.complete(a,q),/broker_callback_invalid/);
   const data=await f.broker.holdings(a);
   assert.equal(data.holdings[0].symbol,'INFY');
+  assert.equal(data.connectedAt,100);
+  assert.equal(data.expiresAt,a.expires);
+  assert.equal(f.broker.status(a).connectedAt,data.connectedAt);
   assert.ok(!JSON.stringify(data).includes('private_token'));
   await assert.rejects(f.broker.holdings(b),/broker_approval_required/);
   await assert.rejects(f.broker.holdings(a2),/broker_not_connected/);
@@ -109,4 +112,17 @@ test('a delayed holdings response cannot cross logout and fresh consent, or surv
   finish([{symbol:'EXPIRED'}]);
   await assert.rejects(expiredRead,/broker_not_connected/);
   assert.equal(f.broker.status({...ctx(A,'c'),expires:2000000}).state,'disconnected');
+});
+
+test('changing a member grant hides an existing report even before the next broker read',async()=>{
+  let expected='AB1234';
+  const {adapter}=fixture();
+  const broker=createConsentBroker({adapter,now:()=>100,expectedBrokerUser:()=>expected});
+  const user=ctx(A);
+  const state=new URL(broker.start(user).redirect).searchParams.get('state');
+  await broker.complete(user,{state,action:'login',status:'success',request_token:'fixture'});
+  assert.equal(broker.status(user).state,'connected');
+  expected='OTHER2';
+  assert.equal(broker.status(user).available,false);
+  await assert.rejects(broker.holdings(user),/approval_required/);
 });

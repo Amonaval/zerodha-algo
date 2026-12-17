@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import ServerTools from '../Access/ServerTools';
+import {usePrivateScope} from '../../services/PrivateQueryProvider';
 import BrokerConnection from './BrokerConnection';
 import ScopedBrokerConnection from './ScopedBrokerConnection';
 import BrowserProfiles from '../Access/BrowserProfiles';
@@ -32,6 +33,7 @@ function TabPanel({ children, value, index }) {
 }
 
 const Settings = ({browser=false,verified=false,sample=false}) => {
+  const scope=usePrivateScope();
   const [tabValue, setTabValue] = useState(0);
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileConfig, setProfileConfig] = useState(null);
@@ -53,7 +55,7 @@ const Settings = ({browser=false,verified=false,sample=false}) => {
       <ScopedPreferences/>
       <PaperTradingDashboard scoped/>
       <Alert severity="info">Review saved rules under Alerts and Strategy builder. Automatic notifications and execution are unavailable.</Alert>
-      {!browser&&!verified&&<><BrokerConnection />
+      {!browser&&!verified&&<><BrokerConnection scope={scope} />
       <ServerTools><MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>

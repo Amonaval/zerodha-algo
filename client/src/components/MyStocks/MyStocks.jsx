@@ -3,6 +3,8 @@ import {
   Box, Typography, TextField, Button, Alert, Chip, Table, TableHead, TableRow, TableCell,
   TableBody, Collapse, CircularProgress,
 } from '@mui/material';
+import {Link} from 'react-router';
+import {brokerStockRows,useBrokerStocks} from '../../services/brokerStocks';
 import {buildToday} from '../../account/todayBriefModel';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -45,7 +47,11 @@ function CloseHistory({history,symbol}){
 function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   const membership = <Typography variant="caption" color="text.secondary" display="block">
-    {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : 'Following'}
+    {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : item.tracked ? 'Following' : null}
+    {item.broker && <Box component="span" display="block">
+      Zerodha · {item.broker.exchange || '—'} · Qty {item.broker.quantity ?? '—'} · T1 {item.broker.t1Quantity ?? '—'}
+      {!item.brokerOnly && item.broker.reviewReason && <Box component="span" display="block">{item.broker.reviewReason}</Box>}
+    </Box>}
   </Typography>;
   const unfollow = item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
     disabled={busy} onClick={() => onRemove(item.symbol)}>Unfollow</Button>;
@@ -53,7 +59,9 @@ function Row({ item, onRemove, busy }) {
     return (
       <TableRow>
         <TableCell><b>{item.symbol}</b>{membership}</TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.status === 'unavailable' ? 'No approved observation for this stock.' : item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.brokerOnly && item.broker.reviewReason ? item.broker.reviewReason :
+            item.brokerOnly && item.broker.exchange!=='NSE' ? 'No exchange-matched research available.' :
+            item.status === 'unavailable' ? 'No approved observation for this stock.' : item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
         <TableCell align="right">{unfollow}</TableCell>
       </TableRow>
     );
@@ -102,12 +110,22 @@ function Row({ item, onRemove, busy }) {
 
 export default function MyStocks() {
   const scope = usePrivateScope();
+  const {snapshot, error:brokerError}=useBrokerStocks(scope);
   const research=usePrivateQuery('research-observations',{},readScopedResearch);
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
   const brief=data && research.data && !research.isError && buildToday(research.data.holdings,data.items);
-  const rows=brief?.available ? brief.rows.map(row=>watchEvidence(research.data,row)) : null;
+  const stocks=brief?.available ? brokerStockRows(brief.rows,snapshot?.rows||[]) : null;
+  const rows=stocks?.map(row=>{
+    if(!row.brokerOnly)return watchEvidence(research.data,row);
+    if(row.pending)return row;
+    // Reuse only already supplied real NSE observations. Never send broker
+    // membership to a market provider or mix it with practice prices.
+    const model=research.data;
+    if(model.market?.synthetic!==false)return {...row,pending:true,status:'unavailable'};
+    return watchEvidence({...model,market:{...model.market,stocks:model.universe}},row);
+  });
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -152,6 +170,11 @@ export default function MyStocks() {
     <Box>
       <PageHeader title="My Stocks" description={`Owned stocks appear automatically. Unfollowing keeps your holdings.${data ? ` ${data.symbols.length} of ${data.cap} follows used.` : ''}`} />
 
+      {snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>
+        {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
+        Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Broker quantities stay separate from saved holdings and portfolio totals.
+      </Alert>}
+      {brokerError&&<Alert severity="warning">The Zerodha connection could not be confirmed. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
       <Box component="form" onSubmit={add} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: 2 }}>
         <TextField size="small" label="Add NSE symbol (e.g. INFY)" value={input}
           onChange={(e) => setInput(e.target.value.toUpperCase())} slotProps={{ htmlInput: { maxLength: 20 } }} />
@@ -181,7 +204,7 @@ export default function MyStocks() {
                 <TableCell>As of</TableCell><TableCell />
               </TableRow>
             </TableHead>
-            <TableBody>{rows.map(it => <Row key={it.symbol} item={it} onRemove={remove} busy={busy||query.isError} />)}</TableBody>
+            <TableBody>{rows.map((it,index) => <Row key={it.brokerOnly?'broker:'+it.symbol+':'+index:it.symbol} item={it} onRemove={remove} busy={busy||query.isError} />)}</TableBody>
           </Table>
         </FinancialTable>
       )}

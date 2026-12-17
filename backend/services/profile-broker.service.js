@@ -102,7 +102,7 @@ async function holdings(profile,cfg,accept=()=>true) {
   const current=read(profile,cfg);
   if(!current||current.token!==s.token||current.userId!==s.userId||!accept(s.userId))throw Error('Broker privilege revoked');
   const {brokerHolding}=require('../broker-preview/kite-readonly');
-  return rows.map(brokerHolding);
+  return {data:rows.map(brokerHolding),connectedAt:s.connectedAt,expiresAt:s.expiresAt};
 }
 async function disconnect(profile,cfg) {
   const s = read(profile,cfg);

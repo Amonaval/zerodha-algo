@@ -1,0 +1,32 @@
+import {createPrivateScope,clearPrivateScope} from './privateQuery';
+import {showBrokerStocks,brokerStockRows,validateBrokerStocks} from './brokerStocks';
+const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
+const report={holdings:[stock],connectedAt:1,expiresAt:Date.now()+60000,synthetic:false};
+test('broker review is private, repeatable and bound to the current connection',()=>{
+  const a=createPrivateScope('a','account'),b=createPrivateScope('b','account');
+  const status={...report,available:true,state:'connected'};
+  showBrokerStocks(a,report);
+  showBrokerStocks(a,report);
+  expect(validateBrokerStocks(a,status).rows).toHaveLength(1);
+  expect(validateBrokerStocks(b,status)).toBeNull();
+  expect(validateBrokerStocks(a,{...status,connectedAt:2})).toBeNull();
+  expect(validateBrokerStocks(a,{...status,state:'disconnected'})).toBeNull();
+  expect(validateBrokerStocks(a,{...status,expiresAt:0})).toBeNull();
+  expect(()=>showBrokerStocks(a,{...report,synthetic:true})).toThrow();
+  expect(()=>showBrokerStocks(createPrivateScope('sample','browser'),report)).toThrow();
+  clearPrivateScope(a);
+  expect(validateBrokerStocks(a,status)).toBeNull();
+  expect(()=>showBrokerStocks(a,report)).toThrow();
+});
+test('My Stocks preserves follow membership, flags unresolved lines and never borrows NSE evidence for BSE',()=>{
+  const saved=[{symbol:'INFY',tracked:true,owned:true}];
+  const scope=createPrivateScope('a','account');
+  showBrokerStocks(scope,{...report,holdings:[stock,{...stock,exchange:'BSE'},{...stock,symbol:'ITC',t1Quantity:1}]});
+  const rows=brokerStockRows(saved,scope.brokerStocks.rows);
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toMatchObject({...saved[0],broker:{quantity:3}});
+  expect(rows[1]).toMatchObject({symbol:'BSE:INFY',pending:true});
+  expect(rows[2].broker.reviewReason).toMatch(/Settlement/);
+  expect(saved[0].broker).toBeUndefined();
+  expect(brokerStockRows([], [stock,stock])).toHaveLength(2);
+});

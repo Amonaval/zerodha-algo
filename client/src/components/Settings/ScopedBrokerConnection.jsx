@@ -1,3 +1,5 @@
+import {useNavigate} from 'react-router';
+import {showBrokerStocks} from '../../services/brokerStocks';
 import {refreshIdentity} from '../../services/lifecycle';
 import {Alert,Button,Paper,Stack,Typography} from '@mui/material';
 import BrokerPreview from '../../account/BrokerPreview';
@@ -8,11 +10,13 @@ import {invalidateActiveRequests} from '../../services/activeProfile';
 import {readGuestBroker,guestBrokerAction} from '../../services/guestBrokerDemo';
 
 function AccountBroker(){
+  const navigate=useNavigate();
   const scope=usePrivateScope();
   const query=usePrivateQuery('broker-workspace',{},({subject,signal})=>accountApi.workspace(subject,signal));
   const api={workspaceAction:async(session,action,body)=>{
     ensureCurrent(scope);
     if(session!==scope.subject||!['broker/start','broker/holdings','broker/disconnect'].includes(action))throw new Error('Invalid broker action');
+    delete scope.brokerStocks;
     const result=await accountApi.workspaceAction(session,action,body);
     ensureCurrent(scope);
     return result;
@@ -28,7 +32,10 @@ function AccountBroker(){
     <Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Connection status unavailable. Manual holdings and CSV remain independent.</Alert>
   </Stack></Paper>;
   if(!query.data)return <Typography sx={{mb:2}}>Checking optional Zerodha connection…</Typography>;
-  return <BrokerPreview canonical api={api} session={scope.subject} onSessionLost={sessionLost}
+  return <BrokerPreview canonical onShowStocks={report=>{
+    showBrokerStocks(scope,report);
+    navigate('/my-stocks');
+  }} api={api} session={scope.subject} onSessionLost={sessionLost}
     disabled={scope.revoked||query.isFetching} status={query.data.brokerStatus}
     workspaceHoldings={query.data.holdings} onRefresh={()=>query.refetch()}
     onStatusChange={status=>void confirmPrivateWrite(scope,'broker-workspace',{}, {...query.data,brokerStatus:status})}/>;

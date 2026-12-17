@@ -15,7 +15,8 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
     prune();
     if(!valid(c))return {available:false,synthetic:false,state:'approval_required',reason:'owner_not_enabled'};
     if(slot&&!owned(c))return {available:false,synthetic:false,state:'unavailable',reason:'other_login_active'};
-    return {available:true,synthetic:false,state:owned(c)&&slot.phase==='connected'?'connected':'disconnected'};
+    if(owned(c)&&slot.phase==='connected')return {available:true,synthetic:false,state:'connected',connectedAt:slot.connectedAt,expiresAt:slot.expires};
+    return {available:true,synthetic:false,state:'disconnected'};
   }
   // Token expiry at next 06:00 IST, capped by the app login lifetime.
   function expiry(){
@@ -52,7 +53,7 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
           await discard(result.accessToken);
           throw fail('broker_callback_invalid_owner',400);
         }
-        slot={viewId:c.viewId,phase:'connected',token:result.accessToken,expires:Math.min(c.expires,expiry())};
+        slot={viewId:c.viewId,phase:'connected',connectedAt:now(),token:result.accessToken,expires:Math.min(c.expires,expiry())};
         return status(c);
       }catch(error){if(slot===intent)slot=null;throw error;}
     },
@@ -70,7 +71,7 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
         throw error;
       }
       if(slot!==active||!valid(c)||active.expires<=now())throw fail('broker_not_connected',409);
-      return {synthetic:false,holdings:rows};
+      return {synthetic:false,holdings:rows,connectedAt:active.connectedAt,expiresAt:active.expires};
     },
     async disconnect(c){
       check(c);prune();
@@ -124,7 +125,12 @@ function createConsentBroker({adapter,now=Date.now,maxAccounts=256,expectedBroke
     return service;
   }
   const wrap=status=>({...status,mode:'consent'});
-  const status=c=>wrap(requireAccount(c)?.status(c)||{available:true,synthetic:false,state:'disconnected'});
+  const status=c=>{
+    const service=requireAccount(c);
+    if(service&&expectedBrokerUser&&bySubject.has(c.subject)&&expectedBrokerUser(c.subject)!==bySubject.get(c.subject))
+      return wrap({available:false,synthetic:false,state:'approval_required'});
+    return wrap(service?.status(c)||{available:true,synthetic:false,state:'disconnected'});
+  };
   return Object.freeze({
     status,start:c=>requireAccount(c,true).start(c),
     async complete(c,q){const service=requireAccount(c);if(!service)throw fail('broker_callback_invalid_intent',400);return wrap(await service.complete(c,q));},

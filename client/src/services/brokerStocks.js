@@ -1,0 +1,82 @@
+import {useEffect,useState} from 'react';
+import axios from 'axios';
+import {accountApi} from '../account/api';
+import {reconcileHoldings} from '../account/reconciliation';
+import {ensureCurrent} from './privateQuery';
+
+// A reviewed report lives only on the active private scope. It never goes into
+// the workspace, follow list, portfolio model or requested-symbol API.
+export function showBrokerStocks(scope,report){
+  ensureCurrent(scope);
+  if(!['live','demo','account'].includes(scope.mode)||report.synthetic!==false||
+    !Array.isArray(report.holdings)||!report.holdings.length||!Number.isFinite(report.connectedAt)||
+    !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
+  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,reviewReason})=>
+    ({symbol,exchange,quantity,t1Quantity,reviewReason}));
+  scope.brokerStocks={rows,connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
+}
+
+export function validateBrokerStocks(scope,status){
+  const snapshot=scope.brokerStocks;
+  if(!snapshot||scope.revoked||snapshot.expiresAt<=Date.now()||snapshot.connectedAt!==status?.connectedAt||
+     snapshot.expiresAt!==status.expiresAt)return null;
+  const active=scope.mode==='account'
+    ?status.available&&status.synthetic===false&&status.state==='connected'
+    :status.enabled&&status.state==='saved';
+  return active?snapshot:null;
+}
+
+export function brokerStockRows(saved,report){
+  const rows=saved.slice();
+  const bySymbol=new Map(rows.map((row,index)=>[row.symbol,index]));
+  for(const broker of report){
+    const nse=broker.exchange==='NSE'&&/^[A-Z0-9&-]{1,20}$/.test(broker.symbol||'');
+    const index=nse?bySymbol.get(broker.symbol):undefined;
+    if(index!==undefined&&!rows[index].broker)rows[index]={...rows[index],broker};
+    else rows.push({symbol:nse?broker.symbol:(broker.exchange||'—')+':'+(broker.symbol||'—'),
+      broker,brokerOnly:true,pending:!nse||!!broker.reviewReason});
+  }
+  return rows;
+}
+
+export function useBrokerStocks(scope){
+  const [snapshot,setSnapshot]=useState(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    const report=scope.brokerStocks;
+    if(!report)return;
+    const controller=new AbortController();
+    const {signal}=controller;
+    let busy=false;
+    function discard(){
+      if(signal.aborted||scope.brokerStocks!==report)return;
+      delete scope.brokerStocks;
+      setSnapshot(null);
+      setError(true);
+      controller.abort();
+    }
+    async function check(){
+      if(busy||signal.aborted||scope.brokerStocks!==report)return;
+      busy=true;
+      try{
+        const status=scope.mode==='account'?await accountApi.brokerStatus(scope.subject,signal):
+          (await axios.get('/api/broker/status',{signal,timeout:8000})).data;
+        if(signal.aborted||scope.brokerStocks!==report)return;
+        if(validateBrokerStocks(scope,status))setSnapshot(report);
+        else discard();
+      }catch{discard();}
+      finally{busy=false;}
+    }
+    void check();
+    const expiry=setTimeout(discard,Math.max(0,report.expiresAt-Date.now()));
+    const interval=setInterval(check,30000);
+    window.addEventListener('focus',check);
+    return ()=>{
+      controller.abort();
+      clearTimeout(expiry);
+      clearInterval(interval);
+      window.removeEventListener('focus',check);
+    };
+  },[scope]);
+  return {snapshot:scope.brokerStocks===snapshot?snapshot:null,error};
+}
