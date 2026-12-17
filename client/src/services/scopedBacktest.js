@@ -1,10 +1,9 @@
-import {units} from '../account/portfolioCostMath';
+import {units,validSession as dateValid} from '../account/portfolioCostMath';
 import {validateRule} from './rulesContract';
 
 const SCALE=10000n;
 const ceil=(n,d)=>(n+d-1n)/d;
 const bad=()=>new Error('Invalid backtest input');
-const dateValid=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 const positive=value=>{const n=units(value);if(n===null)throw bad();return n;};
 const whole=(value,max)=>{if(typeof value!=='string'||!/^(0|[1-9]\d{0,8})$/.test(value)||Number(value)>max)throw bad();return BigInt(value);};
 function money(value){

@@ -1,3 +1,4 @@
+import {useMemo} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {privateReadOptions} from './privateQuery';
 import {brokerResearchSymbols,useBrokerStocks} from './brokerStocks';
@@ -22,7 +23,8 @@ export function useInvestmentResearch(scope){
     ...(snapshot?{gcTime:30_000,staleTime:30_000}:{}),
   });
   const data=!scope.revoked&&!query.isError?query.data??null:null;
-  const ownership=data?effectiveInvestments(data.holdings,snapshot?.rows,snapshot?.decisions):null;
+  const holdings=data?.holdings, rows=snapshot?.rows, decisions=snapshot?.decisions;
+  const ownership=useMemo(()=>holdings?effectiveInvestments(holdings,rows,decisions):null,[holdings,rows,decisions]);
   const brokerConfirmed=!brokerError&&!brokerPending&&!reviewRequired;
   const market=snapshot&&data?.market?.synthetic!==false?null:data?.market??null;
   const brokerValuation=reportedBrokerValuation(ownership,snapshot?.rows,brokerConfirmed);

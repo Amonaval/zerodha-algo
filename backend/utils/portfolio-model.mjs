@@ -158,8 +158,8 @@ export function linkedReturn(periods){
   return percentChange(numerator-denominator,denominator);
 }
 
-export function alignedReturnCorrelation(xs=[],ys=[]){
- const index=rows=>{
+function returnIndex(rows){
+   if(!Array.isArray(rows)||rows.length<10)return null;
    const result=new Map();
    for(const row of rows){
      if(row?.comparable!==true||!Number.isFinite(row.change)||!validSession(row.session)||!validSession(row.previousSession)||row.previousSession>=row.session)continue;
@@ -167,9 +167,14 @@ export function alignedReturnCorrelation(xs=[],ys=[]){
      if(result.has(key))return null;
      result.set(key,row.change);
    }
-   return result;
- };
- const a=index(xs),b=index(ys);
+   return result.size>=10?result:null;
+}
+
+export function alignedReturnCorrelation(xs,ys){
+ return correlateIndexes(returnIndex(xs),returnIndex(ys));
+}
+
+function correlateIndexes(a,b){
  if(!a||!b)return null;
  const keys=[...a.keys()].filter(key=>b.has(key)).sort().slice(-60);
  const n=keys.length;
@@ -279,8 +284,15 @@ export function analyzePortfolio(rows,market) {
     return {sector,symbols,holdingCount:symbols.length,allocation:weight,allocRisk:weight>=40?'HIGH':weight>=25?'MEDIUM':'LOW'};
   }).sort((a,b)=>b.allocation-a.allocation);
   const correlations=[];
-  for(const [i,a] of holdings.entries())for(const b of holdings.slice(i+1)){
-    const result=alignedReturnCorrelation(marks.get(instrumentKey(a))?.evidence?.returnHistory,marks.get(instrumentKey(b))?.evidence?.returnHistory);
+  // Index each history once. Uncovered holdings still count in valuation.
+  const histories=[];
+  for(const holding of holdings){
+    const index=returnIndex(marks.get(instrumentKey(holding))?.evidence?.returnHistory);
+    if(index)histories.push({holding,index});
+  }
+  for(let i=0;i<histories.length;i++)for(let j=i+1;j<histories.length;j++){
+    const {holding:a,index:xs}=histories[i],{holding:b,index:ys}=histories[j];
+    const result=correlateIndexes(xs,ys);
     if(!result||Math.abs(result.r)<0.4)continue;
     const risk=Math.abs(result.r)>=0.7?'HIGH':'MODERATE';
     const note=[a.sector,b.sector].includes('Unknown')?'Sector unknown':a.sector===b.sector?'Same sector · '+a.sector:'Cross-sector';

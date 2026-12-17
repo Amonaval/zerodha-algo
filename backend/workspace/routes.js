@@ -3,7 +3,7 @@ const { exactObject, holding, symbol, revision, fail, MAX_WATCHLIST } = require(
 const { previewCsv } = require('./csv');
 const {profile,paperEntry,paperClose}=require('./personal-contract');
 const {virtualPortfolio}=require('./virtual-contract');
-const {validateRule}=require('./rules-contract');
+const {validateRule}=require('./rules-contract.mjs');
 const {parseBackup,confirmationDigest}=require('./migration-contract');
 function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPreview = null, marketPreview = null) {
   const prefix = '/api/account/workspace';

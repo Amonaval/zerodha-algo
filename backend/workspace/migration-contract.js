@@ -2,7 +2,7 @@
 const {createHash}=require('node:crypto');
 const {exactObject,holding,symbol,revision,fail,MAX_HOLDINGS,MAX_WATCHLIST}=require('./contract');
 const {profile,paperRow,MAX_PAPER}=require('./personal-contract');
-const {validateRules}=require('./rules-contract');
+const {validateRules}=require('./rules-contract.mjs');
 const {virtualPortfolio,MAX_VIRTUAL}=require('./virtual-contract');
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exact=(value,keys)=>{

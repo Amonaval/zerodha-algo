@@ -1,5 +1,5 @@
 import HoldingsExchange from './HoldingsExchange';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -122,10 +122,10 @@ export default function PortfolioIntelligence() {
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
 
-  const selected=ownership?.[view]??[];
+  const selected=ownership?.[view];
   const complete=ownership?.complete[view]===true&&(view==='manual'||brokerConfirmed);
   const market=view==='manual'?data?.market:combinedMarket;
-  const analysis=selected.length?analyzePortfolio(selected,market):null;
+  const analysis=useMemo(()=>selected?.length?analyzePortfolio(selected,market):null,[selected,market]);
   const summary=analysis?.summary;
   const brokerMarks=new Map();
   for(const row of snapshot?.rows??[]){

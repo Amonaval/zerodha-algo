@@ -1,7 +1,7 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const {fail,revision}=require('./contract');
-const {RULE_CAP,validateRule,validateRules}=require('./rules-contract');
+const {RULE_CAP,validateRule,validateRules}=require('./rules-contract.mjs');
 function rulesRepository({url,key,request,subject,token}){
   const table='es_saved_rules',scope={user_id:'eq.'+subject};
   async function call(method,filters={},body){

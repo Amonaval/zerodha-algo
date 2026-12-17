@@ -41,3 +41,19 @@ test('compact histories preserve dates, precision and gaps without aligning diff
  assert.equal(wire.stocks[0].evidence.returnHistory,undefined);
  assert.deepEqual(wire.stocks.map(row=>expandHistory(row,wire.intervals)),stocks);
 });
+
+test('portfolio pairs reuse dated histories and exclude duplicate, short and missing intervals',()=>{
+ const {analyzePortfolio}=require('../utils/portfolio-model.mjs');
+ const history=datedReturns(make());
+ const holdings=Array.from({length:300},(_,i)=>({symbol:'ST'+i,quantity:'3',avgPrice:'100.25'}));
+ let reads=0;
+ const stocks=[history,[...history,history[0]],history.slice(0,9),history.map(r=>({...r,change:-r.change})),history]
+   .map((rows,i)=>({symbol:holdings[i].symbol,close:'1200',evidence:{get returnHistory(){reads++;return rows;}}}));
+ const result=analyzePortfolio(holdings,{stale:false,stocks});
+ assert.deepEqual(result.correlations.map(c=>[c.symbolA,c.symbolB,c.r,c.samples]),[
+   ['ST0','ST3',-1,14],['ST0','ST4',1,14],['ST3','ST4',-1,14],
+ ]);
+ assert.equal(result.summary.pricedHoldings,5);
+ assert.equal(result.summary.portfolioValue,null);
+ assert.equal(reads,stocks.length);
+});

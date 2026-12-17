@@ -1,5 +1,4 @@
-'use strict';
-const {fail}=require('./contract');
+import {fail} from './contract.mjs';
 const invalid=()=>fail('invalid_input');
 const RULE_CAP=20;
 const RULE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -34,4 +33,4 @@ function validateRules(rows){
   return clean.sort((a,b)=>a.id.localeCompare(b.id));
 }
 
-module.exports={RULE_CAP,validateRule,validateRules};
+export {RULE_CAP,validateRule,validateRules};
