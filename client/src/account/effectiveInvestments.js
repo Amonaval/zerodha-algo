@@ -3,7 +3,7 @@ import {instrumentKey,units,summarizePortfolio,brokerPrice,brokerAverageUnits,br
 // A pure private projection, never a saved-workspace write. Decisions bind to
 // the specific quantities, acquisition prices and revision reviewed.
 const identity=row=>[instrumentKey(row),row.isin??null,row.instrumentToken??null,
-  units(String(row.quantity))?.toString()??null,
+  units(String(row.quantity))?.toString()??null,row.t1Quantity??null,
   brokerPrice(row.avgPrice??row.averagePrice)?.canonical??null,row.revision??null,row.source??null];
 export const ownershipReviewKey=(manual,broker)=>JSON.stringify([identity(manual),identity(broker)]);
 const decimal=value=>String(value/10000n)+'.'+String(value%10000n).padStart(4,'0');
@@ -20,9 +20,10 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
   }
   for(const row of rows){
     const key=instrumentKey(row);
-    const quantity=units(String(row.quantity)),price=brokerAverageUnits(row.averagePrice);
+    const pending=row.pendingEligible===true&&Number.isSafeInteger(row.t1Quantity)&&row.t1Quantity>0&&Number.isSafeInteger(row.quantity)&&row.quantity>=0;
+    const quantity=units(String(pending?row.quantity+row.t1Quantity:row.quantity)),price=brokerAverageUnits(row.averagePrice);
     const cost=brokerCost(quantity,row.averagePrice);
-    if(!key||!row.exchange||row.reviewReason||quantity===null||price===null||price<=0n||cost===null||
+    if(!key||!row.exchange||(row.reviewReason&&!pending)||quantity===null||price===null||price<=0n||cost===null||
       !/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin||'')||
       !Number.isSafeInteger(row.instrumentToken)||row.instrumentToken<=0||
       keyCount.get(key)!==1||isinCount.get(row.isin)!==1||tokenCount.get(row.instrumentToken)!==1){
@@ -30,21 +31,27 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
       continue;
     }
     const holding={symbol:row.symbol,exchange:row.exchange,quantity:decimal(quantity),
-      avgPrice:decimal(price),brokerAvgPrice:brokerPrice(row.averagePrice).canonical,isin:row.isin,instrumentToken:row.instrumentToken,source:'broker'};
+      avgPrice:decimal(price),brokerAvgPrice:brokerPrice(row.averagePrice).canonical,isin:row.isin,instrumentToken:row.instrumentToken,source:'broker',...(pending?{settlementPending:row.t1Quantity}:{})};
     zerodha.push(holding);
     const matches=manual.filter(item=>instrumentKey(item)===key||item.symbol===row.symbol||
       (item.isin&&item.isin===row.isin));
     if(!matches.length){combined.push(holding);continue;}
-    if(matches.length!==1||instrumentKey(matches[0])!==key||
+    if(matches.length!==1||
        (matches[0].isin&&matches[0].isin!==row.isin)){
       unresolved.push({row,reason:'Possible cross-exchange ownership overlap. Verify instrument identity.',scope:'combined'});
       continue;
     }
     const existing=matches[0],reviewKey=ownershipReviewKey(existing,row);
     const decision=Object.hasOwn(decisions,reviewKey)?decisions[reviewKey]:null;
-    overlaps.push({row,existing,reviewKey,decision});
+    const crossExchange=instrumentKey(existing)!==key;
+    overlaps.push({row,existing,reviewKey,decision,crossExchange});
     if(decision==='same'){
       combined[combined.indexOf(existing)]=holding;
+    }else if(decision==='separate'&&crossExchange){
+      // Explicitly separate investments: preserve each exchange and its cost.
+      // Never attach a broker mark to the manual instrument.
+      if(existing.isin&&existing.isin===holding.isin){unresolved.push({row,reason:'Same ISIN across exchanges; separate valuation needs instrument reconciliation.',scope:'combined'});continue;}
+      combined.push(holding);
     }else if(decision==='separate'){
       const q=units(existing.quantity),p=units(existing.avgPrice);
       if(q===null||p===null){unresolved.push({row,reason:'Saved acquisition cost needs review.',scope:'combined'});continue;}
@@ -56,7 +63,7 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
       }
       combined[combined.indexOf(existing)]={...holding,quantity:decimal(total),avgPrice:decimal(average),source:'combined',
         ownershipLots:[{quantity:existing.quantity,avgPrice:existing.avgPrice},{quantity:holding.quantity,avgPrice:holding.avgPrice,brokerAvgPrice:holding.brokerAvgPrice}]};
-    }else unresolved.push({row,reason:'Confirm whether saved and broker shares are the same or separate.',scope:'combined'});
+    }else unresolved.push({row,reason:crossExchange?'Confirm whether the saved and broker exchange listings represent the same shares.':'Confirm whether saved and broker shares are the same or separate.',scope:'combined'});
   }
   return {manual,zerodha,combined,unresolved,overlaps,
     complete:{manual:validSaved,zerodha:!unresolved.some(item=>item.scope==='broker')&&summarizePortfolio(zerodha,[]).available,

@@ -30,6 +30,17 @@ function positionReview(row,duplicate,sameIsin) {
     row.realisedQuantity!==row.quantity||!decimalKey(row.quantity))return 'Check delivery quantity, settlement and restrictions.';
   return null;
 }
+// A T1 balance is a purchase awaiting delivery, not a missing investment.
+// Kite quantity and t1_quantity are separate. Never include sold, pledged,
+// financed, discrepant or duplicate rows in this projection.
+function pendingDelivery(row,duplicate,sameIsin){
+  return !duplicate&&!sameIsin&&validIdentity(row)&&['NSE','BSE'].includes(row.exchange)&&
+    symbolPattern.test(row.symbol||'')&&row.product==='CNC'&&row.usedQuantity===0&&
+    row.collateralQuantity===0&&row.mtfQuantity===0&&row.discrepancy===false&&
+    Number.isSafeInteger(row.quantity)&&row.quantity>=0&&Number.isSafeInteger(row.t1Quantity)&&
+    row.t1Quantity>0&&Number.isSafeInteger(row.quantity+row.t1Quantity)&&
+    !!decimalKey(row.quantity+row.t1Quantity)&&!!brokerPrice(row.averagePrice);
+}
 function amount(quantity,price){
   const cost=brokerCost(units(String(quantity)),price);
   return cost===null?null:rupees(cost);
@@ -71,6 +82,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
     else status = 'different';
     const sameIsin = (isins.get(row.isin)||0)>1;
     const reviewReason=synthetic?'Sample only':positionReview(row,duplicate,sameIsin);
+    const pendingEligible=!synthetic&&pendingDelivery(row,duplicate,sameIsin);
     const reportedCost=reviewReason?null:amount(row.quantity,row.averagePrice);
     const reportedValue=reviewReason?null:amount(row.quantity,row.lastPrice);
     let importReview = 'not_new';
@@ -81,7 +93,7 @@ export function reconcileHoldings(broker, workspace, synthetic = false) {
       else if (reviewReason) importReview = 'position';
       else importReview = 'schema_gate';
     } else if (!existing) importReview = 'review';
-    return { ...row, existing, status, importReview, reviewReason, reportedCost, reportedValue };
+    return { ...row, existing, status, importReview, reviewReason, pendingEligible, reportedCost, reportedValue };
   });
   return [...compared, ...workspace.filter(row => !seen.has(row)).map(existing => ({ symbol: existing.symbol, exchange: existing.exchange??'NSE', existing, status: 'workspace_only', importReview: 'not_new' }))];
 }

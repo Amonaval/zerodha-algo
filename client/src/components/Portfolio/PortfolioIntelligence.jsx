@@ -50,7 +50,7 @@ function HoldingRow({ h }) {
           <StockIdentity symbol={h.exchange==='BSE'?'BSE:'+h.symbol:h.symbol} sector={h.sector} />
           <Typography variant="caption" color="text.secondary">{h.source==='broker'?'Zerodha':h.source==='combined'?'Manual + Zerodha':h.source==='csv'?'CSV':'Manual'}</Typography>
         </TableCell>
-        <TableCell align="right">{h.qty}</TableCell>
+        <TableCell align="right">{h.qty}{h.settlementPending>0&&<Typography variant="caption" display="block">{h.settlementPending} awaiting settlement</Typography>}</TableCell>
         <TableCell align="right"><PriceDisplay value={h.entryPrice} />{h.source==='combined'&&<Typography variant="caption" display="block">Weighted average</Typography>}</TableCell>
         <TableCell align="right"><PriceDisplay value={h.currentPrice} />{h.currentPrice===null&&Number.isFinite(h.reportedLastPrice)&&<Typography variant="caption" display="block">Zerodha last price (undated): <PriceDisplay value={h.reportedLastPrice}/></Typography>}</TableCell>
         <TableCell align="right">
@@ -130,11 +130,11 @@ export default function PortfolioIntelligence() {
   const brokerMarks=new Map();
   for(const row of snapshot?.rows??[]){
     const key=instrumentKey(row);
-    if(key&&!row.reviewReason)brokerMarks.set(key,row);
+    if(key&&(!row.reviewReason||row.pendingEligible))brokerMarks.set(key,row);
   }
   const holdings=analysis?.holdings.map((row,index)=>{
     const position=selected[index],reported=brokerMarks.get(instrumentKey(position));
-    return {...row,source:position.source,reportedLastPrice:position.source!=='manual'&&position.source!=='csv'&&
+    return {...row,source:position.source,settlementPending:position.settlementPending,reportedLastPrice:position.source!=='manual'&&position.source!=='csv'&&
       reported?.isin===position.isin?reported?.lastPrice:null};
   })??[];
   const sectors=complete?analysis?.sectors??[]:[];
@@ -159,9 +159,9 @@ export default function PortfolioIntelligence() {
       {view!=='manual'&&!snapshot&&!brokerPending&&!brokerError&&!reviewRequired&&<Alert severity="info" sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
       {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>{snapshot.rows.length} Zerodha rows · reviewed {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Session-only.</Alert>}
       {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
-      {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision})=>
+      {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision,crossExchange})=>
         <Alert key={reviewKey} severity={decision?'info':'warning'} sx={{mb:1}}>
-          {row.exchange}:{row.symbol} — saved {existing.quantity} at ₹{existing.avgPrice}; Zerodha {row.quantity} at ₹{row.averagePrice}. Confirm ownership before combining.
+          {row.exchange}:{row.symbol} — saved {existing.exchange??'NSE'} {existing.quantity} at ₹{existing.avgPrice}; Zerodha {row.quantity}{row.pendingEligible?` + ${row.t1Quantity} T1`:''} at ₹{row.averagePrice}. {crossExchange?'Different exchange listings: confirm whether these are the same shares.':'Confirm ownership before combining.'}
           <Box sx={{display:'flex',flexWrap:'wrap',gap:1,mt:1}}>
             <Button size="small" variant={decision==='same'?'contained':'outlined'} onClick={()=>decide(reviewKey,'same')}>Same shares — use Zerodha</Button>
             <Button size="small" variant={decision==='separate'?'contained':'outlined'} onClick={()=>decide(reviewKey,'separate')}>Separate investments</Button>

@@ -39,8 +39,8 @@ export function showBrokerStocks(scope,report,{confirmMissing=false}={}){
     !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
   if(missingBrokerRows(scope,report).length&&!confirmMissing)throw Error('Confirm missing broker positions');
   const previous=scope.brokerStocks;
-  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice})=>
-    ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
+  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,pendingEligible,lastPrice})=>
+    ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,pendingEligible,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
   const receivedAt=Math.max(report.receivedAt??Date.now(),(previous?.receivedAt??0)+1);
   scope.brokerStocks={rows,decisions:previous?.connectedAt===report.connectedAt&&previous.expiresAt===report.expiresAt?previous.decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt};
   scope.brokerIssue=false;

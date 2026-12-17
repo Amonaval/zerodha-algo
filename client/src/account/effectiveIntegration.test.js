@@ -98,3 +98,26 @@ it('reports undated BSE broker marks separately and withholds incomplete broker 
   expect(partial.complete).toBe(false);
   expect(partial.profit).toBeNull();
 });
+
+it('includes ordinary T1 purchases exactly once, while retaining restriction checks',()=>{
+  const pending={...infy,symbol:'KKCL',quantity:100,t1Quantity:10,averagePrice:402.2625};
+  const rows=report([pending]);expect(rows[0].pendingEligible).toBe(true);
+  const model=effectiveInvestments([],rows);
+  expect(model.zerodha[0].quantity).toBe('110.0000');
+  expect(model.zerodha[0].settlementPending).toBe(10);
+  expect(model.complete.zerodha).toBe(true);
+  expect(effectiveInvestments([],report([{...pending,usedQuantity:1}])).complete.zerodha).toBe(false);
+  const allT1=effectiveInvestments([],report([{...pending,quantity:0,t1Quantity:10}]));
+  expect(allT1.zerodha[0].quantity).toBe('10.0000');
+});
+it('allows explicit same-share cross-exchange confirmation without changing saved records',()=>{
+  const saved={symbol:'ICICIBANK',quantity:'18',avgPrice:'1241.2',source:'manual',revision:1};
+  const rows=report([{...infy,symbol:'ICICIBANK',exchange:'BSE',quantity:18,realisedQuantity:18,averagePrice:1241.2}]);
+  const before=effectiveInvestments([saved],rows);
+  expect(before.overlaps[0].crossExchange).toBe(true);
+  expect(before.complete.combined).toBe(false);
+  const model=effectiveInvestments([saved],rows,{[ownershipReviewKey(saved,rows[0])]:'same'});
+  expect(model.combined).toHaveLength(1);
+  expect(model.combined[0].exchange).toBe('BSE');
+  expect(model.manual[0]).toBe(saved);
+});
