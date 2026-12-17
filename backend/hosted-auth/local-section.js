@@ -107,6 +107,7 @@ function createLocalAccountSection(env=process.env,logger=console){
       start:c=>permitted(c)?select(c).start(c):denied(),
       async complete(c,q){if(!permitted(c))return denied();const service=select(c),result=await service.complete(c,q);if(!permitted(c)){service.endSession(c);return denied();}return result;},
       async holdings(c){if(!permitted(c))return denied();const result=await select(c).holdings(c);if(!permitted(c))return denied();return result;},
+      async activity(c){if(!permitted(c))return denied();const result=await select(c).activity(c);if(!permitted(c))return denied();return result;},
       disconnect:c=>select(c)?.disconnect(c)||denied(),endSession:c=>select(c)?.endSession(c)};
   }
   const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,adminRuntime:getRuntimeControls(),shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});

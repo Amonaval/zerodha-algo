@@ -48,6 +48,7 @@ function mountWorkspaceRoutes(app, authorized, brokerPreview = null, adminPrevie
   if (brokerPreview) {
     post('/broker/start', (repo,body,session) => { exactObject(body,[]); return brokerPreview.start(session); });
     post('/broker/holdings', (repo,body,session) => { exactObject(body,[]); return brokerPreview.holdings(session); });
+    if(typeof brokerPreview.activity==='function')post('/broker/activity',(repo,body,session)=>{exactObject(body,[]);return brokerPreview.activity(session);});
     post('/broker/disconnect', (repo,body,session) => { exactObject(body,[]); return brokerPreview.disconnect(session); });
   }
   post('/holdings/add', async (repo, body) => {

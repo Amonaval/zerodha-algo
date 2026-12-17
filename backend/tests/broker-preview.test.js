@@ -49,3 +49,20 @@ test('Kite protocol candidate only allows login, token exchange, holdings and re
   const bad=createKiteReadOnlyAdapter({apiKey:'fixture_key',apiSecret:'fixture_secret',request:async()=>new Response('private error',{status:403})});
   await assert.rejects(bad.holdings('fixture_access'),/broker_session_rejected/);
 });
+
+test('activity is sanitized and limited to two read-only endpoints',async()=>{
+  const calls=[];
+  const adapter=createKiteReadOnlyAdapter({apiKey:'fixture_key',apiSecret:'fixture_secret',request:async(url,options)=>{
+    const path=new URL(url).pathname;calls.push([options.method,path]);
+    const data=path==='/orders'?[{tradingsymbol:'INFY',quantity:3,filled_quantity:2,order_id:'private',status_message:'private'}]:
+      {net:[{tradingsymbol:'TCS',quantity:-1,pnl:1,private:'hidden'}],day:[{tradingsymbol:'NOT_NET'}]};
+    return new Response(JSON.stringify({status:'success',data}));
+  }});
+  const report=await adapter.activity('fixture_access');
+  assert.deepEqual(calls,[['GET','/orders'],['GET','/portfolio/positions']]);
+  assert.equal(report.orders[0].filledQuantity,2);
+  assert.equal(report.positions[0].quantity,-1);
+  assert.equal(report.positions.length,1);
+  assert.ok(!JSON.stringify(report).includes('private'));
+  for(const name of ['placeOrder','modifyOrder','cancelOrder','exitPosition','bracketOrder','executeStrategy'])assert.equal(adapter[name],undefined);
+});

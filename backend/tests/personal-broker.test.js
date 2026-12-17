@@ -126,3 +126,23 @@ test('changing a member grant hides an existing report even before the next brok
   assert.equal(broker.status(user).available,false);
   await assert.rejects(broker.holdings(user),/approval_required/);
 });
+
+test('activity rejects another login and late results after logout or disconnect',async()=>{
+  const f=fixture(),a=ctx(A),a2=ctx(A,'b');
+  await f.broker.complete(a,f.q(a));
+  f.adapter.activity=async()=>({orders:[{symbol:'INFY'}],positions:[]});
+  assert.deepEqual((await f.broker.activity(a)).orders,[{symbol:'INFY'}]);
+  await assert.rejects(f.broker.activity(a2),/broker_not_connected/);
+  let finish;
+  f.adapter.activity=()=>new Promise(resolve=>{finish=resolve;});
+  const reading=f.broker.activity(a);
+  f.broker.endSession(a);finish({orders:[],positions:[]});
+  await assert.rejects(reading,/broker_not_connected/);
+  await f.broker.complete(a,f.q(a));
+  const pending=f.broker.activity(a);
+  let revoke;f.adapter.revoke=()=>new Promise(resolve=>{revoke=resolve;});
+  const disconnect=f.broker.disconnect(a);
+  finish({orders:[],positions:[]});
+  await assert.rejects(pending,/broker_not_connected/);
+  revoke(true);await disconnect;
+});

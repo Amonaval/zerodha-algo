@@ -8,6 +8,7 @@ const { KiteConnect } = require('kiteconnect');
 const {auditedRequest}=require('../utils/provider-audit');
 const root = path.join(__dirname, '../../data/broker-sessions');
 const pending = new Map();
+const revoking = new Set();
 const MAX_AGE = 10 * 60 * 1000;
 function configurationIssues(env = process.env) {
   const issues = [];
@@ -92,21 +93,43 @@ async function exchange(profile, requestToken, cfg,accept=()=>true) {
   save(profile,{token:s.access_token,userId:s.user_id,expiresAt:expiry(),connectedAt:Date.now()},cfg);
 }
 function status(profile,cfg,accept=()=>true) {
-  const stored = cfg && read(profile,cfg);
+  const stored = cfg && !revoking.has(profile) && read(profile,cfg);
   const s=stored&&accept(stored.userId)?stored:null;
   return s ? {state:'saved',expiresAt:s.expiresAt,connectedAt:s.connectedAt} : {state:'disconnected'};
 }
 async function holdings(profile,cfg,accept=()=>true) {
-  const s = read(profile,cfg); if (!s||!accept(s.userId)) throw new Error('Reconnect Zerodha');
+  const s = read(profile,cfg); if (!s||revoking.has(profile)||!accept(s.userId)) throw new Error('Reconnect Zerodha');
   const rows = await auditedRequest('kite','legacy-holdings',()=>client(cfg,s.token).getHoldings());
   const current=read(profile,cfg);
-  if(!current||current.token!==s.token||current.userId!==s.userId||!accept(s.userId))throw Error('Broker privilege revoked');
+  if(!current||revoking.has(profile)||current.token!==s.token||current.userId!==s.userId||current.connectedAt!==s.connectedAt||!accept(s.userId))throw Error('Broker privilege revoked');
   const {brokerHolding}=require('../broker-preview/kite-readonly');
   return {data:rows.map(brokerHolding),connectedAt:s.connectedAt,expiresAt:s.expiresAt};
 }
-async function disconnect(profile,cfg) {
-  const s = read(profile,cfg);
-  if (s) await auditedRequest('kite','legacy-revoke',()=>client(cfg,s.token).invalidateAccessToken());
-  fs.rmSync(file(profile),{force:true});
+async function activity(profile,cfg,accept=()=>true) {
+  const s=read(profile,cfg);
+  if(!s||revoking.has(profile)||!accept(s.userId))throw Error('Reconnect Zerodha');
+  const {createKiteReadOnlyAdapter}=require('../broker-preview/kite-readonly');
+  let result;
+  try{result=await createKiteReadOnlyAdapter({apiKey:cfg.apiKey,apiSecret:cfg.secret}).activity(s.token);}
+  catch(error){
+    const current=read(profile,cfg);
+    if(error.code==='broker_session_rejected'&&current?.token===s.token&&current.connectedAt===s.connectedAt)
+      fs.rmSync(file(profile),{force:true});
+    throw error;
+  }
+  const current=read(profile,cfg);
+  if(!current||revoking.has(profile)||current.token!==s.token||current.userId!==s.userId||
+    current.connectedAt!==s.connectedAt||!accept(s.userId))throw Error('Broker privilege revoked');
+  return {...result,synthetic:false,connectedAt:s.connectedAt,expiresAt:s.expiresAt};
 }
-module.exports = {configurationIssues,settings,start,consume,exchange,status,holdings,disconnect,seal,unseal,expiry};
+async function disconnect(profile,cfg) {
+  if(revoking.has(profile))throw Error('Disconnect already pending');
+  const s = read(profile,cfg);
+  revoking.add(profile);
+  try{
+    if(s)await auditedRequest('kite','legacy-revoke',()=>client(cfg,s.token).invalidateAccessToken());
+    const current=read(profile,cfg);
+    if(!current||(current.token===s?.token&&current.connectedAt===s?.connectedAt))fs.rmSync(file(profile),{force:true});
+  }finally{revoking.delete(profile);}
+}
+module.exports = {configurationIssues,settings,start,consume,exchange,status,holdings,activity,disconnect,seal,unseal,expiry};

@@ -1,7 +1,7 @@
 'use strict';
 const {auditedRequest}=require('../utils/provider-audit');
-// Protocol adapter candidate, intentionally NOT imported by either startup.
-// No provider approval or real token exchange is assumed. No order methods.
+// Approved connections use this narrow read-only protocol adapter. Orders
+// and net positions remain separate from delivery holdings. No execution.
 const { createHash } = require('node:crypto');
 const { fail } = require('../workspace/contract');
 const VALID_TOKEN = /^[A-Za-z0-9_-]{1,256}$/;
@@ -51,6 +51,13 @@ function createKiteReadOnlyAdapter({ apiKey, apiSecret, request = fetch }) {
       // Do not conflate settled, T1, pledged or used quantities with available shares.
       return result.map(brokerHolding);
     },
+    async activity(token) {
+      requireToken(token);
+      const [orders,positions]=await Promise.all([call('/orders',{token}),call('/portfolio/positions',{token})]);
+      if(!Array.isArray(orders)||orders.length>5000||!Array.isArray(positions?.net)||positions.net.length>5000)
+        throw fail('broker_unavailable',503);
+      return {orders:orders.map(brokerOrder),positions:positions.net.map(brokerPosition)};
+    },
     async revoke(token) {
       const data=await call('/session/token?'+new URLSearchParams({api_key:apiKey,access_token:requireToken(token)}),{method:'DELETE'});
       if (data!==true) throw fail('broker_unavailable',503);
@@ -75,5 +82,20 @@ function brokerHolding(row){
     discrepancy:typeof row?.discrepancy==='boolean'?row.discrepancy:null,
     product:row?.product==='CNC'?'CNC':null,
   };
+}
+// Only bounded display fields; no raw response, user ID, execution ID or messages.
+const text=(v,max=40)=>typeof v==='string'&&v.length>0&&v.length<=max&&/^[A-Za-z0-9& .:_-]+$/.test(v)?v:null;
+const number=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+const integer=v=>Number.isSafeInteger(v)?v:null;
+function brokerOrder(row){
+  return {exchange:text(row?.exchange,12),symbol:text(row?.tradingsymbol),
+    side:['BUY','SELL'].includes(row?.transaction_type)?row.transaction_type:null,
+    product:text(row?.product,12),status:text(row?.status),
+    quantity:integer(row?.quantity),filledQuantity:integer(row?.filled_quantity),
+    price:number(row?.price),averagePrice:number(row?.average_price),timestamp:text(row?.order_timestamp,32)};
+}
+function brokerPosition(row){
+  return {exchange:text(row?.exchange,12),symbol:text(row?.tradingsymbol),product:text(row?.product,12),
+    quantity:integer(row?.quantity),averagePrice:number(row?.average_price),lastPrice:number(row?.last_price),pnl:number(row?.pnl)};
 }
 module.exports={createKiteReadOnlyAdapter,brokerHolding};

@@ -24,6 +24,22 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
     return Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate()+1,0,30);
   }
   async function discard(token){try{await adapter.revoke(token);}catch{/* no token or raw error returned */}}
+  async function readBound(c,kind){
+      check(c);prune();
+      if(!owned(c)||slot.phase!=='connected')throw fail('broker_not_connected',409);
+      const active=slot;
+      let rows;
+      try{rows=await adapter[kind](active.token);}
+      catch(error){
+        if(error.code==='broker_session_rejected'){
+          if(slot===active)slot=null;
+          throw fail('broker_not_connected',409);
+        }
+        throw error;
+      }
+      if(slot!==active||active.phase!=='connected'||!valid(c)||active.expires<=now())throw fail('broker_not_connected',409);
+      return {...(kind==='holdings'?{holdings:rows}:rows),synthetic:false,connectedAt:active.connectedAt,expiresAt:active.expires};
+  }
   return Object.freeze({
     status,
     start(c){
@@ -57,22 +73,8 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
         return status(c);
       }catch(error){if(slot===intent)slot=null;throw error;}
     },
-    async holdings(c){
-      check(c);prune();
-      if(!owned(c)||slot.phase!=='connected')throw fail('broker_not_connected',409);
-      const active=slot;
-      let rows;
-      try{rows=await adapter.holdings(active.token);}
-      catch(error){
-        if(error.code==='broker_session_rejected'){
-          if(slot===active)slot=null;
-          throw fail('broker_not_connected',409);
-        }
-        throw error;
-      }
-      if(slot!==active||active.phase!=='connected'||!valid(c)||active.expires<=now())throw fail('broker_not_connected',409);
-      return {synthetic:false,holdings:rows,connectedAt:active.connectedAt,expiresAt:active.expires};
-    },
+    holdings:c=>readBound(c,'holdings'),
+    activity:c=>readBound(c,'activity'),
     async disconnect(c){
       check(c);prune();
       if(!owned(c))return status(c);
@@ -135,6 +137,7 @@ function createConsentBroker({adapter,now=Date.now,maxAccounts=256,expectedBroke
     status,start:c=>requireAccount(c,true).start(c),
     async complete(c,q){const service=requireAccount(c);if(!service)throw fail('broker_callback_invalid_intent',400);return wrap(await service.complete(c,q));},
     async holdings(c){const service=requireAccount(c);if(!service)throw fail('broker_not_connected',409);const check=()=>!expectedBrokerUser||expectedBrokerUser(c.subject)===bySubject.get(c.subject);if(!check())throw fail('broker_approval_required',403);const result=await service.holdings(c);if(!check())throw fail('broker_approval_required',403);return result;},
+    async activity(c){const service=requireAccount(c);if(!service)throw fail('broker_not_connected',409);const check=()=>!expectedBrokerUser||expectedBrokerUser(c.subject)===bySubject.get(c.subject);if(!check())throw fail('broker_approval_required',403);const result=await service.activity(c);if(!check())throw fail('broker_approval_required',403);return result;},
     async disconnect(c){const service=requireAccount(c,false,false);return service?wrap(await service.disconnect(c)):wrap({available:false,synthetic:false,state:'disconnected'});},
     endSession(c){if(c)accounts.get(c.subject)?.endSession(c);}
   });
