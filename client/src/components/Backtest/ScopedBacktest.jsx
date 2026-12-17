@@ -22,8 +22,8 @@ export default function ScopedBacktest(){
   }
   const visible=result&&draft?.revision===result.revision?result.data:null;
   return <Box>
-    <PageHeader title="Backtesting" description="Run a deterministic, local simulation using your saved strategy draft and supplied daily candles."/>
-    <Alert severity="info" sx={{mb:2}}>Research simulation only. No provider data is fetched and no records or orders are created. Only single-instrument long price conditions are supported; other indicators, portfolio backtests and out-of-sample analysis are not yet available for this identity.</Alert>
+    <PageHeader title="Backtesting" description="Test a saved strategy using your own daily price history."/>
+    <Typography variant="body2" color="text.secondary" sx={{mb:2}}>Local research simulation · Single-stock long price conditions only · No real orders or provider requests.</Typography>
     {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>{query.error?.message==='rules_storage_not_configured'?'Saved-strategy storage has not been installed for this account. Ask the administrator to complete rules-storage setup.':'Could not load strategy drafts. Retry to continue.'}</Alert>:!query.data?<Typography>Loading strategy drafts…</Typography>:<Paper variant="outlined" sx={{p:2,mb:2}}>
       <Stack component="form" spacing={2} onSubmit={run}>
         <TextField select label="Backtest strategy draft" value={draft?form.id:''} onChange={event=>set('id',event.target.value)}>
@@ -32,13 +32,13 @@ export default function ScopedBacktest(){
         {!drafts.length&&<Typography>No saved strategy drafts. Create one in Strategy builder first.</Typography>}
         {draft&&<Typography variant="body2">{draft.condition} {draft.threshold} · Quantity {draft.quantity} · Stop {draft.stopLoss}% · Target {draft.takeProfit}%</Typography>}
         {draft&&!supported&&<Alert severity="warning">This condition requires indicator data and is not supported by the local simulation.</Alert>}
-        <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}>
+        <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',md:'repeat(3,minmax(0,1fr))'},gap:2}}>
           {Object.entries({capital:'Starting capital (₹)',slippageBps:'Slippage (basis points per side)',fee:'Fee per fill (₹)'}).map(([key,label])=><TextField key={key} size="small" label={label} value={form[key]} onChange={event=>set(key,event.target.value)}/>)}
-        </Stack>
+        </Box>
         <Typography variant="body2">Paste daily OHLCV CSV for the selected instrument, using data you are permitted to use. Header: date,open,high,low,close,volume. Dates must be ascending (YYYY-MM-DD). The file stays in this page; its provenance and corporate-action adjustments are not independently verified.</Typography>
         <TextField label="Daily OHLCV CSV" multiline minRows={5} maxRows={12} value={form.csv} onChange={event=>set('csv',event.target.value)} slotProps={{htmlInput:{maxLength:250000}}}/>
-        <Typography variant="caption" color="text.secondary">Signals use completed closes and fill at the next open; adverse stop wins if both levels are touched; gaps use conservative fills. No final-bar entry. Fixed whole-share quantity, supplied fees and slippage, daily close drawdown; taxes, liquidity, dividends and intraday path are not modeled.</Typography>
-        <Button type="submit" variant="contained" disabled={!supported||!form.csv||query.isFetching}>Run local backtest</Button>
+        <Box component="details"><Typography component="summary" sx={{cursor:'pointer',fontWeight:600}}>Simulation assumptions</Typography><Typography variant="body2" color="text.secondary">Signals use completed closes and fill at the next open; adverse stop wins if both levels are touched; gaps use conservative fills. No final-bar entry. Fixed whole-share quantity, supplied fees and slippage, daily close drawdown; taxes, liquidity, dividends and intraday path are not modeled.</Typography></Box>
+        <Button type="submit" variant="contained" sx={{alignSelf:'flex-start'}} disabled={!supported||!form.csv||query.isFetching}>Run local backtest</Button>
         {error&&<Alert severity="warning">{error}</Alert>}
       </Stack>
     </Paper>}

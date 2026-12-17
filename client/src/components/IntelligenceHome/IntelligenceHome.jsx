@@ -644,7 +644,7 @@ export default function IntelligenceHome(){
   return <Box>
     <Box sx={{display:'flex',justifyContent:'flex-end',gap:1,mb:1}}>
       {snapshot&&<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>Refresh holdings</Button>}
-      <Button variant="outlined" size="small" startIcon={<Refresh/>} disabled={query.isFetching||busy} onClick={()=>{setError(null);void query.refetch();}}>Refresh market</Button>
+      <Button variant="outlined" size="small" startIcon={<Refresh/>} disabled={query.isFetching||busy||brokerPending} onClick={()=>{setError(null);void query.refetch();}}>Refresh market</Button>
     </Box>
     {(error||query.isError)&&<Alert severity="warning" sx={{mb:2}}>{error||'Could not load the saved research universe. Refresh to retry.'}</Alert>}
     {snapshot&&!complete&&<Alert severity="warning" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>{ownership?.combined.length??0} represented holdings. {ownership?.unresolved.length>0?`${ownership.unresolved.length} broker rows need review; complete totals unavailable.`:'Includes reviewed Zerodha holdings.'} <Button size="small" component={Link} to="/portfolio">View portfolio</Button></Alert>}

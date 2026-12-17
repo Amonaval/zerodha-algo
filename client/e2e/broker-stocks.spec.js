@@ -77,9 +77,11 @@ for(const verified of [true,false]){
       await expect(cms).toContainText('Zerodha last price');
       expect(requests).toEqual([]);
     }
+    const beforeNavigation=requests.length;
     await nav('Today');
     await nav('My Stocks');
     await expect(page.getByText(/Zerodha · NSE · Qty 3/)).toBeVisible();
+    if(verified){await expect(cms).toContainText('408.75');expect(requests.length).toBe(beforeNavigation);}
     active=false;
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await expect(page.getByText(/connection or refresh could not be confirmed/)).toBeVisible();

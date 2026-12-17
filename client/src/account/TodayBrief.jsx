@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useState } from 'react';
+import { useMemo,useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
 import {summarizePortfolio,summarizeValuation,rupees,percentChange} from './portfolioCostMath.js';
 import { buildToday } from './todayBriefModel.js';
@@ -8,6 +8,7 @@ import BriefReview from './BriefReview.jsx';
 import MarketPulse from './MarketPulse.jsx';
 import Attention from './Attention.jsx';
 import CompanyEvents from './CompanyEvents.jsx';
+import {MetricCard} from '../design-system/components';
 
 const filters=[['all','All stocks'],['owned','Holdings only'],['untracked','Not followed'],['watch','Watchlist only']];
 const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:'Saved holding (source unknown)',broker:'Reviewed Zerodha',combined:'Manual and Zerodha',watchlist:'Saved watchlist'};
@@ -19,11 +20,11 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
   const [expanded,setExpanded]=useState(false);
   const [showDetails,setShowDetails]=useState(false);
   const [quickSymbol,setQuickSymbol]=useState('');
-  const brief=buildToday(holdings,watchlist,{effective,complete});
-  const pulse=buildPulse(holdings,brief,market,{complete});
+  const brief=useMemo(()=>buildToday(holdings,watchlist,{effective,complete}),[holdings,watchlist,effective,complete]);
+  const pulse=useMemo(()=>buildPulse(holdings,brief,market,{complete}),[holdings,brief,market,complete]);
   const rows=brief.available?brief.rows.filter(row=>matches(row,filter)):[];
   const shown=expanded?rows:rows.slice(0,6);
-  const briefKey=JSON.stringify([holdings,watchlist,market]);
+  const briefKey=useMemo(()=>JSON.stringify([holdings,watchlist,market]),[holdings,watchlist,market]);
   const loaded=Number.isFinite(receivedAt)?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(receivedAt):null;
   if(embedded)return <Box component="section" aria-labelledby="account-today-heading"><Stack spacing={2.5}>
     <Box><Typography id="account-today-heading" component="h1" sx={{fontSize:{xs:26,md:32},fontWeight:750,lineHeight:1.2}}>Today</Typography>
@@ -88,11 +89,6 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
 
 const panel={p:{xs:2,md:2.5},borderRadius:2,minWidth:0};
 const metricNumber={fontSize:{xs:24,md:30},fontWeight:750,fontVariantNumeric:'tabular-nums',lineHeight:1.25,overflowWrap:'anywhere'};
-function Metric({label,value,detail,color='text.primary'}){
-  return <Paper variant="outlined" sx={panel}><Typography variant="body2" color="text.secondary" fontWeight={600}>{label}</Typography>
-    <Typography sx={{...metricNumber,color,mt:1}}>{value}</Typography>
-    <Typography variant="body2" color="text.secondary" sx={{mt:.75}}>{detail}</Typography></Paper>;
-}
 function CompactOverview({holdings,watchlist,market,brief,pulse,complete,brokerValuation}){
   if(!brief.available)return <Alert severity="warning">Saved records need review.</Alert>;
   const cost=summarizePortfolio(holdings,watchlist),valuation=summarizeValuation(holdings,watchlist,market);
@@ -111,10 +107,10 @@ function CompactOverview({holdings,watchlist,market,brief,pulse,complete,brokerV
   return <>
     <Stack direction="row" alignItems="center" justifyContent="space-between"><Typography component="h2" sx={{fontSize:19,fontWeight:700}}>My portfolio</Typography><Button component={Link} to="/portfolio" size="small">View portfolio</Button></Stack>
     <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(2,minmax(0,1fr))',xl:'repeat(4,minmax(0,1fr))'},gap:1.5}}>
-      <Metric label={complete?'Invested amount':'Known invested amount'} value={cost.available&&holdings.length?rupees(cost.total):'—'} detail={brief.holdingCount+' represented investments'}/>
-      <Metric label={full?'Portfolio value':'Priced investments'} value={knownValue===null?'—':rupees(knownValue)} detail={valuation.covered+'/'+valuation.total+' holdings at dated closes'+(full?'':' · Partial coverage')}/>
-      <Metric label={full?'Unrealised gain / loss':'Gain / loss · covered holdings'} value={gain===null?'—':signedMoney(gain)} detail={gain===null?'Closing prices unavailable':signedPct(gainPct)+' · '+(full?'All holdings':valuation.covered+'/'+valuation.total+' holdings only')} color={gain===null?'text.primary':gain>=0n?'success.main':'error.main'}/>
-      <Metric label={fullChange===null?'Day movement · covered holdings':'Day movement'} value={change===null?'—':signedMoney(change)} detail={change===null?'No close pairs':signedPct(changePct)+' · '+(fullChange===null?pulse.observedOwnedCovered+'/'+holdings.length+' holdings only':pulse.change===null?'Unadjusted closes':'Comparable closes')} color={change===null?'text.primary':change>=0n?'success.main':'error.main'}/>
+      <MetricCard label={complete?'Invested amount':'Known invested amount'} value={cost.available&&holdings.length?rupees(cost.total):'—'} detail={brief.holdingCount+' represented investments'}/>
+      <MetricCard label={full?'Portfolio value':'Priced investments'} value={knownValue===null?'—':rupees(knownValue)} detail={valuation.covered+'/'+valuation.total+' holdings at dated closes'+(full?'':' · Partial coverage')}/>
+      <MetricCard label={full?'Unrealised gain / loss':'Gain / loss · covered holdings'} value={gain===null?'—':signedMoney(gain)} detail={gain===null?'Closing prices unavailable':signedPct(gainPct)+' · '+(full?'All holdings':valuation.covered+'/'+valuation.total+' holdings only')} color={gain===null?'text.primary':gain>=0n?'success.main':'error.main'}/>
+      <MetricCard label={fullChange===null?'Day movement · covered holdings':'Day movement'} value={change===null?'—':signedMoney(change)} detail={change===null?'No close pairs':signedPct(changePct)+' · '+(fullChange===null?pulse.observedOwnedCovered+'/'+holdings.length+' holdings only':pulse.change===null?'Unadjusted closes':'Comparable closes')} color={change===null?'text.primary':change>=0n?'success.main':'error.main'}/>
     </Box>
     {brokerValuation?.value!==null&&brokerValuation&&<Paper variant="outlined" sx={panel}>
       <Stack direction={{xs:'column',sm:'row'}} gap={1.5} justifyContent="space-between" alignItems={{sm:'center'}}>

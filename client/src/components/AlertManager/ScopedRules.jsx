@@ -35,12 +35,12 @@ export default function ScopedRules({kind}){
     if(await write('save',{rule,revision}))reset();
   }
   return <Box>
-    <PageHeader title={alert?'Alerts':'Strategy builder'} description={alert?'Save personal alert definitions.':'Save personal long-only strategy drafts for research.'}/>
-    <Alert severity="info" sx={{mb:2}}>{alert?'Saved definitions only. No live monitoring, trigger history or notifications are enabled.':'Single-instrument, single-condition drafts only. No execution, orders, backtest integration or generated performance statistics.'}</Alert>
+    <PageHeader title={alert?'Alerts':'Strategy builder'} description={alert?'Save price and volume conditions for review.':'Create and manage strategy drafts for research and local backtesting.'}/>
+    <Typography variant="body2" color="text.secondary" sx={{mb:2}}>{alert?'Saved conditions only — live monitoring and notifications are not enabled.':'Single-stock, single-condition drafts. Price conditions can be tested in Backtesting; no real orders are executed.'}</Typography>
     {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>{query.error?.message==='rules_storage_not_configured'?'Saved-rule storage has not been installed for this account. Ask the administrator to complete the rules-storage setup.':'Could not load your saved rules. Retry; existing records have not been changed.'}</Alert>:!rows?<Typography>Loading saved rules…</Typography>:<Stack spacing={2}>
       <Paper variant="outlined" sx={{p:2}}>
         <Typography variant="h6">{revision?'Edit saved rule':alert?'Create alert definition':'Create strategy draft'}</Typography>
-        <Box component="form" onSubmit={save} sx={{display:'flex',flexWrap:'wrap',gap:1,mt:2}}>
+        <Box component="form" onSubmit={save} sx={{display:'grid',gridTemplateColumns:{xs:'minmax(0,1fr)',sm:'repeat(2,minmax(0,1fr))',lg:'repeat(3,minmax(0,1fr))'},gap:2,mt:2}}>
           <TextField size="small" label={alert?'Alert name':'Strategy name'} required value={form.name} onChange={field('name')} slotProps={{htmlInput:{maxLength:60}}}/>
           <TextField size="small" label="Rule symbol" required value={form.symbol} onChange={field('symbol')} slotProps={{htmlInput:{maxLength:20}}}/>
           <TextField select size="small" label="Exchange" value={form.exchange} onChange={field('exchange')} sx={{minWidth:100}}>{['NSE','BSE'].map(value=><MenuItem key={value} value={value}>{value}</MenuItem>)}</TextField>
@@ -51,8 +51,8 @@ export default function ScopedRules({kind}){
             <TextField size="small" label="Stop loss (%)" required value={form.stopLoss} onChange={field('stopLoss')}/>
             <TextField size="small" label="Take profit (%)" required value={form.takeProfit} onChange={field('takeProfit')}/>
           </>}
-          <Button type="submit" variant="contained" disabled={busy||(!revision&&rows.length>=RULE_CAP)}>{alert?'Save alert definition':'Save strategy draft'}</Button>
-          {revision&&<Button disabled={busy} onClick={reset}>Cancel edit</Button>}
+          <Stack direction="row" gap={1} sx={{gridColumn:'1 / -1',flexWrap:'wrap'}}><Button type="submit" variant="contained" disabled={busy||(!revision&&rows.length>=RULE_CAP)}>{alert?'Save alert definition':'Save strategy draft'}</Button>
+          {revision&&<Button disabled={busy} onClick={reset}>Cancel edit</Button>}</Stack>
         </Box>
         {error&&<Alert severity="error" sx={{mt:2}}>{error}</Alert>}
       </Paper>
