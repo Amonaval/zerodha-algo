@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import axios from 'axios';
 import {accountApi} from '../account/api';
 import {reconcileHoldings} from '../account/reconciliation';
@@ -41,18 +41,34 @@ export function showBrokerStocks(scope,report,{confirmMissing=false}={}){
   const previous=scope.brokerStocks;
   const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice})=>
     ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
-  scope.brokerStocks={rows,decisions:previous?.connectedAt===report.connectedAt&&previous.expiresAt===report.expiresAt?previous.decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt??Date.now()};
+  const receivedAt=Math.max(report.receivedAt??Date.now(),(previous?.receivedAt??0)+1);
+  scope.brokerStocks={rows,decisions:previous?.connectedAt===report.connectedAt&&previous.expiresAt===report.expiresAt?previous.decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt};
   scope.brokerIssue=false;
+}
+
+export function brokerConnectionActive(scope,status,now=Date.now()){
+  return !scope.revoked&&Number.isFinite(status?.connectedAt)&&Number.isFinite(status?.expiresAt)&&status.expiresAt>now&&
+    (scope.mode==='account'?status.available&&status.synthetic===false&&status.state==='connected':
+      ['live','demo'].includes(scope.mode)&&status.enabled&&status.state==='saved');
+}
+
+// An ordinary refresh can replace only the reviewed connection and only
+// when no previously reviewed instrument disappeared. Initial approval and
+// missing instrument confirmation remain explicit in Settings.
+export function replaceReviewedBrokerStocks(scope,previous,report){
+  ensureCurrent(scope);
+  if(!previous||scope.brokerStocks!==previous||previous.expiresAt<=Date.now()||
+    report?.connectedAt!==previous.connectedAt||report?.expiresAt!==previous.expiresAt)
+    throw Error('Broker connection changed; review required');
+  showBrokerStocks(scope,report);
+  return scope.brokerStocks;
 }
 
 export function validateBrokerStocks(scope,status){
   const snapshot=scope.brokerStocks;
   if(!snapshot||scope.revoked||snapshot.expiresAt<=Date.now()||snapshot.connectedAt!==status?.connectedAt||
      snapshot.expiresAt!==status.expiresAt)return null;
-  const active=scope.mode==='account'
-    ?status.available&&status.synthetic===false&&status.state==='connected'
-    :status.enabled&&status.state==='saved';
-  return active?snapshot:null;
+  return brokerConnectionActive(scope,status)?snapshot:null;
 }
 
 export function brokerStockRows(saved,report){
@@ -72,9 +88,14 @@ export function brokerStockRows(saved,report){
 export function useBrokerStocks(scope){
   const [snapshot,setSnapshot]=useState(null);
   const [error,setError]=useState(()=>!!scope.brokerIssue);
+  const [connection,setConnection]=useState(null);
+  const [refreshing,setRefreshing]=useState(false);
+  const refreshRef=useRef(null);
+  const report=scope.brokerStocks;
+  const eligible=['live','demo','account'].includes(scope.mode);
+  useEffect(()=>()=>{refreshRef.current?.abort();},[scope]);
   useEffect(()=>{
-    const report=scope.brokerStocks;
-    if(!report)return;
+    if(!eligible||scope.revoked)return;
     const controller=new AbortController();
     const {signal}=controller;
     let busy=false;
@@ -86,39 +107,70 @@ export function useBrokerStocks(scope){
       controller.abort();
     }
     async function check(){
-      if(busy||signal.aborted||scope.brokerStocks!==report)return;
+      if(busy||signal.aborted||scope.revoked||scope.brokerStocks!==report)return;
       busy=true;
       try{
         const status=scope.mode==='account'?await accountApi.brokerStatus(scope.subject,signal):
           (await axios.get('/api/broker/status',{signal,timeout:8000})).data;
-        if(signal.aborted||scope.brokerStocks!==report)return;
+        if(signal.aborted||scope.revoked||scope.brokerStocks!==report)return;
+        setConnection(status);
+        if(!report)return;
         if(validateBrokerStocks(scope,status)){
           scope.brokerIssue=!!report.staleReason;
           setSnapshot(report);
           setError(scope.brokerIssue);
         }else discard();
       }catch{
-        // A transport failure is not evidence that shares vanished. Retain
-        // private memory for revalidation, but do not expose it without status.
-        if(!signal.aborted&&scope.brokerStocks===report){
-          scope.brokerIssue=true;
-          setSnapshot(null);
-          setError(true);
+        if(!signal.aborted&&!scope.revoked&&scope.brokerStocks===report){
+          setConnection(null);
+          if(report){
+            // Keep private memory for revalidation, but don't expose it.
+            scope.brokerIssue=true;
+            setSnapshot(null);
+            setError(true);
+          }
         }
-      }
-      finally{busy=false;}
+      }finally{busy=false;}
     }
     void check();
-    const expiry=setTimeout(discard,Math.max(0,report.expiresAt-Date.now()));
+    const expiry=report?setTimeout(discard,Math.max(0,report.expiresAt-Date.now())):null;
     const interval=setInterval(check,30000);
     window.addEventListener('focus',check);
     return ()=>{
       controller.abort();
-      clearTimeout(expiry);
+      if(expiry!==null)clearTimeout(expiry);
       clearInterval(interval);
       window.removeEventListener('focus',check);
     };
-  },[scope]);
-  const validated=scope.revoked?null:scope.brokerStocks===snapshot?snapshot:null;
-  return {snapshot:validated,error,pending:!!scope.brokerStocks&&!validated&&!error};
+  },[scope,report,eligible]);
+  const validated=scope.revoked?null:report===snapshot?snapshot:null;
+  async function refresh(){
+    if(!validated||refreshRef.current||scope.revoked||validated.expiresAt<=Date.now())return;
+    const controller=new AbortController();
+    refreshRef.current=controller;
+    const {signal}=controller;
+    markBrokerRefresh(scope);
+    setError(true);
+    setRefreshing(true);
+    try{
+      let result;
+      if(scope.mode==='account')result=await accountApi.brokerHoldings(scope.subject,signal);
+      else{
+        const response=(await axios.get('/api/broker/holdings',{signal,timeout:15000})).data;
+        if(response.success!==true)throw Error('Broker holdings unavailable');
+        result={synthetic:false,holdings:response.data,connectedAt:response.connectedAt,expiresAt:response.expiresAt};
+      }
+      ensureCurrent(scope,signal);
+      const next=replaceReviewedBrokerStocks(scope,validated,{...result,receivedAt:Date.now()});
+      setSnapshot(next);
+      setError(false);
+    }catch{
+      if(!signal.aborted&&!scope.revoked)setError(true);
+    }finally{
+      if(refreshRef.current===controller)refreshRef.current=null;
+      if(!signal.aborted&&!scope.revoked)setRefreshing(false);
+    }
+  }
+  return {snapshot:validated,error,pending:!!report&&!validated&&!error,refresh,refreshing,
+    reviewRequired:!report&&brokerConnectionActive(scope,connection)};
 }

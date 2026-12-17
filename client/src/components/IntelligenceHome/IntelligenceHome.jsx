@@ -25,7 +25,7 @@ import ExpandLess from '@mui/icons-material/ExpandLess';
 import ChangeHistory from '@mui/icons-material/ChangeHistory';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
-import { useNavigate } from 'react-router';
+import { Link,useNavigate } from 'react-router';
 
 import { usePrivateScope } from '../../services/PrivateQueryProvider';
 import { confirmPrivateWrite, invalidatePrivateFeatures } from '../../services/privateQuery';
@@ -624,7 +624,7 @@ function WhatChangedCard({model,load}) {
 // Reuse the existing briefing within the original route, scoped to the active identity.
 export default function IntelligenceHome(){
   const scope=usePrivateScope();
-  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market}=useInvestmentResearch(scope);
+  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
   const complete=ownership?.complete.combined===true&&brokerConfirmed;
   const model=ownership?{...data,...scopedResearchModel({holdings:ownership.combined,watchlist:data.watchlist,market},
     {effective:!!snapshot,complete})}:null;
@@ -646,9 +646,10 @@ export default function IntelligenceHome(){
       <Button variant="outlined" size="small" startIcon={<Refresh/>} disabled={query.isFetching||busy} onClick={()=>{setError(null);void query.refetch();}}>Refresh</Button>
     </Box>
     {(error||query.isError)&&<Alert severity="warning" sx={{mb:2}}>{error||'Could not load the saved research universe. Refresh to retry.'}</Alert>}
-    {snapshot&&<Alert severity={complete?'info':'warning'} sx={{mb:2}}>Combined investments include reviewed Zerodha holdings in this tab. {ownership?.unresolved.length>0?`${ownership.unresolved.length} broker rows require ownership review in Portfolio Intelligence; full totals are withheld.`:''} Broker values are not saved or exported.</Alert>}
+    {snapshot&&<Alert severity={complete?'info':'warning'} sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>Combined investments include reviewed Zerodha holdings in this tab. {ownership?.unresolved.length>0?`${ownership.unresolved.length} broker rows require ownership review in Portfolio Intelligence; full totals are withheld.`:''} Broker values are not saved or exported.</Alert>}
+    {reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once in this tab to include them in Today and your portfolio.</Alert>}
     {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld.</Alert>}
-    {brokerError&&<Alert severity="warning" sx={{mb:2}}>Zerodha refresh or connection review is incomplete. Last reviewed rows are not a confirmed current portfolio; combined totals are withheld. Review the connection in Settings.</Alert>}
+    {brokerError&&<Alert severity="warning" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha refresh or connection review is incomplete. Last reviewed rows are not a confirmed current portfolio; combined totals are withheld. Review the connection in Settings.</Alert>}
     {model?<TodayBrief embedded holdings={model.holdings} watchlist={model.watchlist} market={model.market} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
     {model&&<MarketDetail model={model} refresh={query.refetch} />}
     <AdvancedTools />

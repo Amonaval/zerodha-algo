@@ -1,5 +1,5 @@
 import {createPrivateScope,clearPrivateScope} from './privateQuery';
-import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from './brokerStocks';
+import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks,replaceReviewedBrokerStocks,brokerConnectionActive} from './brokerStocks';
 const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
 const report={holdings:[stock],connectedAt:1,expiresAt:Date.now()+60000,synthetic:false};
 test('broker review is private, repeatable and bound to the current connection',()=>{
@@ -64,4 +64,21 @@ test('failed and incomplete refreshes do not silently replace reviewed ownership
   expect(scope.brokerStocks.rows[0].symbol).toBe('TCS');
   forgetBrokerStocks(scope);
   expect(scope.brokerStocks).toBeUndefined();
+});
+
+test('refresh is scoped to a previously reviewed connection and must not accept missing rows',()=>{
+  const scope=createPrivateScope('a','account');
+  showBrokerStocks(scope,report);
+  const old=scope.brokerStocks;
+  const status={...report,available:true,state:'connected'};
+  expect(brokerConnectionActive(scope,status)).toBe(true);
+  expect(brokerConnectionActive(scope,{...status,synthetic:true})).toBe(false);
+  expect(()=>replaceReviewedBrokerStocks(scope,old,{...report,connectedAt:2})).toThrow();
+  expect(()=>replaceReviewedBrokerStocks(scope,old,{...report,holdings:[]})).toThrow();
+  const next=replaceReviewedBrokerStocks(scope,old,{...report,holdings:[{...stock,quantity:5}]});
+  expect(next.rows[0].quantity).toBe(5);
+  expect(next.receivedAt).toBeGreaterThan(old.receivedAt);
+  expect(()=>replaceReviewedBrokerStocks(scope,old,report)).toThrow();
+  clearPrivateScope(scope);
+  expect(()=>replaceReviewedBrokerStocks(scope,next,report)).toThrow();
 });

@@ -128,7 +128,7 @@ function Row({ item, onRemove, busy }) {
 
 export default function MyStocks() {
   const scope = usePrivateScope();
-  const {query:research,ownership,snapshot,brokerError,brokerPending,brokerConfirmed}=useInvestmentResearch(scope);
+  const {query:research,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
@@ -191,12 +191,13 @@ export default function MyStocks() {
     <Box>
       <PageHeader title="My Stocks" description={`Owned stocks appear automatically. Unfollowing keeps your holdings.${data ? ` ${data.symbols.length} of ${data.cap} follows used.` : ''}`} />
 
-      {snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>
+      {snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
         Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Eligible reviewed holdings are represented in Today and Portfolio Intelligence. Saved manual holdings remain separate.
       </Alert>}
+      {reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once to include them in your research.</Alert>}
       {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking reviewed Zerodha holdings.</Alert>}
-      {brokerError&&<Alert severity="warning">Zerodha refresh or connection review is incomplete. Last reviewed rows may be shown only for a revalidated connection. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
+      {brokerError&&<Alert severity="warning" action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha refresh or connection review is incomplete. Last reviewed rows may be shown only for a revalidated connection. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
       <Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
         {Object.entries({all:'All',owned:'Owned',zerodha:'Zerodha',manual:'Manual',watchlist:'Watchlist'}).map(([id,label])=>
           <Button key={id} size="small" variant={filter===id?'contained':'outlined'} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</Button>)}
