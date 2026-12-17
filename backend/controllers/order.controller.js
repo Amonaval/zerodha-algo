@@ -13,6 +13,7 @@ exports.placeOrder = async (req, res) => {
     const orderParams = req.body;
     
     const result = await orderService.placeOrder(orderParams);
+    if(result.code==='live_execution_disabled')return res.status(403).json({success:false,error:result.message});
     
     res.status(201).json({
       success: true,
@@ -42,6 +43,7 @@ exports.modifyOrder = async (req, res) => {
       data: result
     });
   } catch (error) {
+    if(error.code==='live_execution_disabled')return res.status(403).json({success:false,error:error.message});
     logger.error('Error in modifyOrder:', error);
     res.status(500).json({
       success: false,
@@ -65,6 +67,7 @@ exports.cancelOrder = async (req, res) => {
       data: result
     });
   } catch (error) {
+    if(error.code==='live_execution_disabled')return res.status(403).json({success:false,error:error.message});
     logger.error('Error in cancelOrder:', error);
     res.status(500).json({
       success: false,
@@ -269,6 +272,7 @@ exports.exitPosition = async (req, res) => {
       quantity,
       transactionType
     );
+    if(result.code==='live_execution_disabled')return res.status(403).json({success:false,error:result.message});
     
     res.json({
       success: true,

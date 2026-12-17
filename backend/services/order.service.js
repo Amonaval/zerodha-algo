@@ -8,6 +8,9 @@ const paperTradingService = require('./paper-trading.service');
 const telegramService = require('./telegram.service');
 const profileService = require('./profile.service');
 
+const liveDisabled=()=>({success:false,code:'live_execution_disabled',message:'Real order execution is disabled. Use paper trading.'});
+const unsupportedMutation=()=>Object.assign(Error('Order modification, cancellation and bracket execution are unavailable in this read-only application.'),{code:'live_execution_disabled',status:403});
+
 class OrderService {
   constructor() {
     this.rateLimiter = new RateLimiter(10, 1000);
@@ -21,9 +24,13 @@ class OrderService {
    * Place an order
    */
   async placeOrder(orderParams, strategyId = null, signalData = null, profileName = null) {
+    let trade;
+    const demo=this.demoMode;
     try {
-      // Never place live orders from the new read-only profile connection.
-      if (!this.demoMode && process.env.ENABLE_LEGACY_BROKER !== 'true') return {success:false,message:'Live orders disabled'};
+      // The application is read-only, even when legacy access and automation
+      // flags are both enabled. A captured demo choice cannot turn into Kite
+      // execution if the data mode changes while an async write is pending.
+      if(!demo&&(!profileName||process.env.ENABLE_LEGACY_BROKER!=='true'))return liveDisabled();
       // Validate order parameters
       validateOrderParams(orderParams);
       
@@ -38,7 +45,8 @@ class OrderService {
       }
       
       // Check if paper trading is enabled for this profile
-      const isPaperTrading = profileConfig?.trading?.paperTrading || false;
+      const isPaperTrading = profileConfig?.trading?.paperTrading === true;
+      if(!demo&&!isPaperTrading)return liveDisabled();
       
       // Check if auto-trading is enabled
       if (process.env.ENABLE_AUTO_TRADING !== 'true') {
@@ -58,7 +66,6 @@ class OrderService {
         };
       }
       
-      let trade;
       const tradeData = {
         userId: 'default',
         profileName,
@@ -86,7 +93,7 @@ class OrderService {
         await trade.save();
       }
       
-      // Place order via Paper Trading, Kite API, or Mock
+      // Place only a simulated paper or mock order
       await this.rateLimiter.throttle();
       
       let response;
@@ -110,10 +117,9 @@ class OrderService {
           order_id: response.orderId,
           status: 'COMPLETE'
         };
-      } else if (this.demoMode) {
-        response = await mockService.placeOrder(orderParams.variety || 'regular', orderParams);
       } else {
-        response = await this.kite.placeOrder(orderParams.variety || 'regular', orderParams);
+        // The non-paper branch was admitted only with captured demo mode.
+        response = await mockService.placeOrder(orderParams.variety || 'regular', orderParams);
       }
       
       // Update trade with order ID
@@ -130,7 +136,7 @@ class OrderService {
       
       this.pendingOrders.set(response.order_id, trade._id);
       
-      logger.info(`${isPaperTrading ? '📝 Paper' : '💰 Real'} Order placed successfully: ${response.order_id}`);
+      logger.info(`${isPaperTrading ? 'Paper' : 'Mock'} order placed successfully: ${response.order_id}`);
       
       // Send Telegram notification if configured
       if (profileConfig?.trading?.notifications?.telegram?.enabled) {
@@ -178,52 +184,15 @@ class OrderService {
   /**
    * Modify an order
    */
-  async modifyOrder(orderId, orderParams) {
-    try {
-      await this.rateLimiter.throttle();
-      
-      const response = await this.kite.modifyOrder(
-        orderParams.variety || 'regular',
-        orderId,
-        orderParams
-      );
-      
-      logger.info(`Order modified: ${orderId}`);
-      
-      return response;
-      
-    } catch (error) {
-      logger.error('Error modifying order:', error);
-      throw error;
-    }
+  async modifyOrder() {
+    throw unsupportedMutation();
   }
 
   /**
    * Cancel an order
    */
-  async cancelOrder(orderId, variety = 'regular') {
-    try {
-      await this.rateLimiter.throttle();
-      
-      const response = await this.kite.cancelOrder(variety, orderId);
-      
-      // Update trade status
-      const trade = await Trade.findOne({ orderId });
-      if (trade) {
-        trade.status = 'CANCELLED';
-        await trade.save();
-      }
-      
-      this.pendingOrders.delete(orderId);
-      
-      logger.info(`Order cancelled: ${orderId}`);
-      
-      return response;
-      
-    } catch (error) {
-      logger.error('Error cancelling order:', error);
-      throw error;
-    }
+  async cancelOrder() {
+    throw unsupportedMutation();
   }
 
   /**
@@ -354,27 +323,8 @@ class OrderService {
   /**
    * Place bracket order (with SL and target)
    */
-  async placeBracketOrder(orderParams) {
-    try {
-      validateOrderParams(orderParams);
-      
-      await this.rateLimiter.throttle();
-      
-      const response = await this.kite.placeOrder('bo', {
-        ...orderParams,
-        squareoff: orderParams.squareoff,
-        stoploss: orderParams.stoploss,
-        trailing_stoploss: orderParams.trailing_stoploss
-      });
-      
-      logger.info(`Bracket order placed: ${response.order_id}`);
-      
-      return response;
-      
-    } catch (error) {
-      logger.error('Error placing bracket order:', error);
-      throw error;
-    }
+  async placeBracketOrder() {
+    throw unsupportedMutation();
   }
 
   /**

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert,Box,Button,MenuItem,Paper,Stack,TextField,Typography } from '@mui/material';
+import { Alert,Box,Button,Paper,Stack,TextField,Typography } from '@mui/material';
 import { usePrivateQuery,usePrivateScope } from '../../services/PrivateQueryProvider';
 import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
 import { readPersonal,writePersonal } from '../../services/scopedPersonal';
@@ -18,9 +18,10 @@ function Editor({profile,scope}){
   return <Box component="form" onSubmit={save}><Stack spacing={1.5}>
     {error&&<Alert severity="error">{error}</Alert>}
     <TextField label="Display name" required value={value.displayName} onChange={set('displayName')} slotProps={{htmlInput:{maxLength:60}}}/>
-    <TextField label="Risk preference" select value={value.riskLevel} onChange={set('riskLevel')}>{['CONSERVATIVE','MODERATE','AGGRESSIVE'].map(risk=><MenuItem key={risk} value={risk}>{risk}</MenuItem>)}</TextField>
-    <TextField label="Planned paper capital (₹)" required value={value.capital} onChange={set('capital')} slotProps={{htmlInput:{inputMode:'decimal'}}}/>
-    <Typography variant="caption" color="text.secondary">A planning preference, not a broker balance or automatic risk control.</Typography>
+    <Box component="details" open={!profile}><Typography component="summary" variant="body2" sx={{cursor:'pointer'}}>Optional planning details</Typography>
+      <TextField sx={{mt:1}} label="Planned paper capital (₹)" required value={value.capital} onChange={set('capital')} slotProps={{htmlInput:{inputMode:'decimal'}}}/>
+      <Typography variant="caption" color="text.secondary" display="block">Required for the existing profile format; not used as a broker balance or automatic risk control. Existing risk preferences are preserved.</Typography>
+    </Box>
     <Button type="submit" variant="contained" disabled={busy||!value.displayName.trim()||!value.capital}>Save profile preferences</Button>
     {profile&&<Typography variant="caption">Saved profile: {profile.displayName}</Typography>}
   </Stack></Box>;
