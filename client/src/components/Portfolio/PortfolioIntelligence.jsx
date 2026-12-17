@@ -148,7 +148,7 @@ export default function PortfolioIntelligence() {
 
   return (
     <Box>
-      <PageHeader title="Portfolio intelligence" description="Review holdings, concentration and research flags." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
+      <PageHeader title="Portfolio intelligence" description="Your investments, performance and allocation." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
       <Box sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}} role="group" aria-label="Investment source">
         {Object.entries({combined:'Combined Portfolio',zerodha:'Zerodha',manual:'Manual'}).map(([id,label])=>
           <Button key={id} variant={view===id?'contained':'outlined'} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</Button>)}

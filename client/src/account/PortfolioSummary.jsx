@@ -11,13 +11,13 @@ export default function PortfolioSummary({holdings,watchlist,market,embedded=fal
   const pulse=buildPulse(holdings,buildToday(holdings,watchlist,{effective:true,complete}),market,{complete});
   const [showAllocations,setShowAllocations]=useState(!embedded);
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
-    <Typography variant="h2">{embedded?'Acquisition-cost overview':'Portfolio intelligence'}</Typography>
+    <Typography component="h2" sx={{fontSize:21,fontWeight:700}}>{embedded?'Investment overview':'Portfolio intelligence'}</Typography>
     <Typography color="text.secondary">{sourceLabel} quantities and acquisition prices. Allocation is by acquisition cost, not current market value.</Typography>
     {!summary.available?<Alert severity="warning">Saved holding values need review before totals can be calculated.</Alert>:<>
       <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:2}}>
-        <Box><Typography color="text.secondary" variant="body2">{complete?'Recorded invested cost':'Known invested cost (partial)'}</Typography><Typography variant="h3" sx={{overflowWrap:'anywhere'}}>{rupees(summary.total)}</Typography></Box>
-        <Box><Typography color="text.secondary" variant="body2">Largest holding by cost</Typography><Typography variant="h3">{percent(complete?summary.largestWeight:null)}</Typography></Box>
-        <Box><Typography color="text.secondary" variant="body2">Top five by cost</Typography><Typography variant="h3">{percent(complete?summary.topFiveWeight:null)}</Typography></Box>
+        <Box><Typography color="text.secondary" variant="body2">{complete?'Recorded invested cost':'Known invested cost (partial)'}</Typography><Typography sx={{fontSize:{xs:24,md:30},fontWeight:750,fontVariantNumeric:'tabular-nums',overflowWrap:'anywhere'}}>{rupees(summary.total)}</Typography></Box>
+        <Box><Typography color="text.secondary" variant="body2">Largest holding by cost</Typography><Typography sx={{fontSize:{xs:24,md:30},fontWeight:750,fontVariantNumeric:'tabular-nums'}}>{percent(complete?summary.largestWeight:null)}</Typography></Box>
+        <Box><Typography color="text.secondary" variant="body2">Top five by cost</Typography><Typography sx={{fontSize:{xs:24,md:30},fontWeight:750,fontVariantNumeric:'tabular-nums'}}>{percent(complete?summary.topFiveWeight:null)}</Typography></Box>
       </Box>
       {summary.rows.length>0&&<>
         <Typography variant="body2">{summary.rows.length} represented holding{summary.rows.length===1?'':'s'}.</Typography>
@@ -33,12 +33,12 @@ export default function PortfolioSummary({holdings,watchlist,market,embedded=fal
       {!summary.rows.length&&<Typography color="text.secondary">Add holdings to see your recorded cost and concentration.</Typography>}
     </>}
     {valuation.available?<Stack spacing={1}>
-      <Typography variant="h3">Value at supplied close</Typography>
+      <Typography sx={{fontSize:{xs:24,md:30},fontWeight:750,fontVariantNumeric:'tabular-nums'}}>Value at supplied close</Typography>
       <Typography variant="caption" color="text.secondary">{market.synthetic?'Synthetic demo · ':''}{market.source} · {market.session} · {valuation.covered}/{valuation.total} holdings priced</Typography>
       {complete&&valuation.value!==null?<Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,minmax(0,1fr))'},gap:2}}>
-        <Box><Typography variant="body2" color="text.secondary">Market value</Typography><Typography variant="h4">{rupees(valuation.value)}</Typography></Box>
-        <Box><Typography variant="body2" color="text.secondary">Gain/loss against acquisition cost</Typography><Typography variant="h4">{signedMoney(valuation.profit)}</Typography><Typography variant="caption">{signedPct(pct(valuation.profit,valuation.coveredCost))}</Typography></Box>
-        <Box><Typography variant="body2" color="text.secondary">Largest market-value weight</Typography><Typography variant="h4">{percent(valuation.largestWeight)}</Typography></Box>
+        <Box><Typography variant="body2" color="text.secondary">Market value</Typography><Typography sx={{fontSize:{xs:23,md:28},fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{rupees(valuation.value)}</Typography></Box>
+        <Box><Typography variant="body2" color="text.secondary">Gain/loss against acquisition cost</Typography><Typography sx={{fontSize:{xs:23,md:28},fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{signedMoney(valuation.profit)}</Typography><Typography variant="caption">{signedPct(pct(valuation.profit,valuation.coveredCost))}</Typography></Box>
+        <Box><Typography variant="body2" color="text.secondary">Largest market-value weight</Typography><Typography sx={{fontSize:{xs:23,md:28},fontWeight:700,fontVariantNumeric:'tabular-nums'}}>{percent(valuation.largestWeight)}</Typography></Box>
       </Box>:<Alert severity="warning">Partial coverage only: supplied value of represented holdings {rupees(valuation.coveredValue)} across {valuation.covered}/{valuation.total} holdings. Total market value, gain/loss and market-weight concentration unavailable.</Alert>}
       {pulse.change!==null?<Typography variant="body2">Daily comparable close movement: {signedMoney(pulse.change)} ({signedPct(pulse.returnPct)})</Typography>:pulse.observedChange!==null?<Typography variant="body2">Daily observed close movement, unadjusted: {signedMoney(pulse.observedChange)} ({signedPct(pulse.observedPct)})</Typography>:<Typography variant="body2" color="text.secondary">Daily portfolio movement unavailable or incomplete.</Typography>}
       <Typography variant="caption" color="text.secondary">Gains are unrealised against acquisition cost. Realised profit and personal returns require reconciled trades, corporate actions, fees, dated valuations and cash flows.</Typography>
