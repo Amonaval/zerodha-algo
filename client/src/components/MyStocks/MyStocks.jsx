@@ -4,9 +4,8 @@ import {
   TableBody, Collapse, CircularProgress,
 } from '@mui/material';
 import {Link} from 'react-router';
-import {brokerStockRows} from '../../services/brokerStocks';
+import {stockSourceRows} from '../../services/brokerStocks';
 import {useInvestmentResearch} from '../../services/useInvestmentResearch';
-import {buildToday} from '../../account/todayBriefModel';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer} from 'recharts';
@@ -132,27 +131,20 @@ function Row({ item, onRemove, onRemoveHolding, busy, watchlistOnly }) {
 
 export default function MyStocks({watchlistOnly=false}) {
   const scope = usePrivateScope();
-  const {query:research,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
+  const {query:research,ownership,snapshot,brokerError,brokerPending,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
   const [filter,setFilter]=useState('all');
-  const brief=data&&ownership&&buildToday(watchlistOnly||filter==='all'?ownership.combined:ownership.manual,data.items,{effective:!!snapshot,complete:ownership.complete.combined&&brokerConfirmed});
-  const manualSymbols=new Map(ownership?.manual.map(row=>[row.symbol,row.symbol])??[]);
-  if(filter==='all')for(const overlap of ownership?.overlaps??[]){
-    if(overlap.crossExchange&&overlap.decision==='same')manualSymbols.set(overlap.row.exchange==='BSE'?'BSE:'+overlap.row.symbol:overlap.row.symbol,overlap.existing.symbol);
-  }
-  const unresolved=new Map(ownership?.unresolved.map(item=>[item.row,item.reason])??[]);
-  const stocks=brief?.available?(watchlistOnly?brief.rows.filter(row=>row.tracked):brokerStockRows(brief.rows.filter(row=>row.owned),snapshot?.rows||[])):null;
+  const stocks=watchlistOnly?(data?stockSourceRows(null,[],data.items,'watchlist'):null):stockSourceRows(ownership,snapshot?.rows??[],[],filter);
   const rows=stocks?.map(row=>{
-    row={...row,manual:manualSymbols.has(row.symbol),manualSymbol:manualSymbols.get(row.symbol),ownershipReason:unresolved.get(row.broker)};
     if(row.pending)return row;
-    if(row.broker&&research.data.market&&research.data.market.synthetic!==false)return {...row,pending:true,status:'practice'};
+    if(row.broker&&research.data?.market&&research.data.market.synthetic!==false)return {...row,pending:true,status:'practice'};
     const item=watchEvidence(research.data,row);
-    if(item.broker&&item.status==='unavailable'&&research.data.researchAccess!=='personal')
+    if(item.broker&&item.status==='unavailable'&&research.data?.researchAccess!=='personal')
       return {...item,status:'noPersonalFeed'};
     return item;
-  }).filter(row=>watchlistOnly||filter==='all'||(filter==='owned'&&row.manual)||(filter==='broker'&&row.broker));
+  });
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -210,7 +202,7 @@ export default function MyStocks({watchlistOnly=false}) {
 
       {!watchlistOnly&&snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
-        Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Eligible reviewed holdings are represented in Today and Portfolio Intelligence. Saved manual holdings remain separate.
+        Session-only snapshot. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'}
       </Alert>}
       {!watchlistOnly&&reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once to include them in your research.</Alert>}
       {!watchlistOnly&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking reviewed Zerodha holdings.</Alert>}
@@ -227,16 +219,16 @@ export default function MyStocks({watchlistOnly=false}) {
           {busy ? <CircularProgress size={20} /> : 'Add'}
         </Button>
       </Box>}
-      {!watchlistOnly&&<Box component="details" open={filter==='owned'?true:undefined} sx={{mb:2}}><Typography component="summary" sx={{cursor:'pointer',fontWeight:600}}>Add or edit manually entered holdings</Typography><HoldingsEditor/></Box>}
+      {!watchlistOnly&&filter!=='broker'&&<Box component="details" open={filter==='owned'?true:undefined} sx={{mb:2}}><Typography component="summary" sx={{cursor:'pointer',fontWeight:600}}>Add or edit manually entered holdings</Typography><HoldingsEditor/></Box>}
 
       {error && <Alert severity="error" action={query.error && <Button size="small" onClick={() => { setError(null); void query.refetch(); }}>Retry</Button>} onClose={writeError ? () => setError(null) : undefined} sx={{ mb: 2 }}>{error}</Alert>}
-      {!rows && !error && !research.isError && (!data || !research.data) && <StatePanel kind="loading" title="Loading your watchlist" />}
+      {!rows && !error && !research.isError && (!data || !research.data) && <StatePanel kind="loading" title={watchlistOnly?'Loading your watchlist':'Loading your investments'} />}
 
       {rows?.length === 0 && (
         <StatePanel title={watchlistOnly?'Your watchlist is empty':'No investments in this view'} detail={watchlistOnly?'Add an NSE symbol to follow.':'Add a manual holding or connect Zerodha in Settings.'} />
       )}
 
-      {(research.isError || brief?.available===false) && <Alert severity="error" action={<Button onClick={()=>{void query.refetch();void research.refetch();}}>Retry</Button>}>Could not load your holdings and follows.</Alert>}
+      {research.isError && <Alert severity="error" action={<Button onClick={()=>{void query.refetch();void research.refetch();}}>Retry</Button>}>Market research could not be loaded. Saved records are unchanged.</Alert>}
       {research.data?.marketStatus==='approval_required' && <Alert severity="info">No approved daily feed is available. You can still manage your holdings and follows.</Alert>}
       {research.data?.marketStatus==='provider_unavailable'&&<Alert severity="warning" action={<Button onClick={()=>research.refetch()}>Retry observations</Button>}>Market observations could not be loaded. Your saved stocks are unchanged.</Alert>}
       {research.data?.market&&<Typography variant="caption">{research.data.market.source} · {research.data.market.session} · {research.data.market.stale?'Historical':'Daily close'}</Typography>}

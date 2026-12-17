@@ -1,5 +1,5 @@
 import {createPrivateScope,clearPrivateScope} from './privateQuery';
-import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks,replaceReviewedBrokerStocks,brokerConnectionActive} from './brokerStocks';
+import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks,replaceReviewedBrokerStocks,brokerConnectionActive,stockSourceRows} from './brokerStocks';
 const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
 const report={holdings:[stock],connectedAt:1,expiresAt:Date.now()+60000,synthetic:false};
 test('broker review is private, repeatable and bound to the current connection',()=>{
@@ -81,4 +81,15 @@ test('refresh is scoped to a previously reviewed connection and must not accept 
   expect(()=>replaceReviewedBrokerStocks(scope,old,report)).toThrow();
   clearPrivateScope(scope);
   expect(()=>replaceReviewedBrokerStocks(scope,next,report)).toThrow();
+});
+
+test('manual, broker and watchlist rows remain independent',()=>{
+  const manual={symbol:'INFY',source:'manual'},broker={...stock,symbol:'TCS',source:'broker'};
+  const ownership={manual:[manual],zerodha:[broker],combined:[manual,broker],overlaps:[],unresolved:[]};
+  const follows=[{symbol:'ITC'},{symbol:'INFY'}];
+  expect(stockSourceRows(ownership,[broker],follows,'owned')).toEqual([{symbol:'INFY',owned:true,source:'manual',manual:true,manualSymbol:'INFY',ownershipReason:undefined}]);
+  expect(stockSourceRows(ownership,[broker],follows,'broker')).toHaveLength(1);
+  expect(stockSourceRows(ownership,[broker],follows,'broker')[0].manual).toBe(false);
+  expect(stockSourceRows(ownership,[broker],follows,'all').map(row=>row.symbol)).toEqual(['INFY','TCS']);
+  expect(stockSourceRows(null,[],follows,'watchlist').map(row=>row.symbol)).toEqual(['ITC','INFY']);
 });

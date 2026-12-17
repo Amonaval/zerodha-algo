@@ -183,7 +183,8 @@ export default function PortfolioIntelligence() {
 
       {summary && (
         <>
-          {/* ── Summary strip ── */}
+          {/* ── Research summary ── */}
+          <Box component="details" sx={{mb:2}}><Typography component="summary" sx={{cursor:'pointer',fontWeight:600,mb:1}}>Research indicators</Typography>
           <Grid container spacing={2} sx={{ mb: 3 }}>
             <Grid size={{ xs: 6, sm: 3, md: 1.5 }}>
               <SummaryCard label="URGENT" value={summary.URGENT} color="error"   icon={<Warning />} />
@@ -207,13 +208,13 @@ export default function PortfolioIntelligence() {
                 </Card>
               </Grid>
             )}
-          </Grid>
+          </Grid></Box>
 
-          {summary.pricedHoldings!==undefined&&<Alert severity={complete&&summary.pricedHoldings===summary.totalHoldings?'info':'warning'} sx={{mb:2}}>Supplied snapshot close {summary.valuationSession||'unavailable'} · {summary.pricedHoldings}/{summary.totalHoldings} represented holdings priced. {!complete||summary.pricedHoldings!==summary.totalHoldings?'Portfolio total and market-weight allocation are unavailable with partial coverage.':'Snapshot marks are not live prices.'}</Alert>}
+          {summary.pricedHoldings!==undefined&&<Typography variant="body2" color="text.secondary" sx={{mb:1}}>{summary.pricedHoldings}/{summary.totalHoldings} holdings at dated closes · {summary.valuationSession||'No closing session'}</Typography>}
           {/* ── Holdings table ── */}
           {holdings.length > 0 ? (
             <Paper sx={{ mb: 3 }}>
-              <Typography variant="h6" sx={{ p: 2, pb: 1 }}>Holdings</Typography>
+              <Typography component="h2" sx={{fontSize:20,fontWeight:700,p:2,pb:1}}>Holdings · {holdings.length}</Typography>
               <TableContainer sx={{ overflowX: "auto", "& table": { minWidth: 640 } }}>
                 <Table size="small">
                   <TableHead>
@@ -224,7 +225,7 @@ export default function PortfolioIntelligence() {
                       <TableCell align="right">Entry ₹</TableCell>
                       <TableCell align="right">Current ₹</TableCell>
                       <TableCell align="right">P&L</TableCell>
-                      <TableCell>Health</TableCell>
+                      <TableCell>Research status</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>

@@ -36,3 +36,12 @@ describe('effective reviewed ownership',()=>{
     expect(effectiveInvestments([],[{...broker,reviewReason:'Settlement pending'}]).complete.zerodha).toBe(false);
   });
 });
+
+it('never replaces the same manual record using two distinct broker instruments',()=>{
+  const rows=[broker,{...broker,exchange:'BSE',isin:'INE467B01029',instrumentToken:456}];
+  const model=effectiveInvestments([manual],rows,{[ownershipReviewKey(manual,rows[0])]:'same',[ownershipReviewKey(manual,rows[1])]:'same'});
+  expect(model.zerodha).toHaveLength(2);
+  expect(model.combined).toEqual([manual]);
+  expect(model.complete.combined).toBe(false);
+  expect(model.unresolved).toHaveLength(2);
+});

@@ -71,6 +71,24 @@ export function validateBrokerStocks(scope,status){
   return brokerConnectionActive(scope,status)?snapshot:null;
 }
 
+// The screen sources are independent. A follow is not an investment, and
+// a broker row is never presented as a manually entered position.
+export function stockSourceRows(ownership,report=[],follows=[],filter='all'){
+  if(filter==='watchlist')return follows.map(row=>({symbol:row.symbol,tracked:true,owned:false}));
+  if(!ownership)return null;
+  const label=row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol;
+  const source=filter==='owned'?ownership.manual:filter==='broker'?ownership.zerodha:ownership.combined;
+  const saved=source.map(row=>({symbol:label(row),owned:true,source:row.source}));
+  const manualSymbols=new Map(ownership.manual.map(row=>[label(row),row.symbol]));
+  if(filter==='all')for(const overlap of ownership.overlaps){
+    if(overlap.crossExchange&&overlap.decision==='same')manualSymbols.set(label(overlap.row),overlap.existing.symbol);
+  }
+  const unresolved=new Map(ownership.unresolved.map(item=>[item.row,item.reason]));
+  const rows=filter==='owned'?saved:brokerStockRows(saved,report);
+  return rows.map(row=>({...row,manual:filter!=='broker'&&manualSymbols.has(row.symbol),
+    manualSymbol:filter==='broker'?undefined:manualSymbols.get(row.symbol),ownershipReason:unresolved.get(row.broker)}));
+}
+
 export function brokerStockRows(saved,report){
   const rows=saved.slice();
   const bySymbol=new Map(rows.map((row,index)=>[row.symbol,index]));

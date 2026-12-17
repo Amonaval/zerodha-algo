@@ -18,6 +18,8 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
     if(row.isin)isinCount.set(row.isin,(isinCount.get(row.isin)||0)+1);
     if(Number.isSafeInteger(row.instrumentToken)&&row.instrumentToken>0)tokenCount.set(row.instrumentToken,(tokenCount.get(row.instrumentToken)||0)+1);
   }
+  const matchManual=(item,row)=>instrumentKey(item)===instrumentKey(row)||item.symbol===row.symbol||(item.isin&&item.isin===row.isin);
+  const manualMatchCounts=new Map(manual.map(item=>[item,rows.filter(row=>matchManual(item,row)).length]));
   for(const row of rows){
     const key=instrumentKey(row);
     const pending=row.pendingEligible===true&&Number.isSafeInteger(row.t1Quantity)&&row.t1Quantity>0&&Number.isSafeInteger(row.quantity)&&row.quantity>=0;
@@ -33,12 +35,11 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
     const holding={symbol:row.symbol,exchange:row.exchange,quantity:decimal(quantity),
       avgPrice:decimal(price),brokerAvgPrice:brokerPrice(row.averagePrice).canonical,isin:row.isin,instrumentToken:row.instrumentToken,source:'broker',...(pending?{settlementPending:row.t1Quantity}:{})};
     zerodha.push(holding);
-    const matches=manual.filter(item=>instrumentKey(item)===key||item.symbol===row.symbol||
-      (item.isin&&item.isin===row.isin));
+    const matches=manual.filter(item=>matchManual(item,row));
     if(!matches.length){combined.push(holding);continue;}
-    if(matches.length!==1||
+    if(matches.length!==1||manualMatchCounts.get(matches[0])!==1||
        (matches[0].isin&&matches[0].isin!==row.isin)){
-      unresolved.push({row,reason:'Possible cross-exchange ownership overlap. Verify instrument identity.',scope:'combined'});
+      unresolved.push({row,reason:'Ambiguous ownership mapping. Review or remove the overlapping saved record.',scope:'combined'});
       continue;
     }
     const existing=matches[0],reviewKey=ownershipReviewKey(existing,row);
