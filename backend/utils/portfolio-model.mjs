@@ -17,14 +17,35 @@ export function allocation(cost,total) {
   const points=round(cost*10000n,total);
   return Number(points)/100;
 }
+// Legacy workspace and daily observations are NSE-only when exchange is absent.
+// An explicitly supplied exchange must never borrow another exchange's price.
+export function instrumentKey(row) {
+  const exchange=row?.exchange??'NSE';
+  return ['NSE','BSE'].includes(exchange)&&typeof row?.symbol==='string'&&/^[A-Z0-9&-]{1,20}$/.test(row.symbol)
+    ?exchange+':'+row.symbol:null;
+}
+function observationIndex(market) {
+  const marks=new Map();
+  if(market?.stale!==false||!Array.isArray(market.stocks))return marks;
+  for(const row of market.stocks){
+    const key=instrumentKey(row);
+    if(!key||marks.has(key))return new Map();
+    marks.set(key,row);
+  }
+  return marks;
+}
+
 export function summarizePortfolio(holdings,watchlist) {
-  const seen=new Set(), tracked=new Set(watchlist.map(row=>row.symbol));
+  const seen=new Set(), isins=new Set(), tracked=new Set(watchlist.map(instrumentKey));
   const rows=[];
   for(const row of holdings){
     const quantity=units(row?.quantity),price=units(row?.avgPrice);
-    if(quantity===null||price===null||typeof row?.symbol!=='string'||!/^[A-Z0-9&-]{1,20}$/.test(row.symbol)||seen.has(row.symbol)) return {available:false};
-    seen.add(row.symbol);
-    rows.push({symbol:row.symbol,cost:quantity*price,tracked:tracked.has(row.symbol),source:row.source});
+    const key=instrumentKey(row);
+    const isin=typeof row?.isin==='string'&&/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(row.isin)?row.isin:null;
+    if(quantity===null||price===null||!key||seen.has(key)||(isin&&isins.has(isin)))return {available:false};
+    seen.add(key);
+    if(isin)isins.add(isin);
+    rows.push({symbol:row.symbol,...(row.exchange==='BSE'?{exchange:row.exchange}:{}),cost:quantity*price,tracked:tracked.has(key),source:row.source});
   }
   rows.sort((a,b)=>a.cost===b.cost?a.symbol.localeCompare(b.symbol):a.cost>b.cost?-1:1);
   const total=rows.reduce((sum,row)=>sum+row.cost,0n);
@@ -38,11 +59,10 @@ export function summarizeValuation(holdings,watchlist,market){
   const cost=summarizePortfolio(holdings,watchlist);
   const empty={available:false,covered:0,total:Array.isArray(holdings)?holdings.length:0,value:null,profit:null,coveredValue:null,coveredCost:null,largestWeight:null};
   if(!cost.available||!market||market.stale!==false||!Array.isArray(market.stocks))return empty;
-  if(new Set(market.stocks.map(row=>row.symbol)).size!==market.stocks.length)return empty;
-  const marks=new Map(market.stocks.map(row=>[row.symbol,units(row.close)]));
+  const marks=observationIndex(market);
   let value=0n,coveredCost=0n,largest=0n,covered=0;
   for(const row of holdings){
-    const mark=marks.get(row.symbol),quantity=units(row.quantity);
+    const mark=units(marks.get(instrumentKey(row))?.close),quantity=units(row.quantity);
     if(mark===null||mark===undefined||quantity===null)continue;
     const amount=quantity*mark;
     value+=amount;coveredCost+=quantity*units(row.avgPrice);covered++;
@@ -183,14 +203,14 @@ function asNumber(value) {
   return value===null?null:Number(value)/1e8;
 }
 export function analyzePortfolio(rows,market) {
-  const marks=new Map((market?.stale===false?market.stocks:[]).map(row=>[row.symbol,row]));
+  const marks=observationIndex(market);
   const valuation=summarizeValuation(rows,[],market);
   const bySector=new Map();
   const counts={URGENT:0,WATCH:0,REVIEW:0,HOLD:0};
-  const holdings=rows.map(({symbol,quantity,avgPrice})=>{
-    const row=marks.get(symbol);
+  const holdings=rows.map(({symbol,quantity,avgPrice,exchange})=>{
+    const row=marks.get(instrumentKey({symbol,exchange}));
     const sector=row?.sector||'Unknown';
-    const base={symbol,sector,qty:Number(quantity),entryPrice:Number(avgPrice)};
+    const base={symbol,...(exchange==='BSE'?{exchange}:{}),sector,qty:Number(quantity),entryPrice:Number(avgPrice)};
     const close=units(row?.close),qty=units(quantity),price=units(avgPrice);
     if(close===null||qty===null||price===null){
       counts.REVIEW++;
@@ -215,11 +235,11 @@ export function analyzePortfolio(rows,market) {
   }).sort((a,b)=>b.allocation-a.allocation);
   const correlations=[];
   for(const [i,a] of holdings.entries())for(const b of holdings.slice(i+1)){
-    const result=alignedReturnCorrelation(marks.get(a.symbol)?.evidence?.returnHistory,marks.get(b.symbol)?.evidence?.returnHistory);
+    const result=alignedReturnCorrelation(marks.get(instrumentKey(a))?.evidence?.returnHistory,marks.get(instrumentKey(b))?.evidence?.returnHistory);
     if(!result||Math.abs(result.r)<0.4)continue;
     const risk=Math.abs(result.r)>=0.7?'HIGH':'MODERATE';
     const note=[a.sector,b.sector].includes('Unknown')?'Sector unknown':a.sector===b.sector?'Same sector · '+a.sector:'Cross-sector';
-    correlations.push({...result,symbolA:a.symbol,symbolB:b.symbol,risk,note});
+    correlations.push({...result,symbolA:a.exchange==='BSE'?'BSE:'+a.symbol:a.symbol,symbolB:b.exchange==='BSE'?'BSE:'+b.symbol:b.symbol,risk,note});
   }
   correlations.sort((a,b)=>Math.abs(b.r)-Math.abs(a.r));
   const risk=holdings.find(h=>h.health==='URGENT')||holdings.find(h=>h.health==='WATCH');
