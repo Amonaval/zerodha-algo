@@ -1,8 +1,6 @@
 import { writeAccountWatchlist } from '../../services/accountWatchlist';
-import { readScopedResearch,scopedResearchModel } from '../../services/scopedResearch';
-import {useQuery} from '@tanstack/react-query';
-import {useBrokerStocks,brokerResearchSymbols} from '../../services/brokerStocks';
-import {effectiveInvestments} from '../../account/effectiveInvestments';
+import {scopedResearchModel} from '../../services/scopedResearch';
+import {useInvestmentResearch} from '../../services/useInvestmentResearch';
 import TodayBrief from '../../account/TodayBrief.jsx';
 import React, { useState } from 'react';
 import {
@@ -30,7 +28,7 @@ import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import { useNavigate } from 'react-router';
 
 import { usePrivateScope } from '../../services/PrivateQueryProvider';
-import {privateReadOptions, confirmPrivateWrite, invalidatePrivateFeatures } from '../../services/privateQuery';
+import { confirmPrivateWrite, invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 
 import { MetricCard, PercentChange, PriceDisplay, StatePanel } from '../../design-system/components';
@@ -626,17 +624,9 @@ function WhatChangedCard({model,load}) {
 // Reuse the existing briefing within the original route, scoped to the active identity.
 export default function IntelligenceHome(){
   const scope=usePrivateScope();
-  const {snapshot,error:brokerError,pending:brokerPending}=useBrokerStocks(scope);
-  const query=useQuery({
-    ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
-      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
-    enabled:scope.mode!=='unknown',
-    ...(snapshot?{gcTime:0}:{}),
-  });
-  const ownership=query.data&&!query.isError?effectiveInvestments(query.data.holdings,snapshot?.rows,snapshot?.decisions):null;
-  const complete=ownership?.complete.combined===true&&!brokerError&&!brokerPending;
-  const market=snapshot&&query.data?.market?.synthetic!==false?null:query.data?.market;
-  const model=ownership?{...query.data,...scopedResearchModel({holdings:ownership.combined,watchlist:query.data.watchlist,market},
+  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market}=useInvestmentResearch(scope);
+  const complete=ownership?.complete.combined===true&&brokerConfirmed;
+  const model=ownership?{...data,...scopedResearchModel({holdings:ownership.combined,watchlist:data.watchlist,market},
     {effective:!!snapshot,complete})}:null;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(null);

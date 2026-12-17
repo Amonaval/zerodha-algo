@@ -13,9 +13,7 @@ export default function ReconciliationPreview({ holdings, workspaceHoldings, syn
   return <Stack spacing={1.5}>
     <Typography variant="h3">Portfolio reconciliation</Typography>
     <Alert severity="info">
-      Read-only comparison with your saved NSE holdings. No import, merge or deletion is performed.
-      Matching quantities and costs do not prove ownership is the same. T1 is shown separately.
-      Broker values use the last reported price, which may be undated. They stay outside portfolio totals.
+      Review against your saved NSE holdings. Nothing is imported, merged or deleted. Matching amounts do not prove ownership is the same; confirm overlaps in Portfolio Intelligence. T1 is shown separately. Reported broker prices may be undated and are not used as dated portfolio closes.
     </Alert>
     {synthetic && <Typography variant="caption">Sample holdings assume NSE and zero T1.</Typography>}
     <Typography variant="body2">{holdings.length} broker rows · {matches} matching without flags · {rows.length-matches} to review</Typography>

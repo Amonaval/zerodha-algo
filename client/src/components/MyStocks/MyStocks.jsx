@@ -4,18 +4,17 @@ import {
   TableBody, Collapse, CircularProgress,
 } from '@mui/material';
 import {Link} from 'react-router';
-import {useQuery} from '@tanstack/react-query';
-import {brokerResearchSymbols,brokerStockRows,useBrokerStocks} from '../../services/brokerStocks';
+import {brokerStockRows} from '../../services/brokerStocks';
+import {useInvestmentResearch} from '../../services/useInvestmentResearch';
 import {buildToday} from '../../account/todayBriefModel';
-import {effectiveInvestments} from '../../account/effectiveInvestments';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer} from 'recharts';
 import {useChartPalette} from '../../design-system/charts';
-import {readScopedResearch,watchEvidence} from '../../services/scopedResearch';
+import {watchEvidence} from '../../services/scopedResearch';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
 import { readAccountWatchlist,writeAccountWatchlist } from '../../services/accountWatchlist';
-import { confirmPrivateWrite,invalidatePrivateFeatures,privateReadOptions } from '../../services/privateQuery';
+import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
@@ -129,18 +128,11 @@ function Row({ item, onRemove, busy }) {
 
 export default function MyStocks() {
   const scope = usePrivateScope();
-  const {snapshot, error:brokerError}=useBrokerStocks(scope);
-  const research=useQuery({
-    ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
-      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
-    enabled:scope.mode!=='unknown',
-    ...(snapshot?{gcTime:0}:{}),
-  });
+  const {query:research,ownership,snapshot,brokerError,brokerPending,brokerConfirmed}=useInvestmentResearch(scope);
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
-  const ownership=data&&research.data&&!research.isError?effectiveInvestments(research.data.holdings,snapshot?.rows,snapshot?.decisions):null;
-  const brief=ownership&&buildToday(ownership.combined,data.items,{effective:!!snapshot,complete:ownership.complete.combined});
+  const brief=data&&ownership&&buildToday(ownership.combined,data.items,{effective:!!snapshot,complete:ownership.complete.combined&&brokerConfirmed});
   const manualSymbols=new Set(ownership?.manual.map(row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol)??[]);
   const unresolved=new Map(ownership?.unresolved.map(item=>[item.row,item.reason])??[]);
   const stocks=brief?.available ? brokerStockRows(brief.rows,snapshot?.rows||[]) : null;
@@ -203,6 +195,7 @@ export default function MyStocks() {
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
         Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Eligible reviewed holdings are represented in Today and Portfolio Intelligence. Saved manual holdings remain separate.
       </Alert>}
+      {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking reviewed Zerodha holdings.</Alert>}
       {brokerError&&<Alert severity="warning">Zerodha refresh or connection review is incomplete. Last reviewed rows may be shown only for a revalidated connection. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
       <Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
         {Object.entries({all:'All',owned:'Owned',zerodha:'Zerodha',manual:'Manual',watchlist:'Watchlist'}).map(([id,label])=>

@@ -15,14 +15,10 @@ import Visibility from '@mui/icons-material/Visibility';
 import AccountBalance from '@mui/icons-material/AccountBalance';
 import Hub from '@mui/icons-material/Hub';
 import {analyzePortfolio,instrumentKey} from '../../account/portfolioCostMath';
-import {effectiveInvestments} from '../../account/effectiveInvestments';
-import {brokerResearchSymbols,useBrokerStocks} from '../../services/brokerStocks';
-import {useQuery} from '@tanstack/react-query';
-import {privateReadOptions} from '../../services/privateQuery';
+import {useInvestmentResearch} from '../../services/useInvestmentResearch';
 import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } from '../../design-system/components';
 import HoldingsEditor from './HoldingsEditor';
 import VirtualPortfolios from './VirtualPortfolios';
-import { readScopedResearch } from '../../services/scopedResearch';
 import PortfolioSummary from '../../account/PortfolioSummary.jsx';
 import { usePrivateScope } from '../../services/PrivateQueryProvider';
 
@@ -117,24 +113,16 @@ function HoldingRow({ h }) {
 
 export default function PortfolioIntelligence() {
   const scope=usePrivateScope();
-  const {snapshot,error:brokerError,pending:brokerPending}=useBrokerStocks(scope);
+  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market:combinedMarket}=useInvestmentResearch(scope);
   const [view,setView]=useState('combined');
   const [,setReviewVersion]=useState(0);
-  const query=useQuery({
-    ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
-      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
-    enabled:scope.mode!=='unknown',
-    ...(snapshot?{gcTime:0}:{}),
-  });
-  const data = query.data ?? null;
   const loading = query.isFetching;
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
 
-  const ownership=data&&!query.isError?effectiveInvestments(data.holdings,snapshot?.rows,snapshot?.decisions):null;
   const selected=ownership?.[view]??[];
-  const complete=ownership?.complete[view]===true&&(view==='manual'||(!brokerError&&!brokerPending));
-  const market=view!=='manual'&&snapshot&&data?.market?.synthetic!==false?null:data?.market;
+  const complete=ownership?.complete[view]===true&&(view==='manual'||brokerConfirmed);
+  const market=view==='manual'?data?.market:combinedMarket;
   const analysis=selected.length?analyzePortfolio(selected,market):null;
   const summary=analysis?.summary;
   const holdings=analysis?.holdings.map((row,index)=>({...row,source:selected[index].source}))??[];
@@ -156,7 +144,7 @@ export default function PortfolioIntelligence() {
       </Box>
       {view!=='manual'&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld until confirmed.</Alert>}
       {view!=='manual'&&brokerError&&<Alert severity="warning" sx={{mb:2}}>Broker refresh or connection review is incomplete. Combined totals are withheld. Saved records are unchanged.</Alert>}
-      {view!=='manual'&&!snapshot&&!brokerPending&&<Alert severity={brokerError?'warning':'info'} sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
+      {view!=='manual'&&!snapshot&&!brokerPending&&!brokerError&&<Alert severity="info" sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
       {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}}>Reviewed Zerodha holdings as of {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Private to this tab until reload or expiry; not saved or exported.</Alert>}
       {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
       {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision})=>
