@@ -100,14 +100,15 @@ it('reports undated BSE broker marks separately and withholds incomplete broker 
 });
 
 it('includes ordinary T1 purchases exactly once, while retaining restriction checks',()=>{
-  const pending={...infy,symbol:'KKCL',quantity:100,t1Quantity:10,averagePrice:402.2625};
+  // Synthetic T1 quantities only. Neither founder example supplied a T1 count.
+  const pending={...infy,symbol:'KKCL',quantity:100,realisedQuantity:100,t1Quantity:10,averagePrice:402.2625};
   const rows=report([pending]);expect(rows[0].pendingEligible).toBe(true);
   const model=effectiveInvestments([],rows);
   expect(model.zerodha[0].quantity).toBe('110.0000');
   expect(model.zerodha[0].settlementPending).toBe(10);
   expect(model.complete.zerodha).toBe(true);
   expect(effectiveInvestments([],report([{...pending,usedQuantity:1}])).complete.zerodha).toBe(false);
-  const allT1=effectiveInvestments([],report([{...pending,quantity:0,t1Quantity:10}]));
+  const allT1=effectiveInvestments([],report([{...pending,quantity:0,realisedQuantity:0,t1Quantity:10}]));
   expect(allT1.zerodha[0].quantity).toBe('10.0000');
 });
 it('allows explicit same-share cross-exchange confirmation without changing saved records',()=>{
@@ -120,4 +121,18 @@ it('allows explicit same-share cross-exchange confirmation without changing save
   expect(model.combined).toHaveLength(1);
   expect(model.combined[0].exchange).toBe('BSE');
   expect(model.manual[0]).toBe(saved);
+});
+
+it('extends the SILVERBEES average once and rejects contradictory settlement fields',()=>{
+  const silver={...infy,symbol:'SILVERBEES',quantity:590,realisedQuantity:590,
+    t1Quantity:7, // synthetic pending delivery for this regression only
+    averagePrice:197.89868852459017};
+  const model=effectiveInvestments([],report([silver]));
+  expect(model.combined[0]).toMatchObject({quantity:'597.0000',settlementPending:7});
+  expect(summarizePortfolio(model.combined,[]).total).toBe(11814551704918n);
+  for(const realisedQuantity of [null,589,597]){
+    const disputed=effectiveInvestments([],report([{...silver,realisedQuantity}]));
+    expect(disputed.complete.zerodha).toBe(false);
+    expect(disputed.combined).toEqual([]);
+  }
 });

@@ -21,7 +21,7 @@ export default function ScopedResearch({priority=false}){
   return <Box>
     <PageHeader title={priority?'Research priority':'Market scanner'} description="Find meaningful price and volume changes in your investments and watchlist."
       actions={<Button variant="outlined" disabled={query.isFetching} onClick={()=>query.refetch()}>Refresh observations</Button>}/>
-    {!brokerConfirmed&&<Alert severity="info" sx={{mb:2}}>Broker ownership review is incomplete. Results cover confirmed research stocks only.</Alert>}
+    {(!brokerConfirmed||ownership?.complete.combined===false)&&<Alert severity="info" sx={{mb:2}}>Broker ownership review is incomplete. Results cover confirmed research stocks only.</Alert>}
     {query.isError?<Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Research observations could not be loaded. No scan result is confirmed.</Alert>:!model?<Typography>Loading saved research universe…</Typography>:<Paper variant="outlined" sx={{p:2}}>
       <Stack spacing={2}>
         <Typography fontWeight={600}>Your stocks · {model.brief.uniqueCount} instruments</Typography>

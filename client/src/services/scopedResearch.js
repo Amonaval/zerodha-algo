@@ -13,7 +13,7 @@ export function scopedResearchModel(workspace,options={}){
   const brief=buildToday(holdings,watchlist,options);
   if(!brief.available)throw new Error('Saved research universe unavailable');
   const pulse=buildPulse(holdings,brief,market,options);
-  return {holdings,watchlist,brief,pulse,attention:buildAttention(pulse),market};
+  return {holdings,watchlist,brief,pulse,ownershipComplete:options.complete!==false,attention:buildAttention(pulse),market};
 }
 export async function readWorkspace({subject,mode,signal}){
   if(mode==='browser')return readBrowserProfile(subject);
@@ -74,8 +74,12 @@ const observationSymbol=row=>{
 };
 export function watchEvidence(model,item){
   const market=model?.market;
-  const row=market?.stocks.find(stock=>observationSymbol(stock)===item.symbol);
-  const historical=market?.historicalStocks?.find(stock=>observationSymbol(stock)===item.symbol);
+  const matches=stock=>observationSymbol(stock)===item.symbol;
+  const current=market?.stocks.filter(matches)??[];
+  const history=current.length?[]:market?.historicalStocks?.filter(matches)??[];
+  const [row]=current,[historical]=history;
+  if(current.length>1||history.length>1||((row||historical)&&units((row||historical).close)===null))
+    return {...item,pending:true,status:'failed'};
   const observation=row||historical;
   const status=market?.requestedStatus?.[item.symbol];
   if(!observation&&model?.deferred?.includes(item.symbol))return {...item,pending:true,status:'capacity'};
@@ -83,7 +87,7 @@ export function watchEvidence(model,item){
   const close=units(row?.close);
   const previous=units(row?.comparable===true?row.previousClose:row?.observedPreviousClose);
   const move=market.stale===false&&!historical&&close!==null&&previous!==null?pct(close-previous,previous):null;
-  return {...item,...observation.evidence,pending:false,status:historical||market.stale?'failed':'available',
+  return {...item,...observation.evidence,pending:false,status:historical||market.stale!==false?'failed':'available',
     summary:observation.evidence?.summary||'Supplied close ₹'+observation.close,
     sector:observation.sector,price:Number(observation.close),candleDate:historical?.session||market.session,source:market.source,
     changePct:move,observed:move!==null&&row.comparable!==true};
@@ -95,7 +99,7 @@ export function scanObservations(model,rule){
   if(!volume&&rule!=='price')throw new Error('Unsupported observation rule');
   const evaluated=volume?attention.volumeCovered:pulse.covered;
   const rows=attention.items.filter(row=>volume?row.volumeMove:row.priceMove);
-  return {rows,evaluated,total:pulse.total,complete:pulse.available&&pulse.total>0&&evaluated===pulse.total};
+  return {rows,evaluated,total:pulse.total,complete:model.ownershipComplete!==false&&pulse.available&&pulse.total>0&&evaluated===pulse.total};
 }
 
 export function filterObservedStocks(model,filters){

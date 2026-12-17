@@ -18,13 +18,15 @@ function positionReview(row,duplicate,sameIsin) {
   if(sameIsin)return 'Same ISIN on multiple rows. Check for overlapping shares.';
   if(duplicate)return 'Repeated instrument. Check for double counting.';
   if(!['NSE','BSE'].includes(row.exchange)||!symbolPattern.test(row.symbol||''))return 'Instrument mapping unavailable.';
-  if(row.t1Quantity>0)return 'Settlement pending. T1 is shown separately.';
+
   if(row.usedQuantity>0)return 'Shares already used or sold.';
   if(row.collateralQuantity>0)return 'Shares pledged as collateral.';
   if(row.mtfQuantity>0)return 'Margin-funded shares.';
   if(row.discrepancy===true)return 'Broker reported a discrepancy.';
+  if(row.t1Quantity>0&&row.realisedQuantity!==row.quantity)return 'Settlement needs review. The settled quantity is missing or inconsistent.';
   if(!validIdentity(row))
     return 'Missing or invalid ISIN or instrument identifier.';
+  if(row.t1Quantity>0)return 'Settlement pending. T1 is shown separately.';
   if(row.product!=='CNC'||row.t1Quantity!==0||row.usedQuantity!==0||row.collateralQuantity!==0||
     row.mtfQuantity!==0||row.discrepancy!==false||!Number.isSafeInteger(row.quantity)||
     row.realisedQuantity!==row.quantity||!decimalKey(row.quantity))return 'Check delivery quantity, settlement and restrictions.';
@@ -37,7 +39,7 @@ function pendingDelivery(row,duplicate,sameIsin){
   return !duplicate&&!sameIsin&&validIdentity(row)&&['NSE','BSE'].includes(row.exchange)&&
     symbolPattern.test(row.symbol||'')&&row.product==='CNC'&&row.usedQuantity===0&&
     row.collateralQuantity===0&&row.mtfQuantity===0&&row.discrepancy===false&&
-    Number.isSafeInteger(row.quantity)&&row.quantity>=0&&Number.isSafeInteger(row.t1Quantity)&&
+    Number.isSafeInteger(row.quantity)&&row.quantity>=0&&row.realisedQuantity===row.quantity&&Number.isSafeInteger(row.t1Quantity)&&
     row.t1Quantity>0&&Number.isSafeInteger(row.quantity+row.t1Quantity)&&
     !!decimalKey(row.quantity+row.t1Quantity)&&!!brokerPrice(row.averagePrice);
 }

@@ -94,3 +94,16 @@ test('empty personal research does not request an empty symbols endpoint',async(
     expect(fetcher).toHaveBeenCalledTimes(1);
   }finally{workspace.mockRestore();vi.unstubAllGlobals();}
 });
+
+test('pending ownership keeps the scan partial even with every represented close',()=>{
+  const model=scopedResearchModel({holdings,watchlist:[],market},{complete:false});
+  expect(scanObservations(model,'price')).toMatchObject({evaluated:1,total:1,complete:false});
+});
+
+test('ambiguous and missing closes cannot become a stock price or daily move',()=>{
+  for(const stocks of [[market.stocks[0],market.stocks[0]],[{symbol:'INFY',close:null}]]){
+    const item=watchEvidence({market:{...market,stocks}},{symbol:'INFY'});
+    expect(item.pending).toBe(true);
+    expect(item.price).toBeUndefined();
+  }
+});
