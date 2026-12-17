@@ -59,22 +59,28 @@ function missingObservation(item){
   }
 }
 function Row({ item, onRemove, onRemoveHolding, busy, watchlistOnly }) {
-  const [confirmRemove,setConfirmRemove]=useState(false);
+  const [removing,setRemoving]=useState(null);
+  const confirmRemove=removing&&removing===item.saved?.revision;
   const [open, setOpen] = useState(false);
   const membership = <Typography variant="caption" color="text.secondary" display="block">
-    {watchlistOnly?'Following':item.manual?'Manually entered':item.broker?'Broker holding':null}
+    {watchlistOnly?'Following':item.manual?<Box component="span" sx={{display:'block'}}>
+      <span>{item.saved.source==='csv'?'CSV':'Manually entered'}</span>
+      <Box component="span" sx={{display:'block',fontVariantNumeric:'tabular-nums'}}>
+        {item.saved.symbol!==item.symbol?'NSE:'+item.saved.symbol+' · ':''}{Number(item.saved.quantity)} × ₹{Number(item.saved.avgPrice)}
+      </Box>
+    </Box>:null}
     
-    {item.broker && <Box component="span" display="block">
+    {item.broker && <Box component="span" sx={{display:'block'}}>
       Zerodha · {item.broker.exchange || '—'} · Qty {item.broker.quantity ?? '—'}{item.broker.t1Quantity>0?` + ${item.broker.t1Quantity} pending delivery`:''}
-      {(item.ownershipReason||(!item.broker.pendingEligible&&item.broker.reviewReason))&&<Box component="span" display="block">{item.ownershipReason||item.broker.reviewReason}</Box>}
+      {(item.ownershipReason||(!item.broker.pendingEligible&&item.broker.reviewReason))&&<Box component="span" sx={{display:'block'}}>{item.ownershipReason||item.broker.reviewReason}</Box>}
     </Box>}
   </Typography>;
   const unfollow = watchlistOnly&&item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
     disabled={busy} onClick={() => onRemove(item.symbol)}>Unfollow</Button>;
-  const removeHolding=!watchlistOnly&&item.manual&&<>{confirmRemove?<><Button color="error" size="small" disabled={busy} onClick={async()=>{await onRemoveHolding(item.manualSymbol??item.symbol);setConfirmRemove(false);}}>Confirm remove</Button><Button size="small" onClick={()=>setConfirmRemove(false)}>Cancel</Button></>:<Button color="error" size="small" disabled={busy} aria-label={'Remove manual holding '+item.symbol} onClick={()=>setConfirmRemove(true)}>Remove</Button>}</>;
+  const removeHolding=!watchlistOnly&&item.manual&&<>{confirmRemove?<><Button color="error" size="small" disabled={busy} onClick={async()=>{await onRemoveHolding(item.saved);setRemoving(null);}}>Confirm remove</Button><Button size="small" onClick={()=>setRemoving(null)}>Cancel</Button></>:<Button color="error" size="small" disabled={busy} aria-label={'Remove manual holding '+item.symbol} onClick={()=>setRemoving(item.saved.revision)}>Remove</Button>}</>;
   if (item.pending) {
     return (
-      <TableRow>
+      <TableRow className="stock pending">
         <TableCell><b>{item.symbol}</b> {membership}</TableCell>
         <TableCell align="right">{item.broker?.lastPrice ? <>
           <PriceDisplay value={item.broker.lastPrice} />
@@ -88,15 +94,16 @@ function Row({ item, onRemove, onRemoveHolding, busy, watchlistOnly }) {
   const [trendLabel, trendColor] = TREND[item.state?.trendBias] || ['—', 'default'];
   return (
     <>
-      <TableRow hover>
+      <TableRow hover className="stock">
         <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} /> {membership}</TableCell>
         <TableCell align="right"><PriceDisplay value={item.price} /></TableCell>
         <TableCell align="right"><PercentChange value={item.changePct} />
           {item.observed&&<Typography variant="caption" display="block">Unadjusted</Typography>}
         </TableCell>
         <TableCell>
-          <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
-          <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
+          {trendLabel!=='—'&&<Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />}
+          {MOMENTUM[item.state?.rsiZone]&&<Chip size="small" variant="outlined" label={MOMENTUM[item.state.rsiZone]} />}
+          {trendLabel==='—'&&!MOMENTUM[item.state?.rsiZone]&&<Typography variant="caption" color="text.secondary">No indicators</Typography>}
         </TableCell>
         <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Historical · not current" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
@@ -185,9 +192,8 @@ export default function MyStocks({watchlistOnly=false}) {
     finally { setBusy(false); }
   };
 
-  const removeHolding=async symbol=>{
+  const removeHolding=async row=>{
     if(busy)return;
-    const row=ownership?.manual.find(item=>item.symbol===symbol);
     if(!row)return;
     setBusy(true);setError(null);
     try{
@@ -198,7 +204,7 @@ export default function MyStocks({watchlistOnly=false}) {
   };
   return (
     <Box>
-      <PageHeader title={watchlistOnly?'Watchlist':'My Stocks'} description={watchlistOnly?`Follow companies and ETFs without adding them to your investments.${data?` ${data.symbols.length} of ${data.cap} symbols used.`:''}`:'Your manually entered and broker-reported investments.'} actions={<Button component={Link} to={watchlistOnly?'/my-stocks':'/watchlist'}>{watchlistOnly?'My Stocks':'Watchlist'}</Button>}/>
+      <PageHeader title={watchlistOnly?'Watchlist':'My Stocks'} description={watchlistOnly?`Follow companies and ETFs without adding them to your investments.${data?` ${data.symbols.length} of ${data.cap} symbols used.`:''}`:'Owned includes manual and CSV holdings. Broker shows your Zerodha report.'} actions={<Button component={Link} to={watchlistOnly?'/my-stocks':'/watchlist'}>{watchlistOnly?'My Stocks':'Watchlist'}</Button>}/>
 
       {!watchlistOnly&&snapshot&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
@@ -208,7 +214,7 @@ export default function MyStocks({watchlistOnly=false}) {
       {!watchlistOnly&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking reviewed Zerodha holdings.</Alert>}
       {!watchlistOnly&&brokerError&&<Alert severity="warning" action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha connection or refresh could not be confirmed. Review holdings in Settings.</Alert>}
       {!watchlistOnly&&<Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
-        {Object.entries({all:'All',owned:'Owned (manually entered)',broker:'Broker'}).map(([id,label])=>
+        {Object.entries({all:'All',owned:'Owned',broker:'Broker'}).map(([id,label])=>
           <Button key={id} size="small" variant={filter===id?'contained':'outlined'} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</Button>)}
       </Box>}
       {!watchlistOnly&&ownership?.unresolved.length>0&&<Alert severity="warning" sx={{mb:2}} action={<Button component={Link} to="/portfolio">Review ownership</Button>}>{ownership.unresolved.length} broker rows need review. Unresolved quantities are not added to combined totals.</Alert>}
@@ -228,13 +234,28 @@ export default function MyStocks({watchlistOnly=false}) {
         <StatePanel title={watchlistOnly?'Your watchlist is empty':'No investments in this view'} detail={watchlistOnly?'Add an NSE symbol to follow.':'Add a manual holding or connect Zerodha in Settings.'} />
       )}
 
-      {research.isError && <Alert severity="error" action={<Button onClick={()=>{void query.refetch();void research.refetch();}}>Retry</Button>}>Market research could not be loaded. Saved records are unchanged.</Alert>}
+      {research.isError && <Alert severity="error" action={<Button onClick={()=>{if(watchlistOnly)void query.refetch();void research.refetch();}}>Retry</Button>}>Market research could not be loaded. Saved records are unchanged.</Alert>}
       {research.data?.marketStatus==='approval_required' && <Alert severity="info">No approved daily feed is available. You can still manage your holdings and follows.</Alert>}
       {research.data?.marketStatus==='provider_unavailable'&&<Alert severity="warning" action={<Button onClick={()=>research.refetch()}>Retry observations</Button>}>Market observations could not be loaded. Your saved stocks are unchanged.</Alert>}
       {research.data?.market&&<Typography variant="caption">{research.data.market.source} · {research.data.market.session} · {research.data.market.stale?'Historical':'Daily close'}</Typography>}
       {rows?.length > 0 && (
-        <FinancialTable>
-          <Table size="small">
+        <FinancialTable minWidth={{xs:0,sm:620}}>
+          <Table size="small" aria-label={watchlistOnly?'Followed stocks':'Investments'} sx={theme=>({
+            [theme.breakpoints.down('sm')]:{
+              position:'relative',
+              '&, thead, tbody, tr, td':{display:'block'},
+              '& thead':{position:'absolute',width:'1px',height:'1px',overflow:'hidden',clipPath:'inset(50%)'},
+              '& tr.stock':{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto auto',alignItems:'start',
+                borderBottom:1,borderColor:'divider',p:1},
+              '& td':{border:0,px:.6,py:.5,overflowWrap:'anywhere'},
+              '& tr.stock td:first-of-type':{gridColumn:'1',gridRow:'1 / span 2'},
+              '& tr.stock td:nth-of-type(4), & tr.pending td:nth-of-type(3)':{gridColumn:'2 / -1',textAlign:'right'},
+              '& tr.stock td:nth-of-type(5)':{gridColumn:'1 / -1',py:0},
+              '& tr.stock td:last-of-type':{gridColumn:'1 / -1',whiteSpace:'normal'},
+              '& tr.pending td:nth-of-type(2)':{gridColumn:'2 / -1'},
+              '& tr:not(.stock) td':{py:0}
+            }
+          })}>
             <TableHead>
               <TableRow>
                 <TableCell>Stock</TableCell><TableCell align="right">Price</TableCell>

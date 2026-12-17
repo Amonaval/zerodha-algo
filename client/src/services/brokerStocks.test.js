@@ -89,7 +89,7 @@ test('manual, broker and watchlist rows remain independent',()=>{
   const manual={symbol:'INFY',source:'manual'},broker={...stock,symbol:'TCS',source:'broker'};
   const ownership={manual:[manual],zerodha:[broker],combined:[manual,broker],overlaps:[],unresolved:[]};
   const follows=[{symbol:'ITC'},{symbol:'INFY'}];
-  expect(stockSourceRows(ownership,[broker],follows,'owned')).toEqual([{symbol:'INFY',owned:true,source:'manual',manual:true,manualSymbol:'INFY',ownershipReason:undefined}]);
+  expect(stockSourceRows(ownership,[broker],follows,'owned')).toEqual([{symbol:'INFY',owned:true,source:'manual',manual:true,saved:manual,ownershipReason:undefined}]);
   expect(stockSourceRows(ownership,[broker],follows,'broker')).toHaveLength(1);
   expect(stockSourceRows(ownership,[broker],follows,'broker')[0].manual).toBe(false);
   expect(stockSourceRows(ownership,[broker],follows,'all').map(row=>row.symbol)).toEqual(['INFY','TCS']);

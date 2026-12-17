@@ -33,8 +33,8 @@ export default function ScopedResearch({priority=false}){
             <Button variant={rule==='volume'?'contained':'outlined'} aria-pressed={rule==='volume'} onClick={()=>setRule('volume')}>Volume ≥ 2× average</Button>
           </Stack>
           <Typography variant="body2">{result.evaluated} of {result.total} stocks checked · {result.rows.length} matches</Typography>
-          {result.rows.length>0?<FinancialTable><Table size="small" aria-label="Observed scanner matches"><TableHead><TableRow>
-            {['Stock','Close','Change','Volume / average'].map(label=><TableCell key={label}>{label}</TableCell>)}
+          {result.rows.length>0?<FinancialTable minWidth={0}><Table size="small" aria-label="Observed scanner matches" sx={{'& th, & td':{px:{xs:.75,sm:1.5},whiteSpace:'normal'}}}><TableHead><TableRow>
+            {['Stock','Close','Change','Vol. / avg.'].map(label=><TableCell key={label}>{label}</TableCell>)}
           </TableRow></TableHead><TableBody>{result.rows.map(row=><TableRow key={row.symbol}>
             <TableCell>{row.symbol} · {row.owned?'Owned':'Watchlist'}</TableCell>
             <TableCell>{rupees(row.close*10000n)}</TableCell><TableCell>{signedPct(row.changePct)}</TableCell>

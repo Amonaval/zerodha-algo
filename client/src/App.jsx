@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { refreshIdentity,sessionSignal } from './services/lifecycle';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, NavLink, useLocation } from 'react-router';
+import { BrowserRouter as Router, Routes, Route, NavLink, Link, useLocation } from 'react-router';
 import {
   AppBar,
   Alert,
@@ -98,11 +98,17 @@ function AccountSection({ identity }) {
   return <Box sx={{ minWidth: 0 }}>
     <PageHeader title="My account" description="Manage access to your private investment workspace." />
     <Alert severity="success" sx={{ mb: 2 }}>Signed in to your verified account. Connecting Zerodha is optional.</Alert>
-    <Alert severity="info">{identity.storageReady ? 'Your private account workspace is configured. Individual features may require their own storage setup.' : 'Account storage is not configured. Your existing local profile remains separate.'}</Alert>
+    {identity.storageReady ? <Button component={Link} to="/settings" variant="outlined">Manage profile and Zerodha</Button> :
+      <Alert severity="info">Account storage is not configured. Your existing local profile remains separate.</Alert>}
   </Box>;
 }
 
 function AppShell({ identity }) {
+  const {pathname}=useLocation();
+  useEffect(()=>{
+    window.scrollTo(0,0);
+    document.getElementById('main-content')?.focus({preventScroll:true});
+  },[pathname]);
   const verified = identity.kind === 'verified';
   const browser=identity.kind==='browser';
   const scoped=verified||browser;
@@ -242,7 +248,7 @@ function AppShell({ identity }) {
       ]
     },
     {
-      header: 'My Stocks',
+      header: 'Investments',
       items: [
         { text: 'My Stocks',  icon: <ChangeHistory />,       path: '/my-stocks' },
         { text: 'Watchlist', icon: <ChangeHistory />, path: '/watchlist' },
@@ -351,7 +357,6 @@ function AppShell({ identity }) {
             <Container maxWidth="xl" disableGutters>
               {signOutError && <Alert severity="warning" sx={{ mb: 2 }}>Sign-out could not be confirmed. Retry before switching identity.</Alert>}
               {!scoped && <MarketModeNotice mode={operatingMode} />}
-              <PageHelp />
               <Suspense fallback={<Box role="status" sx={{ p: 3 }}><Typography sx={{ color: "text.secondary" }}>Loading page…</Typography></Box>}>
               <PrivateQueryProvider key={JSON.stringify([subject, queryMode])} subject={subject} mode={queryMode} operator={!scoped&&operator}>
               <Routes>
@@ -378,6 +383,7 @@ function AppShell({ identity }) {
               </Routes>
               </PrivateQueryProvider>
               </Suspense>
+              <PageHelp />
               <Typography variant="caption" component="div" sx={{ color: "text.secondary", mt: 4, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
                 Market intelligence for research. Not investment advice. Daily data can be delayed; check source dates.
                 {FEEDBACK_URL && (

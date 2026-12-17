@@ -67,9 +67,17 @@ test('holdings write, reload and quantity update preserve authoritative values',
   await expect(page.getByText('INFY · 7 @ ₹1234.5', { exact: true })).toHaveCount(0);
   await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove manual holding INFY'})).toBeVisible();
-  await page.getByRole('button',{name:'Remove manual holding INFY'}).click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole('group',{name:'Stock source'}).getByRole('button')).toHaveText(['All','Owned','Broker']);
+  await expect(page.getByText('8 × ₹1234.5')).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  const remove=page.getByRole('button',{name:'Remove manual holding INFY'});
+  await expect(remove).toBeInViewport();
+  await remove.focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('button',{name:'Confirm remove',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove manual holding INFY'})).toHaveCount(0);
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole('navigation').getByRole('link',{name:'Watchlist',exact:true}).click();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
 });

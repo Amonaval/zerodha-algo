@@ -45,17 +45,18 @@ const Settings = ({browser=false,verified=false,sample=false}) => {
 
   return (
     <Box>
-      <PageHeader title="Profile & settings" description="Manage your profile, strategy library, paper trading and notification preferences." />
+      <PageHeader title="Profile & settings" description="Manage your profile, Zerodha connection, paper trades and backups." />
 
-      <SamplePlayground verified={verified}/>
-      {!verified&&!sample&&<BrowserProfiles active={browser} />}
-      {verified&&<GuestImport/>}
-      {!browser&&<WorkspaceBackup/>}
       {sample?<Alert severity="info">Sample workspace: no real broker connection or external orders.</Alert>:(browser||verified)&&<ScopedBrokerConnection verified={verified}/>}
-      <ScopedPreferences/>
+      {!browser&&!verified&&<BrokerConnection scope={scope} />}
+      <Box sx={{mt:2}}><ScopedPreferences/></Box>
       <PaperTradingDashboard scoped/>
       <Alert severity="info">Review saved rules under Alerts and Strategy builder. Automatic notifications and execution are unavailable.</Alert>
-      {!browser&&!verified&&<><BrokerConnection scope={scope} />
+      {verified&&<GuestImport/>}
+      {!browser&&<WorkspaceBackup/>}
+      {!verified&&!sample&&<BrowserProfiles active={browser} />}
+      <SamplePlayground verified={verified}/>
+      {!browser&&!verified&&<>
       <ServerTools><MarketDataSettings />
       {/* Profile Selector at the top */}
       <Paper sx={{ p: 2, mb: 3 }}>

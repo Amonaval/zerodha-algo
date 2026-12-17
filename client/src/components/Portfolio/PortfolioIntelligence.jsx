@@ -156,7 +156,7 @@ export default function PortfolioIntelligence() {
       {view!=='manual'&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld until confirmed.</Alert>}
       {view!=='manual'&&brokerError&&<Alert severity="warning" sx={{mb:2}}>Broker refresh or connection review is incomplete. Combined totals are withheld. Saved records are unchanged.</Alert>}
       {view!=='manual'&&reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once in this tab to include them in combined totals.</Alert>}
-      {view!=='manual'&&!snapshot&&!brokerPending&&!brokerError&&!reviewRequired&&<Alert severity="info" sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
+      {view==='zerodha'&&!snapshot&&!brokerPending&&!brokerError&&!reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Settings</Button>}>Review Zerodha holdings in Settings to include them here.</Alert>}
       {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}} action={<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>{brokerRefreshing?'Reading…':'Refresh holdings'}</Button>}>{snapshot.rows.length} Zerodha rows · reviewed {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Session-only.</Alert>}
       {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
       {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision,crossExchange})=>
@@ -171,7 +171,7 @@ export default function PortfolioIntelligence() {
         {unresolved.length} rows need review; complete totals unavailable.
         <Box component="details"><Typography component="summary" sx={{cursor:'pointer'}}>See affected holdings and reasons</Typography>{unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · Reported avg. cost ₹{row.averagePrice??'—'}{Number.isFinite(row.lastPrice)?` · Zerodha last price ₹${row.lastPrice} (undated)`:''} · {reason}</Typography>)}</Box>
       </Alert>}
-      {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Saved workspace'}/></Box>}
+      {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Manual and CSV only'}/></Box>}
       {view!=='manual'&&brokerValuation?.value!==null&&brokerValuation&&<Paper variant="outlined" sx={{p:2,mb:2}}><BrokerValue valuation={brokerValuation}/></Paper>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

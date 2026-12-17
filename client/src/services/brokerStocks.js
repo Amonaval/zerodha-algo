@@ -91,14 +91,14 @@ export function stockSourceRows(ownership,report=[],follows=[],filter='all'){
   const label=row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol;
   const source=filter==='owned'?ownership.manual:filter==='broker'?ownership.zerodha:ownership.combined;
   const saved=source.map(row=>({symbol:label(row),owned:true,source:row.source}));
-  const manualSymbols=new Map(ownership.manual.map(row=>[label(row),row.symbol]));
+  const manualSymbols=new Map(ownership.manual.map(row=>[label(row),row]));
   if(filter==='all')for(const overlap of ownership.overlaps){
-    if(overlap.crossExchange&&overlap.decision==='same')manualSymbols.set(label(overlap.row),overlap.existing.symbol);
+    if(overlap.crossExchange&&overlap.decision==='same')manualSymbols.set(label(overlap.row),overlap.existing);
   }
   const unresolved=new Map(ownership.unresolved.map(item=>[item.row,item.reason]));
   const rows=filter==='owned'?saved:brokerStockRows(saved,report);
   return rows.map(row=>({...row,manual:filter!=='broker'&&manualSymbols.has(row.symbol),
-    manualSymbol:filter==='broker'?undefined:manualSymbols.get(row.symbol),ownershipReason:unresolved.get(row.broker)}));
+    saved:filter==='broker'?undefined:manualSymbols.get(row.symbol),ownershipReason:unresolved.get(row.broker)}));
 }
 
 export function brokerStockRows(saved,report){
