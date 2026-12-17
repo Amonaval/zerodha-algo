@@ -28,6 +28,7 @@ export function createPrivateScope(subject, mode) {
 export function clearPrivateScope(scope, revoke = true) {
   if (revoke) scope.revoked = true;
   delete scope.brokerStocks;
+  delete scope.brokerIssue;
   void scope.client.cancelQueries();
   scope.client.clear();
 }

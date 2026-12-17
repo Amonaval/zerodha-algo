@@ -203,7 +203,7 @@ export default function MyStocks() {
         {snapshot.rows.length} Zerodha rows read at {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST.
         Read-only in this tab until reload or expiry. {research.data?.market?.synthetic && 'Practice prices apply only to saved stocks.'} Eligible reviewed holdings are represented in Today and Portfolio Intelligence. Saved manual holdings remain separate.
       </Alert>}
-      {brokerError&&<Alert severity="warning">The Zerodha connection could not be confirmed. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
+      {brokerError&&<Alert severity="warning">Zerodha refresh or connection review is incomplete. Last reviewed rows may be shown only for a revalidated connection. Read holdings again in Settings. Saved stocks are unchanged.</Alert>}
       <Box role="group" aria-label="Stock source" sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}}>
         {Object.entries({all:'All',owned:'Owned',zerodha:'Zerodha',manual:'Manual',watchlist:'Watchlist'}).map(([id,label])=>
           <Button key={id} size="small" variant={filter===id?'contained':'outlined'} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{label}</Button>)}

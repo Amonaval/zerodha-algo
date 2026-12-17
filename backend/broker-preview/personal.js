@@ -70,7 +70,7 @@ function createBoundBroker({owner,acceptBrokerUser,adapter,now=Date.now}) {
         }
         throw error;
       }
-      if(slot!==active||!valid(c)||active.expires<=now())throw fail('broker_not_connected',409);
+      if(slot!==active||active.phase!=='connected'||!valid(c)||active.expires<=now())throw fail('broker_not_connected',409);
       return {synthetic:false,holdings:rows,connectedAt:active.connectedAt,expiresAt:active.expires};
     },
     async disconnect(c){

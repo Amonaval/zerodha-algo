@@ -1,4 +1,4 @@
-import {showBrokerStocks} from '../../services/brokerStocks';
+import {showBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from '../../services/brokerStocks';
 import ReconciliationPreview from '../../account/ReconciliationPreview';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
 import {readScopedHoldings} from '../../services/scopedHoldings';
@@ -43,15 +43,16 @@ export default function BrokerConnection({compact=false,scope}) {
 
   async function action(kind) {
     setBusy(true);setError('');setReport(null);
-    if(scope)delete scope.brokerStocks;
+    if(scope){if(kind==='holdings')markBrokerRefresh(scope);else forgetBrokerStocks(scope,true);}
     try {
       if(kind==='connect'){const r=await apiService.post('/broker/connect'); const url=new URL(r.data.loginUrl); if(url.origin!=='https://kite.zerodha.com')throw new Error('Invalid broker URL');window.location.assign(url.href);return;}
-      if(kind==='disconnect'){await apiService.post('/broker/disconnect');await load();}
+      if(kind==='disconnect'){await apiService.post('/broker/disconnect');if(scope)forgetBrokerStocks(scope);await load();}
       if(kind==='holdings'){const r=await apiService.get('/broker/holdings',{}, {timeout:15000});if(!Array.isArray(r.data.data))throw Error('Invalid report');
         setReport({holdings:r.data.data,synthetic:false,connectedAt:r.data.connectedAt,expiresAt:r.data.expiresAt,receivedAt:Date.now()});}
     } catch(e){setError(e.response?.data?.error||'Broker service unavailable. Try again.');} finally{setBusy(false);}
   }
   const saved=info?.state==='saved';
+  const missing=scope&&report?missingBrokerRows(scope,report):[];
   return <Paper variant="outlined" sx={{p:2,mb:2}}>
     <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }} spacing={1}><Box><Typography variant="h6">Zerodha Kite</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>Optional read-only portfolio connection</Typography></Box><Chip size="small" variant="outlined" label={!info?'Checking…':saved?'Session saved':info.enabled?'Not connected':'Unavailable'}/></Stack>
     {saved && <Typography variant="caption" sx={{ display: "block",mt:1}}>Expected expiry: {new Date(info.expiresAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. The broker may revoke it earlier.</Typography>}
@@ -76,10 +77,12 @@ export default function BrokerConnection({compact=false,scope}) {
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
     {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.exchange??'—'}:{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
     {rows&&<CompareHoldings rows={rows}/> }
-    {scope&&rows?.length>0&&<><Typography variant="caption">With personal daily research enabled, My Stocks requests NSE symbols only. Quantities and costs stay private.</Typography><Button onClick={()=>{
-      try{showBrokerStocks(scope,report);navigate('/my-stocks');}
+    {scope&&rows?.length>0&&<><Typography variant="caption">Review the reported holdings to include eligible shares in your investment views for this tab. Market research sends only authorized NSE symbols.</Typography>
+      {missing.length>0&&<Alert severity="warning">{missing.length} previously reviewed rows are missing or have changed identity. Confirm only if this is the complete broker report; otherwise read again.</Alert>}
+      <Button disabled={busy} onClick={()=>{
+      try{showBrokerStocks(scope,report,{confirmMissing:missing.length>0});navigate('/my-stocks');}
       catch{setError('Refresh your broker holdings before opening My Stocks.');}
-    }}>Show in My Stocks</Button></>}
+    }}>{missing.length?'Confirm changed report and show in My Stocks':'Show in My Stocks'}</Button></>}
   </Paper>;
 }
 

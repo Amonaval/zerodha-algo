@@ -11,14 +11,38 @@ const isNse=row=>row.exchange==='NSE'&&typeof row.symbol==='string'&&/^[A-Z0-9&-
 export function brokerResearchSymbols(rows){
   return [...new Set(rows.filter(isNse).map(row=>row.symbol))].sort();
 }
-export function showBrokerStocks(scope,report){
+const rowKey=row=>JSON.stringify([row.exchange??null,row.symbol??null,row.isin??null,row.instrumentToken??null]);
+
+export function missingBrokerRows(scope,report){
+  const previous=scope.brokerStocks;
+  if(!previous||previous.connectedAt!==report?.connectedAt||previous.expiresAt!==report?.expiresAt||
+    !Array.isArray(report?.holdings))return [];
+  const next=new Set(report.holdings.map(rowKey));
+  return previous.rows.filter(row=>!next.has(rowKey(row)));
+}
+
+export function markBrokerRefresh(scope){
+  ensureCurrent(scope);
+  if(scope.brokerStocks)scope.brokerStocks.staleReason='Refresh requires review';
+  scope.brokerIssue=true;
+}
+
+export function forgetBrokerStocks(scope,issue=false){
+  delete scope.brokerStocks;
+  scope.brokerIssue=issue;
+}
+
+export function showBrokerStocks(scope,report,{confirmMissing=false}={}){
   ensureCurrent(scope);
   if(!['live','demo','account'].includes(scope.mode)||report.synthetic!==false||
     !Array.isArray(report.holdings)||!report.holdings.length||!Number.isFinite(report.connectedAt)||
     !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
+  if(missingBrokerRows(scope,report).length&&!confirmMissing)throw Error('Confirm missing broker positions');
+  const previous=scope.brokerStocks;
   const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice})=>
     ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
-  scope.brokerStocks={rows,decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
+  scope.brokerStocks={rows,decisions:previous?.connectedAt===report.connectedAt&&previous.expiresAt===report.expiresAt?previous.decisions:{},connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt??Date.now()};
+  scope.brokerIssue=false;
 }
 
 export function validateBrokerStocks(scope,status){
@@ -47,7 +71,7 @@ export function brokerStockRows(saved,report){
 
 export function useBrokerStocks(scope){
   const [snapshot,setSnapshot]=useState(null);
-  const [error,setError]=useState(false);
+  const [error,setError]=useState(()=>!!scope.brokerIssue);
   useEffect(()=>{
     const report=scope.brokerStocks;
     if(!report)return;
@@ -56,7 +80,7 @@ export function useBrokerStocks(scope){
     let busy=false;
     function discard(){
       if(signal.aborted||scope.brokerStocks!==report)return;
-      delete scope.brokerStocks;
+      forgetBrokerStocks(scope,true);
       setSnapshot(null);
       setError(true);
       controller.abort();
@@ -68,9 +92,19 @@ export function useBrokerStocks(scope){
         const status=scope.mode==='account'?await accountApi.brokerStatus(scope.subject,signal):
           (await axios.get('/api/broker/status',{signal,timeout:8000})).data;
         if(signal.aborted||scope.brokerStocks!==report)return;
-        if(validateBrokerStocks(scope,status))setSnapshot(report);
-        else discard();
-      }catch{discard();}
+        if(validateBrokerStocks(scope,status)){
+          setSnapshot(report);
+          setError(!!report.staleReason);
+        }else discard();
+      }catch{
+        // A transport failure is not evidence that shares vanished. Retain
+        // private memory for revalidation, but do not expose it without status.
+        if(!signal.aborted&&scope.brokerStocks===report){
+          scope.brokerIssue=true;
+          setSnapshot(null);
+          setError(true);
+        }
+      }
       finally{busy=false;}
     }
     void check();

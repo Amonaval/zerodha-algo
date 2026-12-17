@@ -1,5 +1,5 @@
 import {createPrivateScope,clearPrivateScope} from './privateQuery';
-import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks} from './brokerStocks';
+import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from './brokerStocks';
 const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
 const report={holdings:[stock],connectedAt:1,expiresAt:Date.now()+60000,synthetic:false};
 test('broker review is private, repeatable and bound to the current connection',()=>{
@@ -42,4 +42,26 @@ test('reviewed BSE ownership remains a single exchange-specific research row',()
   const rows=brokerStockRows(saved,[{...stock,exchange:'BSE'}]);
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({symbol:'BSE:INFY',owned:true,pending:true,brokerOnly:true});
+});
+
+test('failed and incomplete refreshes do not silently replace reviewed ownership',()=>{
+  const scope=createPrivateScope('a','account');
+  showBrokerStocks(scope,report);
+  const reviewed=scope.brokerStocks;
+  reviewed.decisions={unchanged:'same'};
+  markBrokerRefresh(scope);
+  expect(scope.brokerStocks).toBe(reviewed);
+  expect(scope.brokerIssue).toBe(true);
+  expect(()=>showBrokerStocks(scope,{...report,holdings:[]})).toThrow();
+  const changed={...report,holdings:[{...stock,symbol:'TCS'}]};
+  expect(missingBrokerRows(scope,changed)).toHaveLength(1);
+  expect(()=>showBrokerStocks(scope,changed)).toThrow();
+  expect(scope.brokerStocks).toBe(reviewed);
+  showBrokerStocks(scope,report);
+  expect(scope.brokerStocks.decisions).toEqual({unchanged:'same'});
+  expect(scope.brokerIssue).toBe(false);
+  showBrokerStocks(scope,changed,{confirmMissing:true});
+  expect(scope.brokerStocks.rows[0].symbol).toBe('TCS');
+  forgetBrokerStocks(scope);
+  expect(scope.brokerStocks).toBeUndefined();
 });

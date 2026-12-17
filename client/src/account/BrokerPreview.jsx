@@ -2,11 +2,12 @@ import { useEffect,useRef,useState } from 'react';
 import ReconciliationPreview from './ReconciliationPreview';
 import { Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 
-export default function BrokerPreview({api,onShowStocks,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
+export default function BrokerPreview({api,onShowStocks,missingRows,session,onSessionLost,disabled,status,onRefresh,onStatusChange,workspaceHoldings=[],canonical=false,guest=false}) {
   const mounted=useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const [report,setReport]=useState(null);
   const holdings=report?.holdings;
+  const missing=report&&missingRows?missingRows(report):[];
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(()=>{
     const reason=new URLSearchParams(window.location.search).get('broker');
@@ -66,9 +67,12 @@ export default function BrokerPreview({api,onShowStocks,session,onSessionLost,di
       </Stack>}
       {status.state==='connected'&&holdings&&<><Typography variant="body2">{status.synthetic?'Sample broker holdings only — nothing added to your portfolio.':'Broker-reported holdings — nothing added to your portfolio. Quantity and T1 shown separately.'}</Typography>
         <TableContainer><Table size="small" aria-label={status.synthetic?"Demo broker holdings":"Zerodha holdings"}><TableHead><TableRow><TableCell>Symbol</TableCell>{!status.synthetic&&<TableCell>Exchange</TableCell>}<TableCell>Quantity</TableCell>{!status.synthetic&&<TableCell>T1 quantity</TableCell>}<TableCell>Avg. cost (₹)</TableCell></TableRow></TableHead><TableBody>{holdings.map((row,index)=><TableRow key={(row.exchange||'')+':'+row.symbol+':'+index}><TableCell>{row.symbol}</TableCell>{!status.synthetic&&<TableCell>{row.exchange??'—'}</TableCell>}<TableCell>{row.quantity??'—'}</TableCell>{!status.synthetic&&<TableCell>{row.t1Quantity??'—'}</TableCell>}<TableCell>{(status.synthetic?row.avgPrice:row.averagePrice)??'—'}</TableCell></TableRow>)}</TableBody></Table></TableContainer><ReconciliationPreview holdings={holdings} workspaceHoldings={workspaceHoldings} synthetic={status.synthetic}/>
-        {onShowStocks&&!status.synthetic&&holdings.length>0&&<><Typography variant="caption">With personal daily research enabled, My Stocks requests NSE symbols only. Quantities and costs stay private.</Typography><Button disabled={busy||disabled} onClick={()=>{
-          try{onShowStocks(report);}catch{setError('Refresh your broker holdings before opening My Stocks.');}
-        }}>Show in My Stocks</Button></>}</>}
+        {!status.synthetic&&!holdings.length&&<Alert severity="warning">Empty broker report. It does not replace previously reviewed ownership. Read again to confirm coverage.</Alert>}
+        {onShowStocks&&!status.synthetic&&holdings.length>0&&<><Typography variant="caption">Review the reported holdings to include eligible shares in your investment views for this tab. Market research sends only authorized NSE symbols.</Typography>
+          {missing.length>0&&<Alert severity="warning">{missing.length} previously reviewed rows are missing or have changed identity. Confirm only if this is the complete broker report; otherwise read again.</Alert>}
+          <Button disabled={busy||disabled} onClick={()=>{
+          try{onShowStocks(report,missing.length>0);}catch{setError('Refresh your broker holdings before opening My Stocks.');}
+        }}>{missing.length?'Confirm changed report and show in My Stocks':'Show in My Stocks'}</Button></>}</>}
     </>}
   </Stack></Paper>;
 }

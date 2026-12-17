@@ -1,5 +1,5 @@
 import {useNavigate} from 'react-router';
-import {showBrokerStocks} from '../../services/brokerStocks';
+import {showBrokerStocks,missingBrokerRows,markBrokerRefresh,forgetBrokerStocks} from '../../services/brokerStocks';
 import {refreshIdentity} from '../../services/lifecycle';
 import {Alert,Button,Paper,Stack,Typography} from '@mui/material';
 import BrokerPreview from '../../account/BrokerPreview';
@@ -16,9 +16,11 @@ function AccountBroker(){
   const api={workspaceAction:async(session,action,body)=>{
     ensureCurrent(scope);
     if(session!==scope.subject||!['broker/start','broker/holdings','broker/disconnect'].includes(action))throw new Error('Invalid broker action');
-    delete scope.brokerStocks;
+    if(action==='broker/holdings')markBrokerRefresh(scope);
+    else forgetBrokerStocks(scope,true);
     const result=await accountApi.workspaceAction(session,action,body);
     ensureCurrent(scope);
+    if(action==='broker/disconnect')forgetBrokerStocks(scope);
     return result;
   }};
   function sessionLost(){
@@ -32,8 +34,8 @@ function AccountBroker(){
     <Alert severity="warning" action={<Button onClick={()=>query.refetch()}>Retry</Button>}>Connection status unavailable. Manual holdings and CSV remain independent.</Alert>
   </Stack></Paper>;
   if(!query.data)return <Typography sx={{mb:2}}>Checking optional Zerodha connection…</Typography>;
-  return <BrokerPreview canonical onShowStocks={report=>{
-    showBrokerStocks(scope,report);
+  return <BrokerPreview canonical missingRows={report=>missingBrokerRows(scope,report)} onShowStocks={(report,confirmMissing)=>{
+    showBrokerStocks(scope,report,{confirmMissing});
     navigate('/my-stocks');
   }} api={api} session={scope.subject} onSessionLost={sessionLost}
     disabled={scope.revoked||query.isFetching} status={query.data.brokerStatus}
