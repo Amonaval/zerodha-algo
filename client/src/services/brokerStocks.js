@@ -5,7 +5,7 @@ import {reconcileHoldings} from '../account/reconciliation';
 import {ensureCurrent} from './privateQuery';
 
 // A reviewed report lives only on the active private scope. It never goes into
-// the workspace, follow list or portfolio model. Only exact NSE identifiers
+// the saved workspace, follow list or backups. Only exact NSE identifiers
 // can supplement authorized daily research, independently of settlement.
 const isNse=row=>row.exchange==='NSE'&&typeof row.symbol==='string'&&/^[A-Z0-9&-]{1,20}$/.test(row.symbol);
 export function brokerResearchSymbols(rows){
@@ -16,8 +16,8 @@ export function showBrokerStocks(scope,report){
   if(!['live','demo','account'].includes(scope.mode)||report.synthetic!==false||
     !Array.isArray(report.holdings)||!report.holdings.length||!Number.isFinite(report.connectedAt)||
     !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
-  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,reviewReason,lastPrice})=>
-    ({symbol,exchange,quantity,t1Quantity,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
+  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice})=>
+    ({symbol,exchange,quantity,t1Quantity,averagePrice,isin,instrumentToken,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
   scope.brokerStocks={rows,connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
 }
 
