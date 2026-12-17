@@ -5,14 +5,19 @@ import {reconcileHoldings} from '../account/reconciliation';
 import {ensureCurrent} from './privateQuery';
 
 // A reviewed report lives only on the active private scope. It never goes into
-// the workspace, follow list, portfolio model or requested-symbol API.
+// the workspace, follow list or portfolio model. Only exact NSE identifiers
+// can supplement authorized daily research, independently of settlement.
+const isNse=row=>row.exchange==='NSE'&&typeof row.symbol==='string'&&/^[A-Z0-9&-]{1,20}$/.test(row.symbol);
+export function brokerResearchSymbols(rows){
+  return [...new Set(rows.filter(isNse).map(row=>row.symbol))].sort();
+}
 export function showBrokerStocks(scope,report){
   ensureCurrent(scope);
   if(!['live','demo','account'].includes(scope.mode)||report.synthetic!==false||
     !Array.isArray(report.holdings)||!report.holdings.length||!Number.isFinite(report.connectedAt)||
     !Number.isFinite(report.expiresAt)||report.expiresAt<=Date.now())throw Error('Refresh the broker connection');
-  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,reviewReason})=>
-    ({symbol,exchange,quantity,t1Quantity,reviewReason}));
+  const rows=reconcileHoldings(report.holdings,[]).map(({symbol,exchange,quantity,t1Quantity,reviewReason,lastPrice})=>
+    ({symbol,exchange,quantity,t1Quantity,reviewReason,lastPrice:Number.isFinite(lastPrice)&&lastPrice>0?lastPrice:null}));
   scope.brokerStocks={rows,connectedAt:report.connectedAt,expiresAt:report.expiresAt,receivedAt:report.receivedAt};
 }
 
@@ -30,11 +35,11 @@ export function brokerStockRows(saved,report){
   const rows=saved.slice();
   const bySymbol=new Map(rows.map((row,index)=>[row.symbol,index]));
   for(const broker of report){
-    const nse=broker.exchange==='NSE'&&/^[A-Z0-9&-]{1,20}$/.test(broker.symbol||'');
+    const nse=isNse(broker);
     const index=nse?bySymbol.get(broker.symbol):undefined;
     if(index!==undefined&&!rows[index].broker)rows[index]={...rows[index],broker};
     else rows.push({symbol:nse?broker.symbol:(broker.exchange||'—')+':'+(broker.symbol||'—'),
-      broker,brokerOnly:true,pending:!nse||!!broker.reviewReason});
+      broker,brokerOnly:true,pending:!nse});
   }
   return rows;
 }

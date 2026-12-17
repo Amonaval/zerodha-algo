@@ -1,5 +1,5 @@
 import {createPrivateScope,clearPrivateScope} from './privateQuery';
-import {showBrokerStocks,brokerStockRows,validateBrokerStocks} from './brokerStocks';
+import {brokerResearchSymbols,showBrokerStocks,brokerStockRows,validateBrokerStocks} from './brokerStocks';
 const stock={symbol:'INFY',exchange:'NSE',quantity:3,t1Quantity:0,averagePrice:100.25};
 const report={holdings:[stock],connectedAt:1,expiresAt:Date.now()+60000,synthetic:false};
 test('broker review is private, repeatable and bound to the current connection',()=>{
@@ -29,4 +29,10 @@ test('My Stocks preserves follow membership, flags unresolved lines and never bo
   expect(rows[2].broker.reviewReason).toMatch(/Settlement/);
   expect(saved[0].broker).toBeUndefined();
   expect(brokerStockRows([], [stock,stock])).toHaveLength(2);
+});
+
+test('only exact valid NSE identifiers enter research regardless of settlement status',()=>{
+  expect(brokerResearchSymbols([stock,stock,{...stock,symbol:'CMSINFO',t1Quantity:1},
+    {...stock,symbol:'ONLYBSE',exchange:'BSE'},{...stock,symbol:'INFY.NS'},
+    {...stock,symbol:'M&M'},{...stock,symbol:null}])).toEqual(['CMSINFO','INFY','M&M']);
 });

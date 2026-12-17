@@ -27,7 +27,7 @@ export async function readWorkspace({subject,mode,signal}){
 // Public reads stay credential-free and independent of private storage. Only
 // when the server explicitly enables symbol research do we send instrument IDs
 // for this computation (never quantities, costs, profile IDs or credentials).
-export async function readScopedResearch(context){
+export async function readScopedResearch(context,brokerSymbols=[]){
   const sample=context.mode==='browser'&&isSampleProfile(context.subject);
   const request={signal:context.signal,credentials:'omit',redirect:'error',cache:'no-store'};
   const [saved,response]=await Promise.all([readWorkspace(context),
@@ -36,10 +36,22 @@ export async function readScopedResearch(context){
       status:r.ok?'available':'provider_unavailable'
     })).catch(()=>({shared:null,access:null,status:'provider_unavailable'}))]);
   const wanted=new Set([...saved.holdings,...saved.watchlist].map(row=>row.symbol));
+  // Saved rows have priority. Shared access stays inside the fixed published
+  // universe. Broker identifiers are only requested on the personal route.
+  const requested=new Set(wanted);
+  const deferred=new Set();
+  if(!sample&&response.access==='personal'){
+    for(const symbol of brokerSymbols){
+      if(requested.has(symbol))continue;
+      if(requested.size>=125)deferred.add(symbol);
+      else requested.add(symbol);
+    }
+  }
+  for(const symbol of brokerSymbols)wanted.add(symbol);
   let shared=sample&&response.shared?.synthetic!==true?null:response.shared;
   let marketStatus=shared?'available':response.status==='available'?'approval_required':response.status;
   if(!sample&&['personal','shared'].includes(response.access)&&(!shared||shared.source==='Yahoo Finance daily')){
-    const symbols=[...wanted].filter(symbol=>/^[A-Z0-9&-]{1,20}$/.test(symbol)).sort().slice(0,125);
+    const symbols=[...requested].filter(symbol=>/^[A-Z0-9&-]{1,20}$/.test(symbol)).sort().slice(0,125);
     try{
       const r=await fetch('/api/account/observations/symbols?symbols='+encodeURIComponent(symbols.join(',')),
         {...request,headers:{'X-EquitySaar-Research':'daily'}});
@@ -53,7 +65,7 @@ export async function readScopedResearch(context){
   const market=source?{...source,stocks:source.stocks.filter(row=>wanted.has(row.symbol)).map(row=>expandHistory(row,source.intervals)),
     events:events?{...events,items:events.items.filter(row=>wanted.has(row.symbol)),
       coveredSymbols:events.coveredSymbols.filter(symbol=>wanted.has(symbol))}:null}:null;
-  return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[],marketStatus};
+  return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[],marketStatus,deferred:[...deferred],researchAccess:response.access};
 }
 
 export function watchEvidence(model,item){
@@ -62,11 +74,15 @@ export function watchEvidence(model,item){
   const historical=market?.historicalStocks?.find(stock=>stock.symbol===item.symbol);
   const observation=row||historical;
   const status=market?.requestedStatus?.[item.symbol];
+  if(!observation&&model?.deferred?.includes(item.symbol))return {...item,pending:true,status:'capacity'};
   if(!observation)return {...item,pending:true,status:status==='invalid'?'invalid':status==='failed'||model?.marketStatus==='provider_unavailable'?'failed':status==='pending'?'pending':'unavailable'};
+  const close=units(row?.close);
+  const previous=units(row?.comparable===true?row.previousClose:row?.observedPreviousClose);
+  const move=market.stale===false&&!historical&&close!==null&&previous!==null?pct(close-previous,previous):null;
   return {...item,...observation.evidence,pending:false,status:historical||market.stale?'failed':'available',
     summary:observation.evidence?.summary||'Supplied close ₹'+observation.close,
     sector:observation.sector,price:Number(observation.close),candleDate:historical?.session||market.session,source:market.source,
-    changePct:historical||market.stale?null:model.pulse.rows.find(stock=>stock.symbol===observation.symbol)?.changePct??null};
+    changePct:move,observed:move!==null&&row.comparable!==true};
 }
 
 export function scanObservations(model,rule){

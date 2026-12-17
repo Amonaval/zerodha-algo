@@ -4,7 +4,8 @@ import {
   TableBody, Collapse, CircularProgress,
 } from '@mui/material';
 import {Link} from 'react-router';
-import {brokerStockRows,useBrokerStocks} from '../../services/brokerStocks';
+import {useQuery} from '@tanstack/react-query';
+import {brokerResearchSymbols,brokerStockRows,useBrokerStocks} from '../../services/brokerStocks';
 import {buildToday} from '../../account/todayBriefModel';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -13,7 +14,7 @@ import {useChartPalette} from '../../design-system/charts';
 import {readScopedResearch,watchEvidence} from '../../services/scopedResearch';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
 import { readAccountWatchlist,writeAccountWatchlist } from '../../services/accountWatchlist';
-import { confirmPrivateWrite,invalidatePrivateFeatures } from '../../services/privateQuery';
+import { confirmPrivateWrite,invalidatePrivateFeatures,privateReadOptions } from '../../services/privateQuery';
 import { track } from '../../services/usage';
 import { PageHeader, PriceDisplay, PercentChange, StockIdentity, FinancialTable, StatePanel } from '../../design-system/components';
 
@@ -44,13 +45,25 @@ function CloseHistory({history,symbol}){
     </ResponsiveContainer>
   </Box>;
 }
+function missingObservation(item){
+  if(item.brokerOnly&&item.broker.exchange!=='NSE')return 'No exchange-matched daily research available.';
+  switch(item.status){
+    case 'practice':return 'Practice prices are excluded for Zerodha holdings.';
+    case 'noPersonalFeed':return 'No daily coverage for this symbol. Personal symbol research is unavailable.';
+    case 'capacity':return 'Outside the 125-symbol daily request limit.';
+    case 'invalid':return 'The provider did not recognize this NSE symbol.';
+    case 'failed':return 'Daily provider unavailable. Retry later.';
+    case 'pending':return 'Waiting for the next daily data window.';
+    default:return 'No approved observation for this stock.';
+  }
+}
 function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   const membership = <Typography variant="caption" color="text.secondary" display="block">
     {item.owned ? (item.tracked ? 'Owned · Following' : 'Owned') : item.tracked ? 'Following' : null}
     {item.broker && <Box component="span" display="block">
       Zerodha · {item.broker.exchange || '—'} · Qty {item.broker.quantity ?? '—'} · T1 {item.broker.t1Quantity ?? '—'}
-      {!item.brokerOnly && item.broker.reviewReason && <Box component="span" display="block">{item.broker.reviewReason}</Box>}
+      {item.broker.reviewReason && <Box component="span" display="block">{item.broker.reviewReason}</Box>}
     </Box>}
   </Typography>;
   const unfollow = item.tracked && <Button aria-label={`Remove ${item.symbol}`} size="small"
@@ -58,10 +71,12 @@ function Row({ item, onRemove, busy }) {
   if (item.pending) {
     return (
       <TableRow>
-        <TableCell><b>{item.symbol}</b>{membership}</TableCell>
-        <TableCell colSpan={4}><Typography variant="body2" sx={{ color: "text.secondary" }}>{item.brokerOnly && item.broker.reviewReason ? item.broker.reviewReason :
-            item.brokerOnly && item.broker.exchange!=='NSE' ? 'No exchange-matched research available.' :
-            item.status === 'unavailable' ? 'No approved observation for this stock.' : item.status === 'invalid' ? 'Symbol not found' : item.status === 'failed' ? 'Provider unavailable — retry later' : item.status === 'browser_pending' ? 'Saved in this browser · market data not available' : item.status === 'account_pending' ? 'Saved to your account · market data not available' : 'Waiting for data — will appear after the next update.'}</Typography></TableCell>
+        <TableCell><b>{item.symbol}</b> {membership}</TableCell>
+        <TableCell align="right">{item.broker?.lastPrice ? <>
+          <PriceDisplay value={item.broker.lastPrice} />
+          <Typography variant="caption" display="block">Zerodha last price · undated</Typography>
+        </> : '—'}</TableCell>
+        <TableCell colSpan={3}><Typography variant="body2" color="text.secondary">{missingObservation(item)}</Typography></TableCell>
         <TableCell align="right">{unfollow}</TableCell>
       </TableRow>
     );
@@ -70,16 +85,18 @@ function Row({ item, onRemove, busy }) {
   return (
     <>
       <TableRow hover>
-        <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} />{membership}</TableCell>
+        <TableCell><StockIdentity symbol={item.symbol} sector={item.sector} /> {membership}</TableCell>
         <TableCell align="right"><PriceDisplay value={item.price} /></TableCell>
-        <TableCell align="right"><PercentChange value={item.changePct} /></TableCell>
+        <TableCell align="right"><PercentChange value={item.changePct} />
+          {item.observed&&<Typography variant="caption" display="block">Unadjusted</Typography>}
+        </TableCell>
         <TableCell>
           <Chip size="small" label={trendLabel} color={trendColor} sx={{ mr: 0.5 }} />
           <Chip size="small" variant="outlined" label={MOMENTUM[item.state?.rsiZone] || '—'} />
         </TableCell>
         <TableCell><Typography variant="caption" sx={{ color: "text.secondary" }}>{item.candleDate ? `Close of ${item.candleDate}` : "Date unavailable"}</Typography>{(item.status === "failed" || item.status === "invalid") && <Chip size="small" color="warning" variant="outlined" label={item.status === "failed" ? "Historical · not current" : "Symbol unavailable"} />}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-          <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
+          <Button size="small" aria-expanded={open} endIcon={open ? <ExpandLess /> : <ExpandMore />} onClick={() => { if (!open && !item.brokerOnly) track('why_clicked', { symbol: item.symbol, page: 'my_stocks' }); setOpen(!open); }}>Why?</Button>
           {unfollow}
         </TableCell>
       </TableRow>
@@ -111,20 +128,24 @@ function Row({ item, onRemove, busy }) {
 export default function MyStocks() {
   const scope = usePrivateScope();
   const {snapshot, error:brokerError}=useBrokerStocks(scope);
-  const research=usePrivateQuery('research-observations',{},readScopedResearch);
+  const research=useQuery({
+    ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
+      context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
+    enabled:scope.mode!=='unknown',
+    ...(snapshot?{gcTime:0}:{}),
+  });
   const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
   // Membership can change before the observations refetch completes.
   const data=query.data;
   const brief=data && research.data && !research.isError && buildToday(research.data.holdings,data.items);
   const stocks=brief?.available ? brokerStockRows(brief.rows,snapshot?.rows||[]) : null;
   const rows=stocks?.map(row=>{
-    if(!row.brokerOnly)return watchEvidence(research.data,row);
     if(row.pending)return row;
-    // Reuse only already supplied real NSE observations. Never send broker
-    // membership to a market provider or mix it with practice prices.
-    const model=research.data;
-    if(model.market?.synthetic!==false)return {...row,pending:true,status:'unavailable'};
-    return watchEvidence({...model,market:{...model.market,stocks:model.universe}},row);
+    if(row.broker&&research.data.market&&research.data.market.synthetic!==false)return {...row,pending:true,status:'practice'};
+    const item=watchEvidence(research.data,row);
+    if(item.broker&&item.status==='unavailable'&&research.data.researchAccess!=='personal')
+      return {...item,status:'noPersonalFeed'};
+    return item;
   });
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);

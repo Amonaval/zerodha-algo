@@ -1,4 +1,5 @@
-import {scopedResearchModel,scanObservations,filterObservedStocks,sectorObservations} from './scopedResearch';
+import {accountApi} from '../account/api';
+import {watchEvidence,readScopedResearch,scopedResearchModel,scanObservations,filterObservedStocks,sectorObservations} from './scopedResearch';
 const holdings=[{symbol:'INFY',quantity:'2',avgPrice:'100'}];
 const watchlist=[{symbol:'INFY'},{symbol:'TCS'},{symbol:'WIPRO'}];
 const market={source:'Synthetic fixture',synthetic:true,session:'2026-12-15',previousSession:'2026-12-14',stale:false,indices:[],stocks:[
@@ -58,4 +59,27 @@ test('supplied stock discovery stays separate from private counts and reports mi
  expect(result.rows[0]).toMatchObject({symbol:'UNOWNED',discovery:true,changePct:50});
  expect(model.brief.uniqueCount).toBe(3);
  expect(()=>filterObservedStocks(model,{...form,rsiMax:'30'})).toThrow();
+});
+
+test.each(['shared','personal'])('broker research respects %s access, saved priority and request bounds',async access=>{
+  const workspace=vi.spyOn(accountApi,'workspace').mockResolvedValue({holdings,watchlist});
+  const fetcher=vi.fn(async()=>({ok:true,json:async()=>null,headers:{get:()=>access}}));
+  vi.stubGlobal('fetch',fetcher);
+  try{
+    const symbols=Array.from({length:125},(_,i)=>'A'+i);
+    const model=await readScopedResearch({mode:'account',subject:'private'},['INFY',...symbols]);
+    const [path,request]=fetcher.mock.calls[1];
+    expect(request.credentials).toBe('omit');
+    const requested=new URL(path,'http://localhost').searchParams.get('symbols').split(',');
+    expect(requested).toEqual(['INFY','TCS','WIPRO',...(access==='personal'?symbols.slice(0,122):[])].sort());
+    expect(model.brief.uniqueCount).toBe(3);
+    if(access==='personal')expect(watchEvidence(model,{symbol:'A124'}).status).toBe('capacity');
+  }finally{workspace.mockRestore();vi.unstubAllGlobals();}
+});
+
+test('raw moves are labeled and historical marks never produce a day change',()=>{
+  const stock={symbol:'CMSINFO',close:'408.75',observedPreviousClose:'400',comparable:false};
+  const evidence=stale=>watchEvidence({market:{...market,synthetic:false,stale,stocks:[stock]}},{symbol:'CMSINFO'});
+  expect(evidence(false)).toMatchObject({observed:true,changePct:2.19});
+  expect(evidence(true)).toMatchObject({observed:false,changePct:null,status:'failed'});
 });

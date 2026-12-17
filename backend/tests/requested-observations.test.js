@@ -39,7 +39,7 @@ test('cold authorized personal research uses real-mode provider response, caches
     if(!symbol.endsWith('.NS'))return {data:{chart:{result:[{meta:{
       regularMarketPrice:120,previousClose:100,regularMarketTime:Date.parse(session+'T10:00:00Z')/1000
     }}]}}};
-    assert.ok(['INFY.NS','TCS.NS'].includes(symbol));
+    assert.ok(['INFY.NS','TCS.NS','CMSINFO.NS'].includes(symbol));
     const history=symbol==='TCS.NS'?dates.slice(-2):dates;
     const close=history.map((_,i)=>100+i);
     return {data:{chart:{result:[{meta:{symbol,currency:'INR'},
@@ -81,6 +81,10 @@ test('cold authorized personal research uses real-mode provider response, caches
   const repeat=await call(infy,'127.0.0.1:3000',headers);
   assert.deepEqual(repeat.body.stocks,first.body.stocks);
   assert.equal(calls.filter(symbol=>symbol==='INFY.NS').length,1);
+  const cms=await call('/api/account/observations/symbols?symbols=CMSINFO','127.0.0.1:3000',headers);
+  assert.equal(cms.body.stocks[0].symbol,'CMSINFO');
+  assert.equal(cms.body.stocks[0].evidence.priceHistory.length,61);
+  assert.equal(calls.filter(symbol=>symbol==='CMSINFO.NS').length,1);
   const other=await call('/api/account/observations/symbols?symbols=TCS','127.0.0.1:3000',headers);
   assert.equal(other.status,200);
   assert.deepEqual(other.body.stocks.map(row=>row.symbol),['TCS']);

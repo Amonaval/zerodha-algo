@@ -76,10 +76,10 @@ export default function BrokerConnection({compact=false,scope}) {
     {error&&<Alert severity="warning" sx={{mt:1}}>{error}</Alert>}
     {rows&&<TableContainer sx={{mt:2,maxHeight:compact?240:420}}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Stock</TableCell><TableCell align="right">Quantity</TableCell><TableCell align="right">Average price</TableCell><TableCell align="right">Last price</TableCell></TableRow></TableHead><TableBody>{rows.map((r,i)=><TableRow key={r.exchange+':'+r.symbol+':'+i}><TableCell>{r.exchange??'—'}:{r.symbol}</TableCell><TableCell align="right">{r.quantity??'—'}</TableCell><TableCell align="right">{r.averagePrice??'—'}</TableCell><TableCell align="right">{r.lastPrice??'—'}</TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<Typography variant="body2">No holdings returned.</Typography>}</TableContainer>}
     {rows&&<CompareHoldings rows={rows}/> }
-    {scope&&rows?.length>0&&<Button onClick={()=>{
+    {scope&&rows?.length>0&&<><Typography variant="caption">With personal daily research enabled, My Stocks requests NSE symbols only. Quantities and costs stay private.</Typography><Button onClick={()=>{
       try{showBrokerStocks(scope,report);navigate('/my-stocks');}
       catch{setError('Refresh your broker holdings before opening My Stocks.');}
-    }}>Show in My Stocks</Button>}
+    }}>Show in My Stocks</Button></>}
   </Paper>;
 }
 
