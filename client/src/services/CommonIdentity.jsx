@@ -62,12 +62,15 @@ export default function CommonIdentity({ renderApp }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const generation = useRef(0);
-  const check = useCallback(async (path, requireAccount = false) => {
+  const check = useCallback(async (path, requireAccount = false, quietSession = null) => {
     const current = ++generation.current;
-    stopLegacy();
-    setIdentity({ kind: 'checking' });
+    if(!quietSession){stopLegacy();setIdentity({ kind: 'checking' });}
     const result = await resolveIdentity();
     if (generation.current !== current) return;
+    // A focus check of the same unexpired server session is not an identity
+    // transition. Keep the mounted dashboard, queries and unsaved form state.
+    if(quietSession&&result.kind==='verified'&&result.sessionKey===quietSession){setIdentity(result);return;}
+    if(quietSession){stopLegacy();setIdentity({kind:'checking'});}
     try {
       if (result.kind === 'verified') {
         await recordVerifiedSession(result.sessionKey, () => generation.current === current);
@@ -111,7 +114,11 @@ export default function CommonIdentity({ renderApp }) {
     if (identity.kind !== 'verified') return;
     const recheck = () => refreshIdentity();
     const timer = setTimeout(recheck, Math.max(0, identity.expiresAt - Date.now()));
-    const focus = () => { if (document.visibilityState === 'visible') recheck(); };
+    const focus = () => {
+      if(document.visibilityState!=='visible')return;
+      if(identity.expiresAt>Date.now())void latest.current(undefined,false,identity.sessionKey);
+      else recheck();
+    };
     document.addEventListener('visibilitychange', focus);
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', focus); };
   }, [identity]);

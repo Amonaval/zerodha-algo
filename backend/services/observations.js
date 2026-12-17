@@ -6,6 +6,7 @@ const snapshot=require('./snapshot.service');
 const {diffEntry}=require('./today.service');
 const Scanner=require('./scanner.service');
 const scanner=new Scanner(null);
+const {captureDataMode,assertDataMode}=require('../utils/data-mode');
 
 // Only this fixed, public list may be projected from the snapshot store.
 // Never serialize the union of users' watchlists, failures or broker quotes.
@@ -34,15 +35,19 @@ function derive(market) {
     return {id,name,evaluated,matches};
   });
   const groups=market.stale?{}:require('./heatmap.service').dailyGroups(stocks);
-  if(market.brief)market.brief=require('./morning-brief.service').dailyBrief(market.brief,stocks,scans,groups);
+  if(market.brief){
+    const computed=require('./morning-brief.service').dailyBrief(market.brief,stocks,scans,groups);
+    market.brief=market.synthetic||Object.keys(groups).length?computed:{...market.brief,
+      topOpportunities:computed.topOpportunities,scanSummary:computed.scanSummary,noSetup:computed.noSetup};
+  }
   const coverage={covered:stocks.length,total:stocks.length,...market.coverage,
     comparable:stocks.filter(row=>row.comparable).length,
     histories:stocks.filter(row=>row.evidence.returnHistory?.length).length,
     indices:market.indices.length,volumes:stocks.filter(row=>row.volume!=null).length};
   return {...market,stocks,scans,groups,coverage,calculationVersion:3,currency:'INR',
-    entitlement:market.synthetic?'sample':'operator-shared'};
+    entitlement:market.entitlement||(market.synthetic?'sample':'operator-shared')};
 }
-function dailyBundle(entries, demo, failures=[]) {
+function dailyBundle(entries, demo, failures=[], total=universe.length) {
   const expected=expectedClose();
   const valid=entries.filter(row=>Number.isFinite(row.price)&&row.price>0&&
     (demo||row.candleDate<=expected&&cutoff(row.candleDate)));
@@ -58,18 +63,18 @@ function dailyBundle(entries, demo, failures=[]) {
   const fetched=current.map(row=>row.fetchedAt).filter(time=>Number.isFinite(Date.parse(time))).sort();
   const stocks=current.map(row=>{
     const {symbol,price,previousClose,volume,averageVolume20,signals,summary,technicals,
-      keyLevels,state,returnHistory}=row;
+      keyLevels,state,returnHistory,priceHistory}=row;
     const comparable=!stale&&(demo||row.adjustmentsVerified===true)&&row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0;
     return {symbol,close:String(price),previousClose:comparable?String(previousClose):null,
       comparable,volume,averageVolume20,evidence:{signals,summary,technicals,keyLevels,state,
-        generatedAt:row.fetchedAt,returnHistory,events:comparable?diffEntry(row):[]}};
+        generatedAt:row.fetchedAt,returnHistory,priceHistory,events:comparable?diffEntry(row):[]}};
   });
   return {synthetic:demo,source:demo?'Synthetic daily candles':'Yahoo Finance daily',
     session:latest,previousSession,expectedSession,stale,freshness,observedAt:fetched[0]??null,
     cutoffIST:demo?null:cutoff(latest),calendar:demo?'Synthetic sessions':'Assumed NSE weekdays',
-    stocks,indices:[],coverage:{covered:stale?0:stocks.length,total:universe.length,
+    stocks,indices:[],coverage:{covered:stale?0:stocks.length,total,
       failed:failed.size,delayed:healthy.filter(row=>row.candleDate!==expectedSession).length,
-      missing:universe.length-healthy.length-failed.size}};
+      missing:Math.max(0,total-healthy.length-failed.size)}};
 }
 
 async function daily(demo) {
@@ -90,6 +95,77 @@ async function daily(demo) {
     return row?.symbol===symbol && row.source==='Yahoo Finance (daily, ~15-min delayed)' &&
       !snap.invalid?.includes(symbol)?[row]:[];
   }),false,universe.filter(symbol=>snap?.failed?.includes(symbol)));
+}
+// Entitlement is established by the route. Only explicitly requested symbols
+// may supplement the independently scheduled fixed projection.
+async function readRequestedObservations(symbols,personal=false) {
+  const mode=captureDataMode();
+  if(mode.demo)throw Error('Real observations are unavailable in demo mode');
+  const requested=[...new Set(symbols)].filter(symbol=>personal||universe.includes(symbol));
+  const snap=snapshot.getPublished(personal);
+  const rows=new Map(universe.flatMap(symbol=>{
+    const row=snap?.symbols?.[symbol];
+    return row?.symbol===symbol&&row.source==='Yahoo Finance (daily, ~15-min delayed)'&&!snap.invalid?.includes(symbol)?[[symbol,row]]:[];
+  }));
+  const failures=new Set(universe.filter(symbol=>snap?.failed?.includes(symbol)));
+  const provider=require('./free-market-data.service');
+  const [results,indexData]=await Promise.all([
+    Promise.allSettled(requested.map(symbol=>snapshot._fetchEntry(symbol,false))),
+    provider.getMarketData().catch(()=>null)
+  ]);
+  assertDataMode(mode);
+  const requestedStatus={};
+  for(let i=0;i<requested.length;i++){
+    const symbol=requested[i],result=results[i];
+    if(result.status==='fulfilled'){
+      rows.set(symbol,result.value);
+      if(result.value.failed){failures.add(symbol);requestedStatus[symbol]='failed';}
+      else {failures.delete(symbol);requestedStatus[symbol]='available';}
+    }else if(result.reason?.notFound){
+      rows.delete(symbol);failures.delete(symbol);requestedStatus[symbol]='invalid';
+    }else if(result.reason?.deferred){
+      requestedStatus[symbol]=rows.has(symbol)?'available':'pending';
+    }else {
+      failures.add(symbol);requestedStatus[symbol]='failed';
+    }
+  }
+  const total=new Set([...universe,...requested]).size;
+  const session=expectedClose();
+  const bundle=dailyBundle([...rows.values()],false,[...failures],total)||{
+    synthetic:false,source:'Yahoo Finance daily',session,previousSession:prior(session),
+    expectedSession:session,stale:true,freshness:'failed',observedAt:null,cutoffIST:cutoff(session),
+    calendar:'Assumed NSE weekdays',stocks:[],indices:[],
+    coverage:{covered:0,total,failed:failures.size,delayed:0,missing:Math.max(0,total-failures.size)}
+  };
+  bundle.entitlement=personal?'operator-local':'operator-shared';
+  bundle.requestedStatus=requestedStatus;
+  // Last-good rows outside the current cohort are visible in My Stocks,
+  // never used for current portfolio, scanner or heatmap calculations.
+  const current=new Set(bundle.stocks.map(row=>row.symbol));
+  bundle.historicalStocks=requested.flatMap(symbol=>{
+    if(current.has(symbol)||!rows.has(symbol))return [];
+    const historical=dailyBundle([rows.get(symbol)],false,failures.has(symbol)?[symbol]:[],1);
+    return historical?.stocks.map(row=>({...row,session:historical.session}))||[];
+  });
+  if(indexData){
+    const completed=key=>{
+      const row=indexData.observations?.[key];
+      if(!row||row.session!==bundle.session||!Number.isFinite(Date.parse(row.asOf))||
+         new Date(Date.parse(row.asOf)+19800000).toISOString().slice(11,16)<'15:30')return null;
+      return {close:row.price.toFixed(4),previousClose:row.prevClose.toFixed(4),comparable:!bundle.stale};
+    };
+    const project=mapping=>Object.entries(mapping).flatMap(([key,symbol])=>{
+      const row=completed(key);return row?[{symbol,...row}]:[];
+    });
+    bundle.indices=project({nifty:'NIFTY50',bankNifty:'NIFTYBANK'});
+    bundle.sectors=project({bankNifty:'NIFTYBANK',IT:'NIFTYIT',Auto:'NIFTYAUTO',Pharma:'NIFTYPHARMA',
+      FMCG:'NIFTYFMCG',Metals:'NIFTYMETAL',Realty:'NIFTYREALTY'});
+    if(indexData.coverage?.covered){
+      bundle.brief=await require('./morning-brief.service').assembleBrief({includeScans:false,marketData:indexData});
+    }
+  }
+  assertDataMode(mode);
+  return derive(bundle);
 }
 function createObservations(preview,mode=isDemoMode) {
   let cached;
@@ -114,4 +190,4 @@ function createObservations(preview,mode=isDemoMode) {
     return value;
   };
 }
-module.exports={createObservations,derive,dailyBundle};
+module.exports={createObservations,derive,dailyBundle,readRequestedObservations};

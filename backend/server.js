@@ -269,7 +269,8 @@ server.listen(...listenArgs, () => {
     const runSnapshot = () => snapshotService.refreshScheduled().catch(err => logger.warn('[Snapshot] refresh failed:', err.message));
     cron.schedule('30 8,16 * * 1-5', runSnapshot, { timezone: 'Asia/Kolkata' });
     const latestSnap = snapshotService.getLatest();
-    if (!latestSnap || latestSnap.date !== new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)) runSnapshot();
+    if (!latestSnap || latestSnap.date !== new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)||
+        !isDemoMode()&&(accountSection?.locals.personalDaily||process.env.SHARED_DAILY_APPROVED_ACK==='true')) runSnapshot();
 
     // Daily backup of profiles/ -> data/backups/YYYY-MM-DD (keep 7) - 2:00 AM IST
     cron.schedule('0 2 * * *', () => {

@@ -80,6 +80,7 @@ function IndexInline({ label, data }) {
         {data.price?.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
       </Typography>
       <PercentChange value={data.changePct} />
+      {data.asOf&&<Typography variant="caption" color="text.secondary">{new Date(data.asOf).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</Typography>}
     </Box>
   );
 }

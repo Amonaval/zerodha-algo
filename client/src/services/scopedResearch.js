@@ -23,29 +23,48 @@ export async function readWorkspace({subject,mode,signal}){
   return {holdings,watchlist:list.symbols.map(symbol=>({symbol}))};
 }
 
-// This request is independent of the workspace. No holding, cost, watchlist
-// or profile credential leaves the browser to obtain observations.
+// Public reads stay credential-free and independent of private storage. Only
+// when the server explicitly enables symbol research do we send instrument IDs
+// for this computation (never quantities, costs, profile IDs or credentials).
 export async function readScopedResearch(context){
-  const [saved,shared]=await Promise.all([readWorkspace(context),
-    fetch('/api/account/observations',{signal:context.signal,credentials:'omit',redirect:'error'})
-      .then(r=>r.ok?r.json():null).catch(()=>null)]);
+  const request={signal:context.signal,credentials:'omit',redirect:'error',cache:'no-store'};
+  const [saved,response]=await Promise.all([readWorkspace(context),
+    fetch('/api/account/observations',request).then(async r=>({
+      shared:r.ok?await r.json():null,access:r.headers?.get?.('X-EquitySaar-Symbol-Research'),
+      status:r.ok?'available':'provider_unavailable'
+    })).catch(()=>({shared:null,access:null,status:'provider_unavailable'}))]);
   const wanted=new Set([...saved.holdings,...saved.watchlist].map(row=>row.symbol));
+  let shared=response.shared;
+  let marketStatus=shared?'available':response.status==='available'?'approval_required':response.status;
+  if(['personal','shared'].includes(response.access)&&(!shared||shared.source==='Yahoo Finance daily')){
+    const symbols=[...wanted].filter(symbol=>/^[A-Z0-9&-]{1,20}$/.test(symbol)).sort().slice(0,125);
+    try{
+      const r=await fetch('/api/account/observations/symbols?symbols='+encodeURIComponent(symbols.join(',')),
+        {...request,headers:{'X-EquitySaar-Research':'daily'}});
+      if(r.ok){shared=await r.json();marketStatus=shared?'available':'provider_unavailable';}
+      else marketStatus='provider_unavailable';
+    }catch{marketStatus='provider_unavailable';}
+  }
+  context.signal?.throwIfAborted();
   const source=shared;
   const events=source?.events;
   const market=source?{...source,stocks:source.stocks.filter(row=>wanted.has(row.symbol)).map(row=>expandHistory(row,source.intervals)),
     events:events?{...events,items:events.items.filter(row=>wanted.has(row.symbol)),
       coveredSymbols:events.coveredSymbols.filter(symbol=>wanted.has(symbol))}:null}:null;
-  return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[]};
+  return {...scopedResearchModel({...saved,market}),universe:shared?.stocks||[],marketStatus};
 }
 
 export function watchEvidence(model,item){
-  const row=model?.market?.stocks.find(stock=>stock.symbol===item.symbol);
-  if(!row)return {...item,pending:true,status:'unavailable'};
-  const {market,pulse}=model;
-  return {...item,...row.evidence,pending:false,status:market.stale?'failed':'available',
-    summary:row.evidence?.summary||'Supplied close ₹'+row.close,
-    sector:row.sector,price:Number(row.close),candleDate:market.session,source:market.source,
-    changePct:pulse.rows.find(stock=>stock.symbol===row.symbol)?.changePct??null};
+  const market=model?.market;
+  const row=market?.stocks.find(stock=>stock.symbol===item.symbol);
+  const historical=market?.historicalStocks?.find(stock=>stock.symbol===item.symbol);
+  const observation=row||historical;
+  const status=market?.requestedStatus?.[item.symbol];
+  if(!observation)return {...item,pending:true,status:status==='invalid'?'invalid':status==='failed'||model?.marketStatus==='provider_unavailable'?'failed':status==='pending'?'pending':'unavailable'};
+  return {...item,...observation.evidence,pending:false,status:historical||market.stale?'failed':'available',
+    summary:observation.evidence?.summary||'Supplied close ₹'+observation.close,
+    sector:observation.sector,price:Number(observation.close),candleDate:historical?.session||market.session,source:market.source,
+    changePct:historical?null:model.pulse.rows.find(stock=>stock.symbol===observation.symbol)?.changePct??null};
 }
 
 export function scanObservations(model,rule){

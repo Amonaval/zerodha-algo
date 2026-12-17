@@ -3,6 +3,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DailyCache } = require('../services/daily-cache');
 const key = {symbol:'INFY',session:'2026-12-15',demo:false};
+function isolatedAcquisition(t,provider,field){
+  const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'equitysaar-provider-'));
+  const original=provider[field];
+  provider[field]=new (require('../services/daily-acquisition').DailyAcquisition)({directory,now:()=>Date.parse(require('../utils/today-coverage').expectedClose()+'T11:00:00Z')});
+  t.after(()=>{provider[field]=original;fs.rmSync(directory,{recursive:true,force:true});});
+}
 test('overlapping symbol sets coalesce, fresh reads are isolated and cost zero calls', async () => {
   const cache = new DailyCache();
   let calls = 0;
@@ -47,6 +54,7 @@ test('overlapping provider and snapshot calls reuse the same daily observations'
   const snapshot=require('../services/snapshot.service');
   const mock=require('../services/mock.service');
   const calls=[];
+  isolatedAcquisition(t,provider,'stockAcquisition');
   t.mock.method(provider,'_loadCandles',async symbol=>{
     calls.push(symbol);
     return mock.getHistoricalOHLCV(symbol,180);
@@ -105,6 +113,7 @@ test('index calls coalesce with bounded concurrency, missing comparisons are nev
     return {data:{chart:{result:[{meta}]}}};
   });
   const provider=require('../services/free-market-data.service');
+  isolatedAcquisition(t,provider,'indexAcquisition');
   const [first,second]=await Promise.all([provider.getMarketData(),provider.getMarketData()]);
   assert.deepEqual(first,second);
   assert.equal(first.nifty.changePct,20);

@@ -56,6 +56,16 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await expect(button('Remove INFY')).toBeVisible();
     await button('Why?').click();
     await expect(page.getByText(/Source: Synthetic EOD fixture/)).toBeVisible();
+    if(['carol','dave'].includes(identity)){
+      const draft=page.getByLabel(/Add NSE symbol/);
+      await draft.fill('TCS');
+      const checked=page.waitForResponse(response=>response.url().endsWith('/api/account/identity'));
+      await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+      await checked;
+      await expect(draft).toHaveValue('TCS');
+      await expect(page.getByText(/Source: Synthetic EOD fixture/)).toBeVisible();
+      await draft.clear();
+    }
     await nav('Portfolio');
     await field('NSE symbol','INFY');
     await field('Quantity','3');

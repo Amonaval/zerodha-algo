@@ -5,7 +5,7 @@
  * No API key, no authentication, no cookies required.
  *
  * Data is 15-minute delayed during market hours (standard for free feeds).
- * Results are cached for 5 minutes to avoid hammering Yahoo Finance.
+ * Actual provider attempts are persisted per instrument in two IST windows.
  *
  * Confirmed working symbols (^NSEI, ^NSEBANK, ^INDIAVIX, sector indices).
  * Yahoo Finance v7 quote API returns 401 — use v8/finance/chart only.
@@ -15,7 +15,9 @@ const axios = require('axios');
 const logger = require('../utils/logger');
 
 const BASE_URL = 'https://query2.finance.yahoo.com/v8/finance/chart';
-const {DailyCache} = require('./daily-cache');
+const {DailyCache,dailyCache} = require('./daily-cache');
+const {DailyAcquisition}=require('./daily-acquisition');
+const path=require('node:path');
 const {expectedClose} = require('../utils/today-coverage');
 const {captureDataMode, assertDataMode} = require('../utils/data-mode');
 
@@ -36,6 +38,9 @@ const SYMBOL_MAP = [
 class FreeMarketDataService {
   constructor() {
     this.indices = new DailyCache({limit:SYMBOL_MAP.length,budget:20});
+    const dir=path.join(__dirname,'../../data/daily-acquisitions');
+    this.stockAcquisition=new DailyAcquisition({directory:path.join(dir,'stocks')});
+    this.indexAcquisition=new DailyAcquisition({directory:path.join(dir,'indices'),limit:SYMBOL_MAP.length});
   }
 
   async _fetchOne(symbol) {
@@ -70,12 +75,12 @@ class FreeMarketDataService {
         assertDataMode(mode);
         const {symbol,key}=queue.shift();
         try{
-          const row=await this.indices.read({symbol:key.toUpperCase(),session,demo:false,dataset:'indices'},
-            ()=>this._fetchOne(symbol));
+          const {value:row}=await this.indexAcquisition.read(key.toUpperCase(),
+            ()=>this.indices.fetch(key,()=>this._fetchOne(symbol)));
           if(row.session<session)lastGood[key]=row;
           else raw[key]=row;
         }catch(error){
-          if(error.stale)lastGood[key]=error.lastGood;
+          if(error.stale)lastGood[key]=error.lastGood.value;
         }
       }
     };
@@ -105,6 +110,7 @@ class FreeMarketDataService {
       bankNifty: raw.bankNifty,
       vix: raw.vix,
       sectors,
+      observations:raw,
     };
 
     logger.info(`FreeMarketData: fetched — NIFTY ${raw.nifty?.changePct?.toFixed(2)}% | VIX ${raw.vix?.price?.toFixed(2)}`);
@@ -116,9 +122,12 @@ class FreeMarketDataService {
    * Throws an error with `.notFound = true` when Yahoo says the symbol doesn't exist.
    * Returns [{ date, open, high, low, close, volume }] oldest → newest.
    */
-  getDailyCandles(symbol) {
-    return require('./daily-cache').dailyCache.read({symbol,session:expectedClose(),demo:false},
-      ()=>this._loadCandles(symbol));
+  getDailyCandlesObservation(symbol) {
+    return this.stockAcquisition.read(symbol,()=>dailyCache.fetch(symbol,()=>this._loadCandles(symbol)));
+  }
+
+  async getDailyCandles(symbol) {
+    return (await this.getDailyCandlesObservation(symbol)).value;
   }
 
   async _loadCandles(nseSymbol) {

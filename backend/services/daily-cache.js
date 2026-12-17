@@ -37,20 +37,21 @@ class DailyCache {
     }
   }
 
-  async read({symbol,session,demo,dataset='candles',source=demo?'sample':'yahoo'}, load) {
+  async read({symbol,session,demo,dataset='candles',source=demo?'sample':'yahoo',window=''}, load) {
     if(typeof symbol!=='string'||!/^[A-Z0-9&-]{1,20}$/.test(symbol)||
       typeof demo!=='boolean'||source!==(demo?'sample':'yahoo')||
-      !['candles','evidence','indices'].includes(dataset)||!/^\d{4}-\d\d-\d\d$/.test(session))
+      !['candles','evidence','indices'].includes(dataset)||!/^\d{4}-\d\d-\d\d$/.test(session)||
+      (window!==''&&(dataset!=='evidence'||!/^\d{4}-\d\d-\d\d:(pre|am|pm|closed)$/.test(window))))
       throw Error('Invalid generic observation');
-    const id = JSON.stringify(['NSE',symbol,dataset,source,demo,session,'1d',2]);
+    const id = JSON.stringify(['NSE',symbol,dataset,source,demo,session,'1d',2,window]);
     const now = this.now();
     let entry = this.entries.get(id);
     if(!entry) {
       for(const [key,row] of this.entries)
-        if(!row.pending && row.session!==session && row.demo===demo)this.entries.delete(key);
+        if(!row.pending && row.demo===demo&&(row.session!==session||row.dataset===dataset&&row.window!==window))this.entries.delete(key);
       const universe = new Set([...this.entries.values()].filter(row=>row.demo===demo).map(row=>row.symbol));
       if(!universe.has(symbol)&&universe.size>=this.limit)throw Error('Daily universe full');
-      entry={symbol,session,demo,until:0};
+      entry={symbol,session,demo,dataset,window,until:0};
       this.entries.set(id,entry);
     }
     if(now>=entry.until && !entry.pending) {
@@ -58,7 +59,7 @@ class DailyCache {
       entry.pending=Promise.resolve().then(()=>upstream?this.fetch(symbol,load):load()).then(value=>{
         if(value==null||Array.isArray(value)&&!value.length)throw Error('Empty observation');
         entry.value=structuredClone(value);
-        entry.until=this.now()+this.ttl;
+        entry.until=this.now()+(window?86400000:this.ttl);
         entry.error=null;
       }).catch(error=>{
         if(error.deferred)throw error;

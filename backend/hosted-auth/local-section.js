@@ -9,12 +9,44 @@ const { createProvider }=require('./provider');
 const { configureWorkspace }=require('../workspace/config');
 const { configureMarketPreview }=require('../market-preview/service');
 const { configureConsentBroker }=require('../broker-preview/personal');
+const {localPersonalEnabled}=require('../services/daily-acquisition');
+const {isDemoMode}=require('../config/kite.config');
 const isAccountPath=path=>/^\/api\/account(?:\/|$)/i.test(path)||/^\/account\/(?:callback|recovery\/callback|broker-preview\/callback|guest-broker\/callback)\/?$/i.test(path);
+function localResearchAllowed(req,accountApp){
+  if(accountApp?.locals.personalDaily!==true)return false;
+  const host=req.get('host');
+  return /^(127\.0\.0\.1|localhost):(3000|5000)$/.test(host||'')&&
+    ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&
+    !req.get('forwarded')&&!req.get('x-forwarded-for')&&!req.get('x-forwarded-host')&&
+    (!req.get('origin')||req.get('origin')==='http://'+host)&&
+    !['cross-site','same-site'].includes(req.get('sec-fetch-site'));
+}
 function mountAccountSection(app,accountApp){
-  const read=require('../services/observations').createObservations(accountApp?.locals.sharedMarket);
+  const {createObservations,readRequestedObservations}=require('../services/observations');
+  const read=createObservations(accountApp?.locals.sharedMarket);
+  const researchAccess=req=>isDemoMode()?null:localResearchAllowed(req,accountApp)?'personal':
+    process.env.SHARED_DAILY_APPROVED_ACK==='true'?'shared':null;
+  app.get('/api/account/observations/symbols',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    const access=researchAccess(req);
+    if(!access||req.get('x-equitysaar-research')!=='daily')return res.status(403).json({code:'observations_not_authorized'});
+    const input=req.query.symbols;
+    if(Object.keys(req.query).some(key=>key!=='symbols')||typeof input!=='string'||input.length>2625)
+      return res.status(400).json({code:'invalid_symbols'});
+    const symbols=input===''?[]:input.split(',');
+    if(symbols.length>125||symbols.some(symbol=>!/^[A-Z0-9&-]{1,20}$/.test(symbol)))
+      return res.status(400).json({code:'invalid_symbols'});
+    try{
+      const market=await readRequestedObservations(symbols,access==='personal');
+      if(researchAccess(req)!==access)return res.status(403).json({code:'observations_not_authorized'});
+      return res.json(compactHistories(market));
+    }catch{return res.status(503).json({code:'observations_unavailable'});}
+  });
   const encoded=new WeakMap();
   app.get('/api/account/observations',async(req,res)=>{
     res.set('Cache-Control','no-store');
+    const access=researchAccess(req);
+    if(access)res.set('X-EquitySaar-Symbol-Research',access);
     try{
       const market=await read();
       if(!market)return res.json(null);
@@ -56,6 +88,8 @@ function createLocalAccountSection(env=process.env,logger=console){
   // Existing personal-only environment bindings are intentionally not used here.
   brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
   marketPreview=optional('account market observations',()=>configureMarketPreview(env));
-  return createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
+  const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
+  section.locals.personalDaily=localPersonalEnabled(env);
+  return section;
 }
 module.exports={isAccountPath,mountAccountSection,createLocalAccountSection};

@@ -28,11 +28,11 @@ class MorningBriefService {
    *
    * Demo must never acquire live observations.
    */
-  async assembleBrief({ includeScans = true } = {}) {
+  async assembleBrief({ includeScans = true, marketData = null } = {}) {
     if (isDemoMode()) return require('./mock.service').getMorningBrief();
     try {
       // ── 1. Real market data from Yahoo Finance (free, no auth) ──────────
-      const market = await freeMarketData.getMarketData();
+      const market = marketData || await freeMarketData.getMarketData();
 
       // ── 2. Market regime from Yahoo VIX ─────────────────────────────────
       const vixPrice = market.vix?.price ?? (isDemoMode() ? this.vixService?.getCurrentVIX() : null);

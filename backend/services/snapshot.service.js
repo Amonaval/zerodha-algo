@@ -29,7 +29,8 @@ const MIN_CANDLES = 30;
 const istDate = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const {captureDataMode,assertDataMode}=require('../utils/data-mode');
 const {dailyCache}=require('./daily-cache');
-const {expectedClose}=require('../utils/today-coverage');
+const {dailyWindow,localPersonalEnabled}=require('./daily-acquisition');
+const {expectedClose,cutoff}=require('../utils/today-coverage');
 
 function writeAtomic(file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -67,29 +68,33 @@ class SnapshotService {
     catch (err) { logger.warn(`[Snapshot] unreadable ${files[files.length - 1]}: ${err.message}`); return null; }
   }
 
-  getPublished() {
-    try { return JSON.parse(fs.readFileSync(path.join(snapDir(false),'published.json'),'utf8')); }
+  getPublished(personal=false) {
+    try { return JSON.parse(fs.readFileSync(path.join(snapDir(false),personal?'personal.json':'published.json'),'utf8')); }
     catch { return null; }
   }
 
   _fetchEntry(symbol, demo) {
-    return dailyCache.read({symbol,session:demo?istDate():expectedClose(),demo,dataset:'evidence'},
+    return dailyCache.read({symbol,session:demo?istDate():expectedClose(),demo,dataset:'evidence',window:demo?'':dailyWindow().key},
       ()=>this._deriveEntry(symbol,demo));
   }
 
   async _deriveEntry(symbol, demo) {
     let candles;
-    let source;
+    let source,observedAt,failed=false;
     if (demo) {
       candles = mockService.getHistoricalOHLCV(symbol, 180);
       source = 'demo';
     } else {
-      candles = await freeMarketData.getDailyCandles(symbol);
+      let observation;
+      try{observation=await freeMarketData.getDailyCandlesObservation(symbol);}
+      catch(error){if(!error.stale||error.notFound)throw error;observation=error.lastGood;failed=true;}
+      candles=observation.value;
+      observedAt=observation.observedAt;
       source = 'Yahoo Finance (daily, ~15-min delayed)';
-      // Yahoo returns today's still-forming candle during the session. Daily "state" must be built on
-      // completed closes only, so drop it until ~16:00 IST (close 15:30 + feed delay).
-      const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
-      if (candles.length && candles[candles.length - 1].date === istDate() && ist.getUTCHours() < 16) candles.pop();
+      // Never promote a morning-cached unfinished candle to a completed close
+      // just because the UI reads it later. Use the original acquisition time.
+      const completed=expectedClose(Date.parse(observation.requestedAt||observedAt));
+      candles=candles.filter(row=>row.date<=completed&&cutoff(row.date));
     }
     if (candles.length < MIN_CANDLES) throw new Error(`only ${candles.length} candles for ${symbol}`);
 
@@ -109,7 +114,9 @@ class SnapshotService {
       averageVolume20: Math.round(candles.slice(-21,-1).reduce((sum,row)=>sum+row.volume,0)/20),
       changePct: demo ? parseFloat(((last.close - prev.close) / prev.close * 100).toFixed(2)) : null,
       candleDate: last.date,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: observedAt||new Date().toISOString(),
+      ...(failed?{failed:true}:{}),
+      priceHistory:candles.slice(-61).map(({date,close})=>({date,close})),
       source,
       state: computeMarketState(symbol, ev.technicals, ev.price),
       prevState: computeMarketState(symbol, prevEv.technicals, prevEv.price),
@@ -151,12 +158,12 @@ class SnapshotService {
     let snap=await this.refresh();
     for(let round=0;round<Math.ceil(dailyUniverse.length/dailyCache.budget);round++){
       if(mode.demo||!snap.deferred?.length||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
-         process.env.SHARED_DAILY_APPROVED_ACK!=='true')break;
+         process.env.SHARED_DAILY_APPROVED_ACK!=='true'&&!localPersonalEnabled())break;
       await wait(61000);
       snap=await this._queue.run('live',()=>{
         assertDataMode(mode);
         if(expectedClose()!==session||process.env.SHARED_DAILY_BUDGET_ACK!=='true'||
-           process.env.SHARED_DAILY_APPROVED_ACK!=='true')return snap;
+           process.env.SHARED_DAILY_APPROVED_ACK!=='true'&&!localPersonalEnabled())return snap;
         return this._refresh(null,false,mode,new Set(snap.deferred));
       });
       if(expectedClose()!==session)break;
@@ -165,8 +172,11 @@ class SnapshotService {
   }
 
   async _refresh(symbols, demo, mode=captureDataMode(),resume=null) {
-    const publish=!symbols&&!demo&&process.env.SHARED_DAILY_APPROVED_ACK==='true';
-    const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...this.getAllWatchlistSymbols()])]
+    const publishShared=!symbols&&!demo&&process.env.SHARED_DAILY_APPROVED_ACK==='true';
+    const publishPersonal=!symbols&&!demo&&localPersonalEnabled();
+    const publish=publishShared||publishPersonal;
+    const targets=[...new Set(symbols || [...(publish?dailyUniverse:[]), ...this.getAllWatchlistSymbols(),
+      ...(publishPersonal?freeMarketData.stockAcquisition.symbols():[])])]
       .filter(s=>typeof s==='string'&&/^[A-Z0-9&-]{1,20}$/.test(s)).slice(0,500);
     const prev=this.getLatest(demo);
     const entries={...(prev?.symbols || {})};
@@ -184,7 +194,8 @@ class SnapshotService {
         const sym = queue.shift();
         try {
           entries[sym] = await this._fetchEntry(sym, demo);
-          failed.delete(sym); invalid.delete(sym);
+          if(entries[sym].failed)failed.add(sym);else failed.delete(sym);
+          invalid.delete(sym);
         } catch (err) {
           if(err.deferred){
             if(publish&&dailyUniverse.includes(sym))deferred.add(sym);
@@ -201,10 +212,10 @@ class SnapshotService {
     const snap = {deferred:[...deferred],date:istDate(),generatedAt:new Date().toISOString(),failed:[...failed],invalid:[...invalid],symbols:entries};
     const dir=snapDir(demo);
     writeAtomic(path.join(dir,`${snap.date}.json`),snap);
-    if(publish){
-      // Only scheduled public refreshes change this projection. An individual
+    for(const personal of [...(publishShared?[false]:[]),...(publishPersonal?[true]:[])]){
+      // Only scheduled fixed-universe refreshes change either projection. An individual
       // addition to a private list cannot change its membership or timestamps.
-      const previous=this.getPublished();
+      const previous=this.getPublished(personal);
       const symbols={},publicFailures=[];
       for(const key of dailyUniverse){
         const keep=deferred.has(key)||(resume&&!resume.has(key));
@@ -212,7 +223,7 @@ class SnapshotService {
         if(keep?previous?.failed?.includes(key):failed.has(key))publicFailures.push(key);
         if(row&&(keep||!invalid.has(key)))symbols[key]=row;
       }
-      writeAtomic(path.join(dir,'published.json'),{symbols,failed:publicFailures});
+      writeAtomic(path.join(dir,personal?'personal.json':'published.json'),{symbols,failed:publicFailures});
     }
     this._prune(dir);
     logger.info(`[Snapshot] ${Object.keys(entries).length} symbols, ${failed.size} failed, ${invalid.size} invalid`);

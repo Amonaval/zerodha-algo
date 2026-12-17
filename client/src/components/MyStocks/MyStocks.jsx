@@ -6,6 +6,8 @@ import {
 import Delete from '@mui/icons-material/Delete';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
+import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer} from 'recharts';
+import {useChartPalette} from '../../design-system/charts';
 import {readScopedResearch,watchEvidence} from '../../services/scopedResearch';
 import { usePrivateQuery, usePrivateScope } from '../../services/PrivateQueryProvider';
 import { readAccountWatchlist,writeAccountWatchlist } from '../../services/accountWatchlist';
@@ -25,6 +27,21 @@ const MOMENTUM = {
 };
 const SIGNAL_COLOR = { positive: 'success', risk: 'error', neutral: 'default' };
 
+function CloseHistory({history,symbol}){
+  const palette=useChartPalette();
+  if(!Array.isArray(history)||history.length<2)return null;
+  return <Box sx={{my:2,minWidth:0}} role="img" aria-label={symbol+' historical daily close chart'}>
+    <Typography variant="caption" color="text.secondary">Historical daily closes · unadjusted price series, not adjusted returns</Typography>
+    <ResponsiveContainer width="100%" height={160}>
+      <LineChart data={history}>
+        <XAxis dataKey="date" minTickGap={32} tick={{fontSize:10,fill:palette.text}}/>
+        <YAxis domain={['auto','auto']} tick={{fontSize:10,fill:palette.text}} width={56}/>
+        <Tooltip contentStyle={palette.tooltip}/>
+        <Line type="linear" dataKey="close" stroke={palette.primary} dot={false} isAnimationActive={false}/>
+      </LineChart>
+    </ResponsiveContainer>
+  </Box>;
+}
 function Row({ item, onRemove, busy }) {
   const [open, setOpen] = useState(false);
   if (item.pending) {
@@ -64,6 +81,8 @@ function Row({ item, onRemove, busy }) {
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>{s.detail}</Typography>
                 </Box>
               ))}
+              {item.technicals&&<Typography variant="body2" sx={{mt:1}}>RSI: {item.technicals.rsi??'—'} · SMA 20: {item.technicals.sma20??'—'} · SMA 50: {item.technicals.sma50??'—'} · MACD histogram: {item.technicals.macd?.histogram??'—'}</Typography>}
+              <CloseHistory history={item.priceHistory} symbol={item.symbol}/>
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
                 Source: {item.source}. Daily observations for research only.
               </Typography>
@@ -139,6 +158,7 @@ export default function MyStocks() {
         <StatePanel title="Build your watchlist" detail="Add the NSE symbols you already own or follow. For example, INFY, DIXON or CDSL." />
       )}
 
+      {research.data?.marketStatus==='provider_unavailable'&&<Alert severity="warning" action={<Button onClick={()=>research.refetch()}>Retry observations</Button>}>Market observations could not be loaded. Your saved stocks are unchanged.</Alert>}
       {research.data?.market&&<Typography variant="caption">{research.data.market.source} · {research.data.market.session} · {research.data.market.stale?'Historical':'Daily close'}</Typography>}
       {data && data.symbols.length > 0 && (
         <FinancialTable>
