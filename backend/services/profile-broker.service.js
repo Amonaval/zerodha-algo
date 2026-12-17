@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { KiteConnect } = require('kiteconnect');
+const {auditedRequest}=require('../utils/provider-audit');
 const root = path.join(__dirname, '../../data/broker-sessions');
 const pending = new Map();
 const MAX_AGE = 10 * 60 * 1000;
@@ -84,24 +85,27 @@ function client(cfg,token) {
   if (token) kite.setAccessToken(token);
   return kite;
 }
-async function exchange(profile, requestToken, cfg) {
-  const s = await client(cfg).generateSession(requestToken,cfg.secret);
+async function exchange(profile, requestToken, cfg,accept=()=>true) {
+  const s = await auditedRequest('kite','legacy-token-exchange',()=>client(cfg).generateSession(requestToken,cfg.secret));
   if (!s?.access_token || !s.user_id) throw new Error('Invalid broker response');
+  if(!accept(s.user_id)){try{await auditedRequest('kite','legacy-revoke',()=>client(cfg,s.access_token).invalidateAccessToken());}catch{}throw Error('Broker identity not approved');}
   save(profile,{token:s.access_token,userId:s.user_id,expiresAt:expiry(),connectedAt:Date.now()},cfg);
 }
-function status(profile,cfg) {
-  const s = cfg && read(profile,cfg);
+function status(profile,cfg,accept=()=>true) {
+  const stored = cfg && read(profile,cfg);
+  const s=stored&&accept(stored.userId)?stored:null;
   return s ? {state:'saved',expiresAt:s.expiresAt,connectedAt:s.connectedAt} : {state:'disconnected'};
 }
-async function holdings(profile,cfg) {
-  const s = read(profile,cfg); if (!s) throw new Error('Reconnect Zerodha');
-  const rows = await client(cfg,s.token).getHoldings();
+async function holdings(profile,cfg,accept=()=>true) {
+  const s = read(profile,cfg); if (!s||!accept(s.userId)) throw new Error('Reconnect Zerodha');
+  const rows = await auditedRequest('kite','legacy-holdings',()=>client(cfg,s.token).getHoldings());
+  if(!accept(s.userId))throw Error('Broker privilege revoked');
   const {brokerHolding}=require('../broker-preview/kite-readonly');
   return rows.map(row=>({...brokerHolding(row),lastPrice:Number.isFinite(row.last_price)?row.last_price:null}));
 }
 async function disconnect(profile,cfg) {
   const s = read(profile,cfg);
-  if (s) await client(cfg,s.token).invalidateAccessToken();
+  if (s) await auditedRequest('kite','legacy-revoke',()=>client(cfg,s.token).invalidateAccessToken());
   fs.rmSync(file(profile),{force:true});
 }
 module.exports = {configurationIssues,settings,start,consume,exchange,status,holdings,disconnect,seal,unseal,expiry};

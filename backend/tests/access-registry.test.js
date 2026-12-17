@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createAccessRegistry}=require('../config/access-registry');
+test('invitations are one-use, name bound and hashed; grants are unique and revocable',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'es-access-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'access.json'),options={file,canRead:s=>s==='founder',profileExists:name=>name==='registered',env:{OWNER_PROFILE:'owner',HOSTED_KITE_CLIENT_ID:'OWNER1'}};
+ const access=createAccessRegistry(options);
+ assert.throws(()=>access.action('member',{action:'invite',name:'friend'}),/admin_forbidden/);
+ const result=access.action('founder',{action:'invite',name:'friend'});
+ const code=result.issued.code;
+ assert.equal(access.invitation('friend',code),'valid');assert.equal(access.invitation('other',code),'none');
+ assert.ok(!fs.readFileSync(file,'utf8').includes(code));
+ access.consume('friend',code);assert.equal(createAccessRegistry(options).invitation('friend',code),'invalid');
+ assert.throws(()=>access.action('founder',{action:'grant',kind:'named',target:'friend',brokerUserId:'AA123'}),/invalid_input/);
+ access.action('founder',{action:'grant',kind:'named',target:'registered',brokerUserId:'AA123'});
+ assert.equal(access.brokerId('named','registered'),'AA123');
+ assert.throws(()=>access.action('founder',{action:'grant',kind:'verified',target:'11111111-1111-4111-8111-111111111111',brokerUserId:'AA123'}),/conflict/);
+ access.action('founder',{action:'revokeGrant',kind:'named',target:'registered'});
+ assert.equal(createAccessRegistry(options).brokerId('named','registered'),null);
+});

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const profileService = require('../services/profile.service');
 const logger = require('../utils/logger');
 const profileAuth = require('../middleware/profile-auth');
-const {enabled:controlEnabled}=require('../config/runtime-controls');
+const {enabled:controlEnabled,getRuntimeControls}=require('../config/runtime-controls');
 
 const router = express.Router();
 const { SerialQueue } = require('../utils/serial-queue');
@@ -54,8 +54,8 @@ const track = (name, event, meta) =>
 
 // What the sign-in screen needs to know
 router.get('/access/config', (req, res) => {
-  const needsCode = inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV === 'production';
-  res.json({ success: true, data: { needsCode, signupEnabled: controlEnabled('namedSignup')&&(inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV !== 'production'), guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
+  const needsCode = !!getRuntimeControls() || inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || process.env.NODE_ENV === 'production';
+  res.json({ success: true, data: { needsCode, signupEnabled: controlEnabled('namedSignup')&&(getRuntimeControls()?.access.hasInvites()===true || inviteCodes().length > 0 || !!process.env.OWNER_INVITE_CODE || (!getRuntimeControls()&&process.env.NODE_ENV !== 'production')), guestEnabled: guestEnabled(), modeLocked: process.env.LOCK_DEMO_MODE === 'true' } });
 });
 
 // One-click "explore" account: no code, random name, sample watchlist, paper trading.
@@ -84,7 +84,9 @@ router.post('/access/signup', async (req, res) => {
   const reserved = name === process.env.OWNER_PROFILE;
   const ownerCode = String(process.env.OWNER_INVITE_CODE || '');
   const given = String(req.body?.inviteCode || '');
-  const ok = reserved ? !!ownerCode && Buffer.byteLength(ownerCode) === Buffer.byteLength(given) && crypto.timingSafeEqual(Buffer.from(ownerCode),Buffer.from(given)) : codeValid(given);
+  const access=getRuntimeControls()?.access;
+  const invitation=reserved?'none':access?.invitation(name,given)||'none';
+  const ok = invitation==='valid'?true:invitation==='invalid'?false:reserved ? !!ownerCode && Buffer.byteLength(ownerCode) === Buffer.byteLength(given) && crypto.timingSafeEqual(Buffer.from(ownerCode),Buffer.from(given)) : access&&!inviteCodes().length?false:codeValid(given);
   if (ok === null) return res.status(503).json({ success: false, message: 'Sign-up is not enabled on this server (no INVITE_CODES set).' });
   if (!ok) return res.status(403).json({ success: false, message: 'Invalid invite code.' });
   if (name.startsWith('guest-') || !NAME_RE.test(name)) return res.status(400).json({ success: false, message: 'Name: 2-30 characters, letters, numbers, - or _.' });
@@ -92,6 +94,7 @@ router.post('/access/signup', async (req, res) => {
     await signupQueue.run(name, async () => {
     const dir = path.join(PROFILES_DIR, name);
     const exists = fs.existsSync(path.join(dir, 'config.json'));
+    if(invitation==='valid'&&access.invitation(name,given)!=='valid')return res.status(403).json({success:false,message:'Invitation is no longer available.'});
     let token = null;
     if (exists) {
       if (!reserved || profileAuth.hasToken(name)) {
@@ -99,6 +102,7 @@ router.post('/access/signup', async (req, res) => {
       }
       token = profileAuth.issueToken(name);
     } else {
+      if(invitation==='valid')access.consume(name,given);
       await profileService.createProfile({ name, displayName: name, capital: 100000, paperTrading: true });
       token = profileAuth.issueToken(name);
       if (req.body?.sampleWatchlist) {

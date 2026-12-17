@@ -95,16 +95,19 @@ function createLocalAccountSection(env=process.env,logger=console){
   function optional(label,fn){try{return fn();}catch{logger.warn('Optional '+label+' is unavailable; the application remains usable.');return null;}}
   provider=optional('verified account sign-in',()=>createProvider(env));
   workspaceRepository=optional('account storage',()=>configureWorkspace(env,provider));
-  brokerPreview=optional('personal broker connection',()=>configurePersonalBroker(env,workspaceRepository));
-  if(!brokerPreview)brokerPreview=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository));
+  const personal=optional('personal broker connection',()=>configurePersonalBroker(env,workspaceRepository));
+  const expected=subject=>controlEnabled('memberBroker',false)?getRuntimeControls()?.access.brokerId('verified',subject):null;
+  const consent=optional('broker connection',()=>configureConsentBroker(env,workspaceRepository,fetch,expected));
   marketPreview=optional('account market observations',()=>configureMarketPreview(env));
-  if(brokerPreview){
-    const broker=brokerPreview;
-    const enabled=()=>controlEnabled('personalBroker');
+  if(personal||consent){
+    const select=c=>personal&&c.subject===env.HOSTED_KITE_OWNER_UUID?.toLowerCase()?personal:consent;
+    const permitted=c=>select(c)===personal?!!personal&&controlEnabled('personalBroker'):!!consent&&!!expected(c.subject);
     const denied=()=>{throw Object.assign(Error('broker_approval_required'),{code:'broker_approval_required',status:403});};
-    brokerPreview={status:c=>enabled()?broker.status(c):{available:false,synthetic:false,state:'approval_required',reason:'personal_disabled'},
-      start:c=>enabled()?broker.start(c):denied(),complete:(c,q)=>enabled()?broker.complete(c,q):denied(),
-      holdings:c=>enabled()?broker.holdings(c):denied(),disconnect:c=>broker.disconnect(c),endSession:c=>broker.endSession(c)};
+    brokerPreview={status:c=>permitted(c)?select(c).status(c):{available:false,synthetic:false,state:'approval_required',reason:'privilege_required'},
+      start:c=>permitted(c)?select(c).start(c):denied(),
+      async complete(c,q){if(!permitted(c))return denied();const service=select(c),result=await service.complete(c,q);if(!permitted(c)){service.endSession(c);return denied();}return result;},
+      async holdings(c){if(!permitted(c))return denied();const result=await select(c).holdings(c);if(!permitted(c))return denied();return result;},
+      disconnect:c=>select(c)?.disconnect(c)||denied(),endSession:c=>select(c)?.endSession(c)};
   }
   const section=createHostedAuthApp({provider,workspaceRepository,brokerPreview,marketPreview,adminRuntime:getRuntimeControls(),shareMarket:env.HOSTED_EOD_SHARED_ACK==='true',section:true,devOrigin:'http://127.0.0.1:3000',origin:'http://127.0.0.1:5000'});
   section.locals.personalDaily=localPersonalEnabled(env);
