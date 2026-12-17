@@ -64,7 +64,7 @@ export function watchEvidence(model,item){
   return {...item,...observation.evidence,pending:false,status:historical||market.stale?'failed':'available',
     summary:observation.evidence?.summary||'Supplied close ₹'+observation.close,
     sector:observation.sector,price:Number(observation.close),candleDate:historical?.session||market.session,source:market.source,
-    changePct:historical?null:model.pulse.rows.find(stock=>stock.symbol===observation.symbol)?.changePct??null};
+    changePct:historical||market.stale?null:model.pulse.rows.find(stock=>stock.symbol===observation.symbol)?.changePct??null};
 }
 
 export function scanObservations(model,rule){
@@ -119,6 +119,9 @@ export function filterObservedStocks(model,filters){
 }
 
 export const SECTOR_LABELS=Object.freeze({NIFTYBANK:'Bank',NIFTYIT:'IT',NIFTYAUTO:'Auto',NIFTYPHARMA:'Pharma',NIFTYFMCG:'FMCG',NIFTYMETAL:'Metal',NIFTYREALTY:'Realty',NIFTYMEDIA:'Media',NIFTYPSUBANK:'PSU Bank',NIFTYPRIVATEBANK:'Private Bank',NIFTYHEALTHCARE:'Healthcare',NIFTYCONSUMERDURABLES:'Consumer Durables',NIFTYOILANDGAS:'Oil & Gas',NIFTYFINANCIALSERVICES:'Financial Services'});
+export function sectorSnapshots(market){
+  return (market?.sectorSnapshots||[]).filter(row=>Object.hasOwn(SECTOR_LABELS,row.symbol)&&Number.isFinite(row.change)&&Number.isFinite(Date.parse(row.asOf))).map(row=>({...row,label:SECTOR_LABELS[row.symbol]}));
+}
 export function sectorObservations(market){
   if(!market||market.stale!==false||!Array.isArray(market.sectors))return {rows:[],covered:0,total:0};
   const seen=new Set(),rows=[];

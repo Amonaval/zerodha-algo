@@ -66,6 +66,7 @@ function dailyBundle(entries, demo, failures=[], total=universe.length) {
       keyLevels,state,returnHistory,priceHistory}=row;
     const comparable=!stale&&(demo||row.adjustmentsVerified===true)&&row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0;
     return {symbol,close:String(price),previousClose:comparable?String(previousClose):null,
+      observedPreviousClose:!stale&&row.prevCandleDate===previousSession&&Number.isFinite(previousClose)&&previousClose>0?String(previousClose):null,
       comparable,volume,averageVolume20,evidence:{signals,summary,technicals,keyLevels,state,
         generatedAt:row.fetchedAt,returnHistory,priceHistory,events:comparable?diffEntry(row):[]}};
   });
@@ -160,6 +161,14 @@ async function readRequestedObservations(symbols,personal=false) {
     bundle.indices=project({nifty:'NIFTY50',bankNifty:'NIFTYBANK'});
     bundle.sectors=project({bankNifty:'NIFTYBANK',IT:'NIFTYIT',Auto:'NIFTYAUTO',Pharma:'NIFTYPHARMA',
       FMCG:'NIFTYFMCG',Metals:'NIFTYMETAL',Realty:'NIFTYREALTY'});
+    // Intraday index snapshots are descriptive only; never enter the aligned portfolio benchmark.
+    const quotes=mapping=>Object.entries(mapping).flatMap(([key,symbol])=>{
+      const row=indexData.observations?.[key];
+      return row&&Number.isFinite(row.changePct)&&Number.isFinite(Date.parse(row.asOf))?
+        [{symbol,price:row.price,change:row.changePct,asOf:row.asOf}]:[];
+    });
+    bundle.indexSnapshots=quotes({nifty:'NIFTY50',bankNifty:'NIFTYBANK',vix:'INDIAVIX'});
+    bundle.sectorSnapshots=quotes({bankNifty:'NIFTYBANK',IT:'NIFTYIT',Auto:'NIFTYAUTO',Pharma:'NIFTYPHARMA',FMCG:'NIFTYFMCG',Metals:'NIFTYMETAL',Realty:'NIFTYREALTY',Energy:'NIFTYOILANDGAS'});
     if(indexData.coverage?.covered){
       bundle.brief=await require('./morning-brief.service').assembleBrief({includeScans:false,marketData:indexData});
     }

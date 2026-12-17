@@ -4,7 +4,7 @@ export const signedMoney=value=>signed(value,rupees);
 export const pct=percentChange;
 export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
 export function buildPulse(holdings,brief,market){
-  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null};
+  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],volumeRows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null};
   if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
   for(const rows of [holdings,market.stocks,market.indices]){
     if(new Set(rows.map(row=>row.symbol)).size!==rows.length)return empty;
@@ -18,6 +18,10 @@ export function buildPulse(holdings,brief,market){
   const rows=brief.rows.flatMap(row=>{
     const observation=observations.get(row.symbol),values=parse(observation);
     return values?[{...row,...values,volume:observation.volume,averageVolume20:observation.averageVolume20}]:[];
+  });
+  const volumeRows=brief.rows.flatMap(row=>{
+    const observation=observations.get(row.symbol),close=units(observation?.close);
+    return close===null?[]:[{...row,close,previous:null,changePct:null,volume:observation.volume,averageVolume20:observation.averageVolume20}];
   });
   let value=0n,prior=0n,ownedCovered=0;
   for(const holding of holdings){
@@ -34,7 +38,7 @@ export function buildPulse(holdings,brief,market){
   // A fixed basket has no external flows by construction.
   const returnPct=complete?closeReturn(prior,value,0n,0n):null;
   const benchmark=indices.find(row=>row.symbol==='NIFTY50');
-  return {available:true,contributions,covered:rows.length,total:brief.uniqueCount,rows,indices,ownedCovered,ownedTotal:holdings.length,
+  return {available:true,contributions,covered:rows.length,total:brief.uniqueCount,rows,volumeRows,indices,ownedCovered,ownedTotal:holdings.length,
     value:complete?value:null,change:complete?value-prior:null,returnPct,
     benchmarkGap:returnPct!==null&&benchmark?
       pct(value*benchmark.previous-prior*benchmark.close,prior*benchmark.previous):null};

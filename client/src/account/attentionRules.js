@@ -4,10 +4,12 @@ export function buildAttention(pulse){
   const items=[];
   const impacts=new Map((pulse.contributions||[]).map(row=>[row.symbol,row.change]));
   let volumeCovered=0;
-  for(const row of pulse.rows){
-    const delta=row.close-row.previous;
-    const abs=delta<0n?-delta:delta;
-    const priceMove=abs*100n>=row.previous*3n;
+  const available=new Map((pulse.volumeRows||[]).map(row=>[row.symbol,row]));
+  for(const row of pulse.rows)available.set(row.symbol,row);
+  for(const row of available.values()){
+    const delta=row.previous===null?null:row.close-row.previous;
+    const abs=delta===null?null:delta<0n?-delta:delta;
+    const priceMove=abs!==null&&abs*100n>=row.previous*3n;
     const volumeKnown=Number.isSafeInteger(row.volume)&&row.volume>=0&&Number.isSafeInteger(row.averageVolume20)&&row.averageVolume20>0;
     if(volumeKnown)volumeCovered++;
     const volumeMove=volumeKnown&&BigInt(row.volume)>=BigInt(row.averageVolume20)*2n;

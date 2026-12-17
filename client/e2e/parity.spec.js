@@ -41,6 +41,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
       await enter(button('Sign in'));
     }
     await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+    await page.getByText('Data coverage and review details',{exact:true}).click();
     await expect(page.getByText(/Shared feed covers 4.*4 stocks/)).toBeVisible();
     console.log(identity,'entry to Today with observations (ms)',Math.round(performance.now()-started));
     await nav('My Stocks');
@@ -79,6 +80,7 @@ for (const identity of ['guest', 'named', 'browser', 'carol', 'dave']) {
     await nav('Today');
     await expect(page.getByText('Close-to-close move: -4.00%.')).toBeVisible();
     console.log(identity,'return to Today with movement (ms)',Math.round(performance.now()-started));
+    await page.getByText('Data coverage and review details',{exact:true}).click();
     await expect(page.getByText('Sample business disclosure for review')).toBeVisible();
     await page.getByRole('button',{name:/More market detail/}).click();
     await nav('Scanner');

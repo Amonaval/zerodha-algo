@@ -19,3 +19,8 @@ it('prioritizes actual rupee impact among owned threshold crossings',()=>{
  expect(buildAttention(pulse).items.map(x=>x.symbol)).toEqual(['B','A','C']);
  expect(buildAttention(pulse).items[0].impact).toBe(-100n);
 });
+
+it('evaluates volume even when a price comparison is unavailable',()=>{
+ const a=buildAttention({available:true,total:1,covered:0,rows:[],volumeRows:[{symbol:'INFY',close:120n,previous:null,changePct:null,volume:300,averageVolume20:100}]});
+ expect(a.volumeCovered).toBe(1);expect(a.items[0].volumeMove).toBe(true);expect(a.items[0].priceMove).toBe(false);expect(a.complete).toBe(false);
+});

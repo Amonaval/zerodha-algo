@@ -673,8 +673,6 @@ function MarketDetail({model,refresh}){
   }
   data.comparisonUnavailable=data.pending.length===tracked.size;
   return <Box sx={{my:2}}>
-    <MarketStrip market={brief}/>
-    {tracked.size?<AttentionSection data={data}/>:<EmptyWatchlist/>}
     <ResearchSection research={research}/>
     {tracked.size>0&&<Button variant="outlined" disabled={reviewed} onClick={()=>{
       track('today_reviewed',{tracked:tracked.size,evaluated:tracked.size-data.pending.length,complete:!data.pending.length});
@@ -683,6 +681,8 @@ function MarketDetail({model,refresh}){
     <Button size="small" onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore}
       endIcon={showMore?<ExpandLess/>:<ExpandMore/>}>More market detail (sectors, setups, scans, what changed)</Button>
     <Collapse in={showMore} unmountOnExit>
+      <MarketStrip market={brief}/>
+      {tracked.size?<AttentionSection data={data}/>:<EmptyWatchlist/>}
       <Grid container spacing={2} sx={{mt:1}}>
         {brief?<><Grid size={{xs:12,md:4}}><MorningBriefCard brief={brief} onRetry={refresh}/></Grid>
           <Grid size={{xs:12,md:4}}><OpportunitiesCard brief={brief}/></Grid>

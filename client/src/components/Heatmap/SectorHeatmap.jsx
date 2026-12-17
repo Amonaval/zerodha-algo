@@ -17,7 +17,7 @@ import Refresh from '@mui/icons-material/Refresh';
 import apiService from '../../services/api.service';
 import { readDisplayRefresh } from '../Settings/MarketDataSettings';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
-import {readScopedResearch,sectorObservations} from '../../services/scopedResearch';
+import {readScopedResearch,sectorObservations,sectorSnapshots} from '../../services/scopedResearch';
 import {signedPct} from '../../account/marketPulseMath';
 
 const changeColor = (change) => {
@@ -35,16 +35,17 @@ const textColor = () => '#fff';
 function ScopedSectorHeatmap(){
   const query=usePrivateQuery('research-observations',{},readScopedResearch);
   const market=query.data?.market;
+  const snapshots=sectorSnapshots(market);
   let result=null;
   try{if(query.data)result=sectorObservations(market);}catch{/* invalid observation response must not display values */}
   return <Box>
     <PageHeader title="Sector heatmap" description="Compare supplied sector index moves. Equal-area tiles; colour represents close-to-close change."
       actions={<Button variant="outlined" startIcon={<Refresh/>} disabled={query.isFetching} onClick={()=>query.refetch()}>Refresh observations</Button>}/>
-    <Alert severity="info" sx={{mb:2}}>Sector indices and equal-weight stock groups are shown separately. Coverage is limited to supplied closes.</Alert>
+    <Typography color="text.secondary" sx={{mb:2}}>Sector performance from the latest available market snapshot.</Typography>
     {query.isError|| (query.data&&!result)?<Alert severity="warning">Sector observations could not be validated. No result is confirmed.</Alert>:!query.data?<Typography>Loading sector observations…</Typography>:<>
       {market&&<Typography variant="caption" display="block" color="text.secondary" sx={{mb:1}}>{market.synthetic?'Synthetic demo · ':''}{market.source} · Close {market.session} vs {market.previousSession} · Not live quotes</Typography>}
       {market?.stale&&<Alert severity="warning" sx={{mb:2}}>Supplied observations are stale or historical. No current comparison is displayed.</Alert>}
-      {result?.total>0?<><Typography variant="body2" sx={{mb:1}}>Comparable sector indices: {result.covered} / {result.total} supplied</Typography>
+      {snapshots.length>0?<><Grid container spacing={2}>{snapshots.map(row=><Grid size={{xs:6,sm:4,md:3}} key={row.symbol}><Card sx={{bgcolor:changeColor(row.change),color:textColor()}}><CardContent><Typography fontWeight={700}>{row.label}</Typography><Typography variant="h5">{signedPct(row.change)}</Typography><Typography variant="caption">{new Date(row.asOf).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</Typography></CardContent></Card></Grid>)}</Grid><Typography variant="body2" color="text.secondary" sx={{my:1}}>Cached index quotes versus provider previous close; not a live stream.</Typography></>:result?.total>0?<><Typography variant="body2" sx={{mb:1}}>Comparable sector indices: {result.covered} / {result.total} supplied</Typography>
         <Grid container spacing={2}>{result.rows.map(row=><Grid size={{xs:6,sm:4,md:3}} key={row.symbol}>
           <Card sx={{bgcolor:changeColor(row.change),color:textColor(),minHeight:100}}><CardContent>
             <Typography variant="subtitle1" fontWeight="bold">{row.label}</Typography>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
+import {summarizeValuation,rupees,units,percentChange} from './portfolioCostMath.js';
 import { buildToday } from './todayBriefModel.js';
 import {buildPulse,signedPct} from './marketPulseMath.js';
 import BriefReview from './BriefReview.jsx';
@@ -24,6 +25,13 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
   const shown=expanded?rows:rows.slice(0,6);
   const briefKey=JSON.stringify([holdings,watchlist,market]);
   const loaded=Number.isFinite(receivedAt)?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(receivedAt):null;
+  if(embedded)return <Paper component="section" aria-labelledby="account-today-heading" variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
+    <Typography id="account-today-heading" variant="h4" component="h1">Today</Typography>
+    <CompactOverview holdings={holdings} watchlist={watchlist} market={market} brief={brief} pulse={pulse}/>
+    {brief.available&&brief.uniqueCount===0&&<Stack component="form" direction={{xs:'column',sm:'row'}} gap={1} onSubmit={e=>{e.preventDefault();if(/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)&&!disabled)onTrack(quickSymbol);}}><TextField label="First NSE stock" size="small" value={quickSymbol} onChange={e=>setQuickSymbol(e.target.value.toUpperCase())}/><Button type="submit" variant="contained" disabled={disabled||!/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)}>Track first stock</Button></Stack>}
+    {brief.available&&brief.uniqueCount>0&&<><Attention pulse={pulse} compact/><Button onClick={()=>setShowDetails(v=>!v)}>{showDetails?'Hide stock review list':'Show stock review list'}</Button>{showDetails&&<Box component="ul" aria-label="Personal stock review list" sx={{listStyle:'none',p:0}}>{brief.rows.map(row=><Box component="li" key={row.symbol} sx={{display:'flex',justifyContent:'space-between',py:1}}><Typography>{row.symbol}</Typography>{row.owned&&!row.tracked&&<Button disabled={disabled||brief.watchCapacity===0} aria-label={'Track '+row.symbol+' from Today'} onClick={()=>onTrack(row.symbol)}>Track stock</Button>}</Box>)}</Box>}</>}
+    <Box component="details"><Typography component="summary" sx={{cursor:'pointer'}}>Data coverage and review details</Typography><MarketPulse pulse={pulse} market={market}/>{brief.available&&brief.uniqueCount>0&&<><CompanyEvents market={market} brief={brief}/><BriefReview key={briefKey} pulse={pulse} market={market}/></>}{loaded&&<Typography variant="caption">Workspace loaded on this device: {loaded} IST. Not a market-data timestamp.</Typography>}</Box>
+  </Stack></Paper>;
   return <Paper component="section" aria-labelledby="account-today-heading" variant="outlined" sx={{p:{xs:2,sm:3}}}>
     <Stack spacing={2}>
       <Stack direction="row" sx={{justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:1}}>
@@ -76,4 +84,23 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
       </>}
     </Stack>
   </Paper>;
+}
+
+function CompactOverview({holdings,watchlist,market,brief,pulse}){
+  if(!brief.available)return <Alert severity="warning">Saved records need review.</Alert>;
+  const valuation=summarizeValuation(holdings,watchlist,market);
+  const snapshots=market?.indexSnapshots||[];
+  const indexes=snapshots.length?snapshots:(market?.indices||[]).map(row=>({symbol:row.symbol,price:Number(row.close),change:pulse.indices.find(x=>x.symbol===row.symbol)?.changePct}));
+  const names={NIFTY50:'Nifty 50',NIFTYBANK:'Bank Nifty',INDIAVIX:'India VIX',NIFTYMIDCAP100:'Nifty Midcap 100',NIFTYSMALLCAP100:'Nifty Smallcap 100'};
+  return <>
+    {market?<Typography color="text.secondary" variant="body2">{market.synthetic?'Synthetic demo · '+market.source:'Daily stock closes'} · {market.session}{market.stale?' · Historical':''}</Typography>:<Alert severity="info">Market data unavailable. Your saved investments are unchanged.</Alert>}
+    {indexes.length>0&&<Box sx={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:1}}>{indexes.map(row=><Paper variant="outlined" key={row.symbol} sx={{p:1.5}}><Typography color="text.secondary">{names[row.symbol]||row.symbol}</Typography><Typography variant="h5">{row.price.toLocaleString('en-IN',{maximumFractionDigits:2})}</Typography><Typography color={row.change>0?'success.main':row.change<0?'error.main':'text.secondary'}>{Number.isFinite(row.change)?signedPct(row.change):'—'}</Typography>{row.asOf&&<Typography variant="caption">{new Date(row.asOf).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</Typography>}</Paper>)}</Box>}
+    <Box><Typography variant="h6">My portfolio</Typography>{holdings.length===0?<Typography color="text.secondary">No holdings added yet.</Typography>:valuation.value!==null?<><Typography variant="h4">{rupees(valuation.value)}</Typography><Typography color="text.secondary">Value at supplied close · {market.session}</Typography></>:<Typography color="text.secondary">{valuation.covered}/{valuation.total} holdings priced. Total unavailable.</Typography>}<Button component={Link} to="/portfolio">View portfolio</Button></Box>
+    <Box><Typography variant="h6">My Stocks · {brief.watchCount}</Typography>{watchlist.slice(0,6).map(({symbol})=>{
+      const row=market?.stocks.find(item=>item.symbol===symbol);
+      const previous=units(row?.observedPreviousClose),close=units(row?.close);
+      const change=!market?.stale&&previous!==null&&close!==null?percentChange(close-previous,previous):null;
+      return <Box key={symbol} sx={{display:'flex',justifyContent:'space-between',alignItems:'center',py:1,borderBottom:1,borderColor:'divider'}}><Typography fontWeight={600}>{symbol}</Typography><Box sx={{textAlign:'right'}}><Typography>{close===null?'—':rupees(close*10000n)}</Typography>{change!==null&&<Typography variant="body2" color={change>=0?'success.main':'error.main'}>{signedPct(change)} observed</Typography>}</Box></Box>;
+    })}<Button component={Link} to="/my-stocks">Open My Stocks</Button>{!market?.synthetic&&<Typography variant="body2" color="text.secondary">Observed price moves are unadjusted and can include corporate actions.</Typography>}</Box>
+  </>;
 }
