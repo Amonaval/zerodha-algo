@@ -4,7 +4,7 @@ import {
   Box, Paper, Typography, Grid, Card, CardContent, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Collapse, IconButton, LinearProgress, Alert,
-  CircularProgress, Button
+  CircularProgress, Button, Pagination
 } from '@mui/material';
 import KeyboardArrowDown from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUp from '@mui/icons-material/KeyboardArrowUp';
@@ -118,6 +118,7 @@ export default function PortfolioIntelligence() {
   const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market:combinedMarket,reviewRequired,refreshBroker,brokerRefreshing,brokerValuation}=useInvestmentResearch(scope);
   const [view,setView]=useState('combined');
   const [,setReviewVersion]=useState(0);
+  const [pairPage,setPairPage]=useState(1);
   const loading = query.isFetching;
   const error = query.error && (query.error.response?.data?.message || query.error.message || 'Server error');
   const load = () => { void query.refetch(); };
@@ -139,6 +140,8 @@ export default function PortfolioIntelligence() {
   })??[];
   const sectors=complete?analysis?.sectors??[]:[];
   const correlations=complete?analysis?.correlations??[]:[];
+  const pages=Math.ceil(correlations.length/5);
+  const page=Math.min(pairPage,pages);
   const unresolved=ownership?.unresolved.filter(item=>view==='combined'||(view==='zerodha'&&item.scope==='broker'))??[];
   function decide(key,decision){
     if(!snapshot||scope.revoked||scope.brokerStocks!==snapshot||snapshot.expiresAt<=Date.now())return;
@@ -151,7 +154,7 @@ export default function PortfolioIntelligence() {
       <PageHeader title="Portfolio intelligence" description="Your investments, performance and allocation." actions={<Button variant="outlined" size="small" startIcon={<Refresh />} onClick={load} disabled={loading}>Refresh</Button>} />
       <Box sx={{display:'flex',gap:1,flexWrap:'wrap',mb:2}} role="group" aria-label="Investment source">
         {Object.entries({combined:'Combined Portfolio',zerodha:'Zerodha',manual:'Manual'}).map(([id,label])=>
-          <Button key={id} variant={view===id?'contained':'outlined'} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</Button>)}
+          <Button key={id} variant={view===id?'contained':'outlined'} aria-pressed={view===id} onClick={()=>{setView(id);setPairPage(1);}}>{label}</Button>)}
       </Box>
       {view!=='manual'&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld until confirmed.</Alert>}
       {view!=='manual'&&brokerError&&<Alert severity="warning" sx={{mb:2}}>Broker refresh or connection review is incomplete. Combined totals are withheld. Saved records are unchanged.</Alert>}
@@ -302,7 +305,7 @@ export default function PortfolioIntelligence() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {correlations.map((c, i) => (
+                    {correlations.slice((page-1)*5,page*5).map((c, i) => (
                       <TableRow key={i} hover>
                         <TableCell><strong>{c.symbolA}</strong> ↔ <strong>{c.symbolB}</strong></TableCell>
                         <TableCell align="right">
@@ -321,6 +324,7 @@ export default function PortfolioIntelligence() {
                   </TableBody>
                 </Table>
               </TableContainer>
+              {pages>1&&<Pagination aria-label="Correlation pages" size="small" sx={{mt:1}} count={pages} page={page} siblingCount={0} onChange={(_,next)=>setPairPage(next)}/>}
             </Paper>
           )}
         </>

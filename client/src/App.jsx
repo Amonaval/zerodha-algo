@@ -324,21 +324,21 @@ function AppShell({ identity }) {
           <Drawer variant={mobile ? 'temporary' : 'permanent'} open={mobile ? mobileOpen : true} onClose={() => setMobileOpen(false)}
             sx={{ width: mobile ? 0 : drawerWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' } }}>
             {!mobile && <Toolbar sx={{ minHeight: 64 }} />}
-            <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: 1.5 }}>
+            <Box component="nav" aria-label="Main navigation" sx={{ overflow: 'auto', px: rail ? .75 : 1.25, py: .75 }}>
               {mobile && <Box sx={{ px: 1, pb: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><Typography variant="h6">{APP_NAME}</Typography><IconButton aria-label="Close navigation" onClick={() => setMobileOpen(false)}><ChevronLeft /></IconButton></Box>}
-              {!rail && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{browser?identity.profileName:verified ? 'Verified account' : `${activeProfile?.startsWith('guest-') ? 'Guest' : 'Local profile'} · ${activeProfile}`}</Typography>}
+              {!rail && !verified && <Typography variant="caption" sx={{ color: "text.secondary", px: 1, display: 'block', overflowWrap: 'anywhere', mb: 1 }}>{browser?identity.profileName:verified ? 'Verified account' : `${activeProfile?.startsWith('guest-') ? 'Guest' : 'Local profile'} · ${activeProfile}`}</Typography>}
               <List dense disablePadding>
                 {navSections.map((section, si) => (
                   <React.Fragment key={si}>
                     {section.header && !rail && (section.collapsible ?
                       <Button fullWidth size="small" color="inherit" aria-expanded={advancedOpen} endIcon={advancedOpen ? <ExpandLess /> : <ExpandMore />} onClick={() => setAdvancedOpen(o => !o)} sx={{ justifyContent: 'space-between', color: 'text.secondary', fontSize: '.75rem' }}>{section.header}</Button> :
-                      <ListSubheader disableSticky sx={{ bgcolor: 'transparent', lineHeight: '28px', fontSize: '.72rem', color: 'text.secondary', px: 1 }}>{section.header}</ListSubheader>)}
+                      <ListSubheader disableSticky sx={{ bgcolor: 'transparent', lineHeight: '23px', fontSize: '.72rem', color: 'text.secondary', px: 1 }}>{section.header}</ListSubheader>)}
                     <Collapse in={rail || !section.collapsible || advancedOpen} timeout="auto">
                       {section.items.map(item => (
-                        <ListItem key={item.path} disablePadding sx={{ mb: .25 }}>
+                        <ListItem key={item.path} disablePadding>
                           <Tooltip title={rail ? item.text : ''} placement="right">
                             <ListItemButton component={NavLink} to={item.path} end aria-label={item.text} onClick={() => { setMobileOpen(false); if (section.collapsible) setAdvancedOpen(true); }}
-                              sx={{ minHeight: 38, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
+                              sx={{ minHeight: mobile ? 42 : 34, py: 0, px: rail ? 1 : 1.25, justifyContent: rail ? 'center' : 'flex-start', '&.active': { fontWeight: 650 } }}>
                               <ListItemIcon sx={{ minWidth: rail ? 0 : 32, color: 'text.secondary', '& svg': { fontSize: '1.15rem' } }}>{item.icon}</ListItemIcon>
                               {!rail && <ListItemText primary={item.text} slotProps={{ primary: { sx: { fontSize: '.82rem', fontWeight: 'inherit' } } }} />}
                             </ListItemButton>
@@ -346,7 +346,7 @@ function AppShell({ identity }) {
                         </ListItem>
                       ))}
                     </Collapse>
-                    {si < navSections.length - 1 && <Divider sx={{ my: 1 }} />}
+                    {si < navSections.length - 1 && <Divider sx={{ my: .5 }} />}
                   </React.Fragment>
                 ))}
               </List>
