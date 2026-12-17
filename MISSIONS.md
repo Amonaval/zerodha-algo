@@ -1,5 +1,5 @@
 # Missions — current state and ordered roadmap
-**NOW: M3R, restore one product. M4 frozen.** Baseline 8f0fddd, [CI 49846414433](https://github.com/Amonaval/zerodha-algo/actions/runs/49846414433): 8/8 jobs, 103 backend, 107 frontend, 17 browser tests passed. Founder acceptance FAILED: legacy guest/named have rich research, browser/Supabase lack it but have newer private tools; internal links/logout reload. M1–M3 engineering candidates only, not product acceptance.
+**NOW: M3R candidate locally verified. M4 frozen pending founder acceptance.** Baseline 8f0fddd, [CI 49846414433](https://github.com/Amonaval/zerodha-algo/actions/runs/49846414433): 8/8 jobs, 103 backend, 107 frontend, 17 browser tests passed. Baseline founder acceptance FAILED: legacy guest/named have rich research, browser/Supabase lack it but have newer private tools; internal links/logout reload. M1–M3 engineering candidates only, not product acceptance.
 
 ## M3R — one consolidated batch
 1. Inventory both old/new capabilities, routes and storage; write golden parity scenarios for all four modes first. No feature expansion.
@@ -18,4 +18,10 @@
 | M5 (conditional) | Choose ONE pilot-proven need: thesis/review, fundamental valuation, longitudinal benchmark or evidence summaries; source/cost feasible |
 
 No deploy, live provider/cloud mutation or real order without approval. [Detailed gates](docs/VALIDATION.md).
-**Closure record:** exact SHA, tests, visible outcome, unresolved limits, next action once per batch here. 16 Dec docs reset preserves history in [archive](archive/2026-12-16/INDEX.md); no runtime change. Next M3R, not M4.
+
+## Current batch
+Implementation `3983b618709b5b909509455b12ba7e5707928fdc` on `ffe897a` unifies the primary routes, daily observations, private adapters, exact portfolio math, CSV/portable backup and SPA identity changes. Local pinned verification passed 114 backend and 109 frontend tests, lint, types and build. All 23 Playwright journeys passed, including all four modes and two fixture accounts, no internal document reloads or external requests in the parity scenarios, cross-tab isolation, password recovery, native CSV, JSON backup, explicit copy and replay. No dependency or frozen migration changes. Check the batch head for milestone CI.
+
+Disposable PostgreSQL 16 passed owner/anonymous RLS. The isolated transfer prototype rejected changed-payload replay, serialized import with concurrent owner CRUD, allowed another owner to proceed and preserved isolated quantities and receipts after restart and dump restore. No project delta applied. Synthetic observations and broker fixtures establish no live distribution or trading rights.
+
+Founder review remains open. Repeat the same INFY basket in guest, named, browser and two accounts. For 3 INFY at ₹100.25 and the synthetic ₹1,200 close, expect ₹300.75 cost, ₹3,600 value and +₹3,299.25 unrealised. Review Today, Why?, research, portfolio, scanner, filter, heatmap and supplied depth. Save a basket, rules and practice trade. Preview a duplicate CSV, export and restore a backup, copy once into an empty account, then switch tabs and identities. Check for missing legacy tools, stale values and document reloads. Server-wide jobs and broker feeds require operator entitlement. Legacy file limits and journal edits remain distinct from the verified append/close contract. Staging, official consent, approved feeds, pilot and M5 remain gated.
