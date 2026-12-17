@@ -78,9 +78,9 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
           </Box>
           {!rows.length&&<Typography color="text.secondary" variant="body2">No stocks in this view.</Typography>}
           {rows.length>6&&<Button sx={{alignSelf:'flex-start'}} onClick={()=>setExpanded(!expanded)}>{expanded?'Show first 6':'Show all '+rows.length+' stocks'}</Button>}
-          {brief.watchCapacity===0&&<Typography variant="body2" color="text.secondary">My Stocks is full (25/25). Remove a followed stock before tracking another.</Typography>}
+          {brief.watchCapacity===0&&<Typography variant="body2" color="text.secondary">Watchlist is full (25/25). Remove a followed stock before tracking another.</Typography>}
           </>}
-          <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}><Button {...(embedded?{component:Link,to:'/portfolio'}:{component:'a',href:'#account-holdings'})}>Manage holdings</Button><Button {...(embedded?{component:Link,to:'/my-stocks'}:{component:'a',href:'#account-watchlist'})}>Manage My Stocks</Button></Stack>
+          <Stack direction="row" sx={{gap:1,flexWrap:'wrap'}}><Button {...(embedded?{component:Link,to:'/portfolio'}:{component:'a',href:'#account-holdings'})}>Manage holdings</Button><Button {...(embedded?{component:Link,to:'/watchlist'}:{component:'a',href:'#account-watchlist'})}>Manage Watchlist</Button></Stack>
         </>}
       </>}
     </Stack>

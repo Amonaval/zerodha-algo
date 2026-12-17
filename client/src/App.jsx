@@ -236,6 +236,7 @@ function AppShell({ identity }) {
       header: 'My Stocks',
       items: [
         { text: 'My Stocks',  icon: <ChangeHistory />,       path: '/my-stocks' },
+        { text: 'Watchlist', icon: <ChangeHistory />, path: '/watchlist' },
         { text: 'Portfolio',  icon: <PortfolioIcon />,       path: '/portfolio' },
         { text: 'Alerts',     icon: <NotificationsActive />, path: '/alerts' },
       ]
@@ -346,7 +347,8 @@ function AppShell({ identity }) {
               <PrivateQueryProvider key={JSON.stringify([subject, queryMode])} subject={subject} mode={queryMode} operator={!scoped&&operator}>
               <Routes>
                 <Route path="/" element={safeRoute("Today", <IntelligenceHome />)} />
-                <Route path="/my-stocks" element={safeRoute("My Stocks", <MyStocks />)} />
+                <Route path="/my-stocks" element={safeRoute("My Stocks", <MyStocks key="holdings" />)} />
+                <Route path="/watchlist" element={safeRoute("Watchlist", <MyStocks key="watchlist" watchlistOnly />)} />
                 <Route path="/dashboard" element={safeRoute("Trading dashboard", <Dashboard />)} />
                 <Route path="/filter" element={safeRoute("Stock filter", <StockFilter />)} />
                 <Route path="/strategies" element={safeRoute("Strategy builder", <StrategyBuilder />)} />

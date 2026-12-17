@@ -61,11 +61,11 @@ export default function HoldingsEditor() {
       {holdings === undefined ? <Typography variant="body2" sx={{ color: 'text.secondary' }}>{query.isFetching ? 'Loading holdings…' : 'Holdings unavailable.'}</Typography> : holdings.length === 0
         ? <Typography variant="body2" sx={{ color: "text.secondary" }}>No holdings yet.</Typography>
         : holdings.map(h => (
-          <Chip key={h.symbol} sx={{ mr: 1, mb: 1 }} label={`${h.symbol} · ${h.qty} @ ₹${h.avgPrice}`}
-            onClick={() => setForm({ symbol: h.symbol, qty: String(h.qty), avgPrice: String(h.avgPrice) })}
+          <Chip key={h.symbol} sx={{ mr: 1, mb: 1 }} label={`${h.symbol} · ${h.quantity??h.qty} @ ₹${h.avgPrice}`}
+            onClick={() => setForm({ symbol: h.symbol, qty: String(h.quantity??h.qty), avgPrice: String(h.avgPrice) })}
             disabled={busy||query.isError} onDelete={() => remove(h.symbol)} deleteIcon={<Delete />} icon={<Edit />} />
         ))}
-      <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>Click a holding to edit it.</Typography>
+      <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>Click a holding to edit it, or its delete icon to remove the saved record. Broker holdings are unaffected.</Typography>
     </Paper>
   );
 }

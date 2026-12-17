@@ -324,7 +324,7 @@ export default function PortfolioIntelligence() {
           )}
         </>
       )}
-      <Box component="details" sx={{my:2}}><Typography component="summary" variant="h6" sx={{cursor:'pointer'}}>Manage saved manual and CSV holdings</Typography>
+      <Box component="details" open={view==='manual'?true:undefined} sx={{my:2}}><Typography component="summary" variant="h6" sx={{cursor:'pointer'}}>Manage saved manual and CSV holdings</Typography>
         <HoldingsEditor/><HoldingsExchange holdings={data?.holdings}/>
       </Box>
       <VirtualPortfolios/>
