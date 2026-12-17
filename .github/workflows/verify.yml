@@ -1,7 +1,7 @@
 name: Verify application
 on:
   push:
-    branches: [main, ds01-ds06-ui-transformation]
+    branches: [main, ds01-ds06-ui-transformation, temp/fcf-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    if: github.ref != 'refs/heads/temp/fcf-integration' || github.event_name != 'push' || contains(github.event.head_commit.message, '[fcf-ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -35,6 +36,11 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
+          # One bounded integration run, with the existing full gate available.
+          if [[ "$REF" == refs/heads/temp/fcf-integration && "$MESSAGE" != *'[full-ci]'* && "$EVENT" == push ]]; then
+            printf '%s\n' compat=false browser=true rls=false audit=false container=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           full=false
           if [[ "$EVENT" != push || "$REF" == refs/heads/main || "$MESSAGE" == *'[full-ci]'* ]]; then
             full=true
@@ -70,7 +76,19 @@ jobs:
           test "$(node --version)" = "v$(cat .nvmrc)"
       - run: npm ci --engine-strict
       - run: npm ci --prefix client --engine-strict
-      - run: npm run verify:local
+      - name: Verify application with provider egress blocked on integration branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/temp/fcf-integration ]]; then
+            sudo unshare --net -- bash -c '
+              set -e
+              ip link set lo up
+              exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" CI=true npm run verify:local
+            ' bash "$(id -un)" "$HOME" "$PATH"
+          else
+            npm run verify:local
+          fi
       - name: Frozen input integrity
         if: always()
         run: git diff --exit-code -- package.json package-lock.json client/package.json client/package-lock.json
@@ -155,7 +173,19 @@ jobs:
       - run: npm ci --prefix client --engine-strict
       - run: npm run build --prefix client
       - run: npm run test:e2e:install --prefix client
-      - run: npm run test:e2e --prefix client
+      - name: Browser journeys with provider egress blocked on integration branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/temp/fcf-integration ]]; then
+            sudo unshare --net -- bash -c '
+              set -e
+              ip link set lo up
+              exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" CI=true npm run test:e2e --prefix client
+            ' bash "$(id -un)" "$HOME" "$PATH"
+          else
+            npm run test:e2e --prefix client
+          fi
       - name: M1.0 literal dev launcher, isolated brokerless browser smoke
         shell: bash
         run: |
