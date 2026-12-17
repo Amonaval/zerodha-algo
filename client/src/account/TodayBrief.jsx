@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useState } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
-import {summarizePortfolio,summarizeValuation,rupees,units,percentChange,instrumentKey} from './portfolioCostMath.js';
+import {summarizePortfolio,summarizeValuation,rupees,percentChange} from './portfolioCostMath.js';
 import { buildToday } from './todayBriefModel.js';
 import {buildPulse,signedPct,signedMoney} from './marketPulseMath.js';
 import BriefReview from './BriefReview.jsx';
@@ -98,25 +98,23 @@ function CompactOverview({holdings,watchlist,market,brief,pulse,complete,brokerV
   const cost=summarizePortfolio(holdings,watchlist),valuation=summarizeValuation(holdings,watchlist,market);
   const full=complete&&valuation.value!==null;
   const knownValue=full?valuation.value:valuation.coveredValue;
-  const change=pulse.change??pulse.observedChange;
-  const changePct=pulse.change!==null?pulse.returnPct:pulse.observedPct;
+  const fullChange=pulse.change??pulse.observedChange;
+  const change=fullChange??pulse.coveredObservedChange;
+  const changePct=pulse.change!==null?pulse.returnPct:pulse.coveredObservedPct;
+  const coveredProfit=valuation.coveredValue===null?null:valuation.coveredValue-valuation.coveredCost;
+  const gain=full?valuation.profit:coveredProfit;
+  const gainPct=gain===null?null:percentChange(gain,valuation.coveredCost);
   const snapshots=market?.indexSnapshots||[];
   const indexes=snapshots.length?snapshots:(market?.indices||[]).map(row=>({symbol:row.symbol,price:Number(row.close),change:pulse.indices.find(x=>x.symbol===row.symbol)?.changePct}));
   const names={NIFTY50:'Nifty 50',NIFTYBANK:'Bank Nifty',INDIAVIX:'India VIX',NIFTYMIDCAP100:'Nifty Midcap 100',NIFTYSMALLCAP100:'Nifty Smallcap 100'};
-  const observations=new Map((market?.stocks??[]).map(row=>[instrumentKey(row),row]));
-  const movers=holdings.flatMap(holding=>{
-    const row=observations.get(instrumentKey(holding)),close=units(row?.close),q=units(holding.quantity);
-    const previous=units(row?.comparable===true?row.previousClose:row?.observedPreviousClose);
-    if(market?.stale!==false||q===null||close===null||previous===null)return [];
-    return [{key:instrumentKey(holding),symbol:holding.symbol,exchange:holding.exchange,change:percentChange(close-previous,previous),impact:q*(close-previous)}];
-  }).sort((a,b)=>{const x=a.impact<0n?-a.impact:a.impact,y=b.impact<0n?-b.impact:b.impact;return x===y?a.symbol.localeCompare(b.symbol):x>y?-1:1;});
+  const movers=[...pulse.observedContributions].sort((a,b)=>{const x=a.impact<0n?-a.impact:a.impact,y=b.impact<0n?-b.impact:b.impact;return x===y?a.symbol.localeCompare(b.symbol):x>y?-1:1;});
   return <>
     <Stack direction="row" alignItems="center" justifyContent="space-between"><Typography component="h2" sx={{fontSize:19,fontWeight:700}}>My portfolio</Typography><Button component={Link} to="/portfolio" size="small">View portfolio</Button></Stack>
     <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(2,minmax(0,1fr))',xl:'repeat(4,minmax(0,1fr))'},gap:1.5}}>
       <Metric label={complete?'Invested amount':'Known invested amount'} value={cost.available&&holdings.length?rupees(cost.total):'—'} detail={brief.holdingCount+' represented investments'}/>
       <Metric label={full?'Portfolio value':'Priced investments'} value={knownValue===null?'—':rupees(knownValue)} detail={valuation.covered+'/'+valuation.total+' holdings at dated closes'+(full?'':' · Partial coverage')}/>
-      <Metric label="Unrealised gain / loss" value={full?signedMoney(valuation.profit):'—'} detail={full?'Against recorded acquisition cost':'Full closing-price coverage required'} color={full?(valuation.profit>=0n?'success.main':'error.main'):'text.primary'}/>
-      <Metric label="Day movement" value={change===null?'—':signedMoney(change)} detail={change===null?pulse.observedOwnedCovered+'/'+holdings.length+' holdings have close pairs':signedPct(changePct)+(pulse.change===null?' · Unadjusted closes':' · Comparable closes')} color={change===null?'text.primary':change>=0n?'success.main':'error.main'}/>
+      <Metric label={full?'Unrealised gain / loss':'Gain / loss · covered holdings'} value={gain===null?'—':signedMoney(gain)} detail={gain===null?'Closing prices unavailable':signedPct(gainPct)+' · '+(full?'All holdings':valuation.covered+'/'+valuation.total+' holdings only')} color={gain===null?'text.primary':gain>=0n?'success.main':'error.main'}/>
+      <Metric label={fullChange===null?'Day movement · covered holdings':'Day movement'} value={change===null?'—':signedMoney(change)} detail={change===null?'No close pairs':signedPct(changePct)+' · '+(fullChange===null?pulse.observedOwnedCovered+'/'+holdings.length+' holdings only':pulse.change===null?'Unadjusted closes':'Comparable closes')} color={change===null?'text.primary':change>=0n?'success.main':'error.main'}/>
     </Box>
     {brokerValuation?.value!==null&&brokerValuation&&<Paper variant="outlined" sx={panel}>
       <Stack direction={{xs:'column',sm:'row'}} gap={1.5} justifyContent="space-between" alignItems={{sm:'center'}}>

@@ -29,3 +29,15 @@ describe('effective Today ownership',()=>{
     expect(buildToday(holdings,[]).available).toBe(false);
   });
 });
+
+it('exposes a separately labelled covered-only movement without inventing full returns',()=>{
+  const holdings=[infy,{...infy,exchange:'BSE',quantity:'2'}],brief=buildToday(holdings,[],{effective:true});
+  const pulse=buildPulse(holdings,brief,market);
+  expect(pulse.change).toBeNull();
+  expect(pulse.observedChange).toBeNull();
+  expect(pulse.coveredObservedChange).toBe(-15000000000n);
+  expect(pulse.coveredObservedPct).toBe(-4);
+  expect(pulse.observedContributions).toHaveLength(1);
+  expect(buildPulse(holdings,brief,{...market,stocks:[...market.stocks,...market.stocks]}).observedContributions).toHaveLength(0);
+  expect(buildPulse(holdings,brief,{...market,stale:true}).coveredObservedChange).toBeNull();
+});

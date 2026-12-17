@@ -21,4 +21,6 @@ it('shows supplied valuation and refuses to label a partial mark as a portfolio 
  rerender(<PortfolioSummary holdings={holdings} watchlist={[]} market={{...market,stocks:market.stocks.slice(0,1)}} embedded/>);
  expect(screen.queryByText('₹350.00')).toBeNull();
  expect(screen.getByText(/Partial coverage only/)).toBeTruthy();
+ expect(screen.getByText('+₹40.00')).toBeTruthy();
+ expect(screen.getByText('Gain/loss · covered holdings')).toBeTruthy();
 });

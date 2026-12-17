@@ -4,7 +4,7 @@ export const signedMoney=value=>signed(value,rupees);
 export const pct=percentChange;
 export const signedPct=value=>value===null?'—':(value>0?'+':'')+value.toFixed(2)+'%';
 export function buildPulse(holdings,brief,market,{complete:ownershipComplete=true}={}){
-  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],volumeRows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null,observedChange:null,observedPct:null,observedOwnedCovered:0};
+  const empty={available:false,covered:0,total:brief.available?brief.uniqueCount:0,contributions:[],rows:[],volumeRows:[],indices:[],ownedCovered:0,ownedTotal:Array.isArray(holdings)?holdings.length:0,change:null,value:null,returnPct:null,benchmarkGap:null,observedChange:null,observedPct:null,observedOwnedCovered:0,coveredObservedChange:null,coveredObservedPct:null,observedContributions:[]};
   if(!brief.available||!market||!Array.isArray(market.stocks)||!Array.isArray(market.indices)||market.stale!==false)return empty;
   const label=row=>row.exchange==='BSE'?'BSE:'+row.symbol:row.symbol;
   for(const rows of [holdings,market.stocks]){
@@ -28,13 +28,17 @@ export function buildPulse(holdings,brief,market,{complete:ownershipComplete=tru
   });
   let value=0n,prior=0n,ownedCovered=0,observedValue=0n,observedPrior=0n,observedOwnedCovered=0;
   const comparable=new Map(rows.map(row=>[row.symbol,row]));
+  const observedContributions=[];
   for(const holding of holdings){
     const symbol=label(holding),row=comparable.get(symbol),q=units(holding.quantity);
     if(q===null)continue;
     if(row){value+=q*row.close;prior+=q*row.previous;ownedCovered++;}
     const raw=observations.get(symbol),close=units(raw?.close);
     const previous=units(raw?.comparable===true?raw.previousClose:raw?.observedPreviousClose);
-    if(close!==null&&previous!==null){observedValue+=q*close;observedPrior+=q*previous;observedOwnedCovered++;}
+    if(close!==null&&previous!==null){
+      observedValue+=q*close;observedPrior+=q*previous;observedOwnedCovered++;
+      observedContributions.push({key:instrumentKey(holding),symbol:holding.symbol,exchange:holding.exchange,impact:q*(close-previous),change:pct(close-previous,previous)});
+    }
   }
   const complete=ownershipComplete&&holdings.length>0&&ownedCovered===holdings.length;
   const observedComplete=ownershipComplete&&holdings.length>0&&observedOwnedCovered===holdings.length;
@@ -50,6 +54,9 @@ export function buildPulse(holdings,brief,market,{complete:ownershipComplete=tru
     value:complete?value:null,change:complete?value-prior:null,returnPct,
     observedChange:observedComplete?observedValue-observedPrior:null,
     observedPct:observedComplete?pct(observedValue-observedPrior,observedPrior):null,observedOwnedCovered,
+    coveredObservedChange:observedOwnedCovered?observedValue-observedPrior:null,
+    coveredObservedPct:observedOwnedCovered?pct(observedValue-observedPrior,observedPrior):null,
+    observedContributions,
     benchmarkGap:returnPct!==null&&benchmark?
       pct(value*benchmark.previous-prior*benchmark.close,prior*benchmark.previous):null};
 }

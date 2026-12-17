@@ -153,13 +153,13 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await page.getByRole('button',{name:'Search saved stocks'}).click();
   await expect(page.getByText('Evaluated 1 / 2 selected stocks · 1 matches')).toBeVisible();
   await page.goto(origin+'/scanner');
-  await expect(page.getByText('Personal research universe: 2 distinct stocks')).toBeVisible();
-  await expect(page.getByText('Evaluated 2 / 2 saved stocks for this rule.')).toBeVisible();
+  await expect(page.getByText('Your stocks · 2 instruments')).toBeVisible();
+  await expect(page.getByText('2 of 2 stocks checked · 1 matches')).toBeVisible();
   const matches=page.getByRole('table',{name:'Observed scanner matches'});
   await expect(matches.getByRole('row',{name:/INFY/})).toBeVisible();
   await expect(matches.getByRole('row',{name:/WIPRO|TCS/})).toHaveCount(0);
   await page.getByRole('button',{name:'Volume ≥ 2× average'}).click();
-  await expect(page.getByText('Evaluated 1 / 2 saved stocks for this rule.')).toBeVisible();
+  await expect(page.getByText('1 of 2 stocks checked · 1 matches')).toBeVisible();
   await expect(page.getByText('Matches are partial; unevaluated stocks may also meet this condition.')).toBeVisible();
   await page.goto(origin+'/heatmap');
   await expect(page.getByRole('heading',{name:'Sector heatmap',exact:true})).toBeVisible();
