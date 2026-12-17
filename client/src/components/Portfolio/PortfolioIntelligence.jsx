@@ -117,7 +117,7 @@ function HoldingRow({ h }) {
 
 export default function PortfolioIntelligence() {
   const scope=usePrivateScope();
-  const {snapshot,error:brokerError}=useBrokerStocks(scope);
+  const {snapshot,error:brokerError,pending:brokerPending}=useBrokerStocks(scope);
   const [view,setView]=useState('combined');
   const [,setReviewVersion]=useState(0);
   const query=useQuery({
@@ -133,7 +133,7 @@ export default function PortfolioIntelligence() {
 
   const ownership=data&&!query.isError?effectiveInvestments(data.holdings,snapshot?.rows,snapshot?.decisions):null;
   const selected=ownership?.[view]??[];
-  const complete=ownership?.complete[view]===true&&(view==='manual'||!!snapshot||!brokerError);
+  const complete=ownership?.complete[view]===true&&(view==='manual'||(!brokerError&&!brokerPending));
   const market=view!=='manual'&&snapshot&&data?.market?.synthetic!==false?null:data?.market;
   const analysis=selected.length?analyzePortfolio(selected,market):null;
   const summary=analysis?.summary;
@@ -154,7 +154,9 @@ export default function PortfolioIntelligence() {
         {Object.entries({combined:'Combined Portfolio',zerodha:'Zerodha',manual:'Manual'}).map(([id,label])=>
           <Button key={id} variant={view===id?'contained':'outlined'} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</Button>)}
       </Box>
-      {view!=='manual'&&!snapshot&&<Alert severity={brokerError?'warning':'info'} sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
+      {view!=='manual'&&brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld until confirmed.</Alert>}
+      {view!=='manual'&&brokerError&&<Alert severity="warning" sx={{mb:2}}>Broker refresh or connection review is incomplete. Combined totals are withheld. Saved records are unchanged.</Alert>}
+      {view!=='manual'&&!snapshot&&!brokerPending&&<Alert severity={brokerError?'warning':'info'} sx={{mb:2}}>No reviewed Zerodha snapshot is available. {view==='combined'?'Only saved manual and CSV holdings are represented.':'Read and review Zerodha holdings in Settings.'} Your saved records are unchanged.</Alert>}
       {snapshot&&view!=='manual'&&<Alert severity="info" sx={{mb:2}}>Reviewed Zerodha holdings as of {new Date(snapshot.receivedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Private to this tab until reload or expiry; not saved or exported.</Alert>}
       {data?.market?.synthetic&&<Alert severity="info" sx={{mb:2}}>{snapshot&&view!=='manual'?'Practice prices are excluded from this investment view.':'Synthetic closing prices for practice.'}</Alert>}
       {view==='combined'&&ownership?.overlaps.map(({row,existing,reviewKey,decision})=>

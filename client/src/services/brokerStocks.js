@@ -93,8 +93,9 @@ export function useBrokerStocks(scope){
           (await axios.get('/api/broker/status',{signal,timeout:8000})).data;
         if(signal.aborted||scope.brokerStocks!==report)return;
         if(validateBrokerStocks(scope,status)){
+          scope.brokerIssue=!!report.staleReason;
           setSnapshot(report);
-          setError(!!report.staleReason);
+          setError(scope.brokerIssue);
         }else discard();
       }catch{
         // A transport failure is not evidence that shares vanished. Retain
@@ -118,5 +119,6 @@ export function useBrokerStocks(scope){
       window.removeEventListener('focus',check);
     };
   },[scope]);
-  return {snapshot:scope.brokerStocks===snapshot?snapshot:null,error};
+  const validated=scope.revoked?null:scope.brokerStocks===snapshot?snapshot:null;
+  return {snapshot:validated,error,pending:!!scope.brokerStocks&&!validated&&!error};
 }

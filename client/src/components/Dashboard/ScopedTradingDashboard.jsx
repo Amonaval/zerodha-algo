@@ -5,6 +5,7 @@ import {useChartPalette} from '../../design-system/charts';
 import {usePrivateQuery} from '../../services/PrivateQueryProvider';
 import {readPersonal,paperReview,paperDailyOutcomes} from '../../services/scopedPersonal';
 import ScopedPaperLedger from '../PaperTradingDashboard/ScopedPaperLedger';
+import BrokerActivity from './BrokerActivity';
 
 export default function ScopedTradingDashboard(){
   const chart=useChartPalette();
@@ -15,7 +16,7 @@ export default function ScopedTradingDashboard(){
   const drafts=rules.data&&!rules.isError?rules.data.rows.filter(row=>row.kind==='strategy').length:null;
   return <Box>
     <PageHeader title="Trading dashboard" description="Review your manually recorded paper trades and saved strategy drafts."/>
-    <Alert severity="info" sx={{mb:2}}>Paper records only. Broker orders, live positions, automatic signals and strategy execution are not available here. Gross realized outcomes exclude fees and unrealized positions.</Alert>
+    <Alert severity="info" sx={{mb:2}}>These statistics are paper records only. Gross realized outcomes exclude fees and unrealized positions. Real broker activity is read-only and shown separately.</Alert>
     {paper.isError&&<Alert severity="warning" action={<Button onClick={()=>paper.refetch()}>Retry paper records</Button>}>Paper statistics unavailable.</Alert>}
     {rules.isError&&<Alert severity="warning" action={<Button onClick={()=>rules.refetch()}>Retry saved rules</Button>}>Strategy drafts unavailable.</Alert>}
     <Grid container spacing={2} sx={{mb:2}}>
@@ -33,6 +34,7 @@ export default function ScopedTradingDashboard(){
         </BarChart></ResponsiveContainer>
       </Box>
     </Paper>}
+    <BrokerActivity/>
     <ScopedPaperLedger readOnly/>
   </Box>;
 }

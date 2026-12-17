@@ -626,7 +626,7 @@ function WhatChangedCard({model,load}) {
 // Reuse the existing briefing within the original route, scoped to the active identity.
 export default function IntelligenceHome(){
   const scope=usePrivateScope();
-  const {snapshot,error:brokerError}=useBrokerStocks(scope);
+  const {snapshot,error:brokerError,pending:brokerPending}=useBrokerStocks(scope);
   const query=useQuery({
     ...privateReadOptions(scope,'research-observations',snapshot?{brokerRead:snapshot.receivedAt}:{},
       context=>readScopedResearch(context,snapshot?brokerResearchSymbols(snapshot.rows):[])),
@@ -634,7 +634,7 @@ export default function IntelligenceHome(){
     ...(snapshot?{gcTime:0}:{}),
   });
   const ownership=query.data&&!query.isError?effectiveInvestments(query.data.holdings,snapshot?.rows,snapshot?.decisions):null;
-  const complete=ownership?.complete.combined===true&&!brokerError;
+  const complete=ownership?.complete.combined===true&&!brokerError&&!brokerPending;
   const market=snapshot&&query.data?.market?.synthetic!==false?null:query.data?.market;
   const model=ownership?{...query.data,...scopedResearchModel({holdings:ownership.combined,watchlist:query.data.watchlist,market},
     {effective:!!snapshot,complete})}:null;
@@ -657,7 +657,8 @@ export default function IntelligenceHome(){
     </Box>
     {(error||query.isError)&&<Alert severity="warning" sx={{mb:2}}>{error||'Could not load the saved research universe. Refresh to retry.'}</Alert>}
     {snapshot&&<Alert severity={complete?'info':'warning'} sx={{mb:2}}>Combined investments include reviewed Zerodha holdings in this tab. {ownership?.unresolved.length>0?`${ownership.unresolved.length} broker rows require ownership review in Portfolio Intelligence; full totals are withheld.`:''} Broker values are not saved or exported.</Alert>}
-    {brokerError&&<Alert severity="warning" sx={{mb:2}}>Zerodha could not be revalidated. Only saved investments are represented; combined totals are withheld. Review the connection in Settings.</Alert>}
+    {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld.</Alert>}
+    {brokerError&&<Alert severity="warning" sx={{mb:2}}>Zerodha refresh or connection review is incomplete. Last reviewed rows are not a confirmed current portfolio; combined totals are withheld. Review the connection in Settings.</Alert>}
     {model?<TodayBrief embedded holdings={model.holdings} watchlist={model.watchlist} market={model.market} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
     {model&&<MarketDetail model={model} refresh={query.refetch} />}
     <AdvancedTools />
@@ -675,7 +676,7 @@ function MarketDetail({model,refresh}){
       .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
   const data={watchlistCount:tracked.size,needAttention:[],unchanged:[],pending:[],coverage:[]};
   for(const symbol of tracked){
-    const row=market?.stocks.find(stock=>stock.symbol===symbol);
+    const row=market?.stocks.find(stock=>(stock.exchange==='BSE'?'BSE:'+stock.symbol:stock.symbol)===symbol);
     const evidence=row?.evidence;
     if(!row?.comparable||market.stale||!evidence?.state){
       data.pending.push(symbol);

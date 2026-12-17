@@ -41,6 +41,7 @@ export const accountApi = {
   accessRegistry: session=>call('/control-center/access',undefined,session),
   accessAction: (session,body)=>call('/control-center/access',body,session),
   brokerStatus: (session,signal) => call('/workspace/broker/status',undefined,session,signal),
+  brokerActivity: (session,signal) => call('/workspace/broker/activity',{},session,signal),
   workspace: (session,signal) => call('/workspace', undefined, session,signal),
   preferences: (session,signal) => call('/workspace/preferences',undefined,session,signal),
   rules: (session,signal) => call('/workspace/rules',undefined,session,signal),

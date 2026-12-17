@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { allocation, rupees, summarizePortfolio, summarizeValuation } from './portfolioCostMath.js';
-import { signedMoney,pct,signedPct } from './marketPulseMath.js';
+import { buildPulse,signedMoney,pct,signedPct } from './marketPulseMath.js';
+import {buildToday} from './todayBriefModel.js';
 
 const percent = value => value===null?'—':value.toFixed(2)+'%';
 export default function PortfolioSummary({holdings,watchlist,market,embedded=false,complete=true,sourceLabel='Saved workspace'}) {
   const summary=summarizePortfolio(holdings,watchlist);
   const valuation=summarizeValuation(holdings,watchlist,market);
+  const pulse=buildPulse(holdings,buildToday(holdings,watchlist,{effective:true,complete}),market,{complete});
   const [showAllocations,setShowAllocations]=useState(!embedded);
   return <Paper variant="outlined" sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
     <Typography variant="h2">{embedded?'Acquisition-cost overview':'Portfolio intelligence'}</Typography>
@@ -38,6 +40,7 @@ export default function PortfolioSummary({holdings,watchlist,market,embedded=fal
         <Box><Typography variant="body2" color="text.secondary">Gain/loss against acquisition cost</Typography><Typography variant="h4">{signedMoney(valuation.profit)}</Typography><Typography variant="caption">{signedPct(pct(valuation.profit,valuation.coveredCost))}</Typography></Box>
         <Box><Typography variant="body2" color="text.secondary">Largest market-value weight</Typography><Typography variant="h4">{percent(valuation.largestWeight)}</Typography></Box>
       </Box>:<Alert severity="warning">Partial coverage only: supplied value of represented holdings {rupees(valuation.coveredValue)} across {valuation.covered}/{valuation.total} holdings. Total market value, gain/loss and market-weight concentration unavailable.</Alert>}
+      {pulse.change!==null?<Typography variant="body2">Daily comparable close movement: {signedMoney(pulse.change)} ({signedPct(pulse.returnPct)})</Typography>:pulse.observedChange!==null?<Typography variant="body2">Daily observed close movement, unadjusted: {signedMoney(pulse.observedChange)} ({signedPct(pulse.observedPct)})</Typography>:<Typography variant="body2" color="text.secondary">Daily portfolio movement unavailable or incomplete.</Typography>}
       <Typography variant="caption" color="text.secondary">Gains are unrealised against acquisition cost. Realised profit and personal returns require reconciled trades, corporate actions, fees, dated valuations and cash flows.</Typography>
     </Stack>:<Alert severity="info">{market?'Current market price coverage is unavailable or historical.':'Market price coverage is unavailable in this account workspace.'} Recorded cost is not current value.</Alert>}
     <Typography variant="caption" color="text.secondary">Only the selected investment source is represented. Sector exposure and return correlations require suitable sourced classifications and comparable history.</Typography>
