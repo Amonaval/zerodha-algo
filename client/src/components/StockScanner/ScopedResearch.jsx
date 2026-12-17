@@ -39,7 +39,7 @@ export default function ScopedResearch({priority=false}){
             <TableCell>{row.symbol} · {row.owned?'Owned':'Watchlist'}</TableCell>
             <TableCell>{rupees(row.close*10000n)}</TableCell><TableCell>{signedPct(row.changePct)}</TableCell>
             <TableCell>{row.volumeRatio===null?'Unavailable':row.volumeRatio.toFixed(2)+'×'}</TableCell>
-          </TableRow>)}</TableBody></Table></FinancialTable>:<Alert severity={result.complete?'info':'warning'}>{result.complete?'No checked stock crossed this threshold.':'No threshold matches confirmed; evaluation is incomplete.'}</Alert>}
+          </TableRow>)}</TableBody></Table></FinancialTable>:<Alert severity={result.complete||result.total===0?'info':'warning'}>{result.total===0?'Add a holding or follow a stock to start personal scans.':result.complete?'No checked stock crossed this threshold.':'No threshold matches confirmed; evaluation is incomplete.'}</Alert>}
           {!result.complete&&result.rows.length>0&&<Alert severity="warning">Matches are partial; unevaluated stocks may also meet this condition.</Alert>}
         </>}
         {!priority&&scans.length>0&&<Box sx={{borderTop:1,borderColor:'divider',pt:2}}>

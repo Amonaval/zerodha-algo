@@ -217,8 +217,8 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByText('No completed paper trades to evaluate.')).toBeVisible();
   expect(legacyReads).toEqual([]);
   await page.goto(origin+'/scanner');
-  await expect(page.getByText('Personal research universe: 0 distinct stocks')).toBeVisible();
-  await expect(page.getByText('No threshold matches confirmed; evaluation is incomplete.')).toBeVisible();
+  await expect(page.getByText('Your stocks · 0 instruments')).toBeVisible();
+  await expect(page.getByText('Add a holding or follow a stock to start personal scans.')).toBeVisible();
   await expect(page.getByRole('table',{name:'Observed scanner matches'})).toHaveCount(0);
   expect(legacyReads).toEqual([]);
   await page.goto(origin+'/alerts');
@@ -260,8 +260,10 @@ test('guest and verified A/B share original navigation without legacy data leaka
   await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
   await page.getByRole('button',{name:'Remove INFY'}).click();
   await expect(page.getByRole('button',{name:'Remove INFY'})).toHaveCount(0);
-  await expect(page.getByRole('row').filter({hasText:'WIPRO'})).toContainText('Owned');
-  await expect(page.getByText('Your watchlist is empty')).toHaveCount(0);
+   await expect(page.getByText('Your watchlist is empty')).toBeVisible();
+   await nav('My Stocks').click();
+   await expect(page.getByRole('row').filter({hasText:'WIPRO'})).toContainText('Manually entered');
+   await expect(page.getByRole('button',{name:'Remove manual holding WIPRO'})).toBeVisible();
   await context.clearCookies();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in to EquitySaar' })).toBeVisible();

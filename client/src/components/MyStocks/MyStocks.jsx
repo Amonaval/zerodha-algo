@@ -132,7 +132,7 @@ function Row({ item, onRemove, onRemoveHolding, busy, watchlistOnly }) {
 export default function MyStocks({watchlistOnly=false}) {
   const scope = usePrivateScope();
   const {query:research,ownership,snapshot,brokerError,brokerPending,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
-  const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode));
+  const query=usePrivateQuery('watchlist',{},({subject,mode,signal})=>readAccountWatchlist(subject,signal,mode),watchlistOnly);
   // Membership can change before the observations refetch completes.
   const data=query.data;
   const [filter,setFilter]=useState('all');
@@ -148,7 +148,7 @@ export default function MyStocks({watchlistOnly=false}) {
   const [input, setInput] = useState('');
   const [writeError, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const error = writeError || (query.error && (query.error.response?.data?.error || 'Could not load your stocks'));
+  const error = writeError || (watchlistOnly&&query.error&&(query.error.response?.data?.error||'Could not load your watchlist'));
 
   useEffect(() => { track('my_stocks_opened'); }, []);
   const reportWriteError=async(err,fallback)=>{
@@ -222,7 +222,7 @@ export default function MyStocks({watchlistOnly=false}) {
       {!watchlistOnly&&filter!=='broker'&&<Box component="details" open={filter==='owned'?true:undefined} sx={{mb:2}}><Typography component="summary" sx={{cursor:'pointer',fontWeight:600}}>Add or edit manually entered holdings</Typography><HoldingsEditor/></Box>}
 
       {error && <Alert severity="error" action={query.error && <Button size="small" onClick={() => { setError(null); void query.refetch(); }}>Retry</Button>} onClose={writeError ? () => setError(null) : undefined} sx={{ mb: 2 }}>{error}</Alert>}
-      {!rows && !error && !research.isError && (!data || !research.data) && <StatePanel kind="loading" title={watchlistOnly?'Loading your watchlist':'Loading your investments'} />}
+      {!rows && !error && !research.isError && (watchlistOnly?!data:!research.data) && <StatePanel kind="loading" title={watchlistOnly?'Loading your watchlist':'Loading your investments'} />}
 
       {rows?.length === 0 && (
         <StatePanel title={watchlistOnly?'Your watchlist is empty':'No investments in this view'} detail={watchlistOnly?'Add an NSE symbol to follow.':'Add a manual holding or connect Zerodha in Settings.'} />
@@ -242,7 +242,7 @@ export default function MyStocks({watchlistOnly=false}) {
                 <TableCell>As of</TableCell><TableCell />
               </TableRow>
             </TableHead>
-            <TableBody>{rows.map((it,index) => <Row key={it.brokerOnly?'broker:'+it.symbol+':'+index:it.symbol} item={it} onRemove={remove} onRemoveHolding={removeHolding} watchlistOnly={watchlistOnly} busy={busy||query.isError} />)}</TableBody>
+            <TableBody>{rows.map((it,index) => <Row key={it.brokerOnly?'broker:'+it.symbol+':'+index:it.symbol} item={it} onRemove={remove} onRemoveHolding={removeHolding} watchlistOnly={watchlistOnly} busy={busy||(watchlistOnly&&query.isError)} />)}</TableBody>
           </Table>
         </FinancialTable>
       )}
