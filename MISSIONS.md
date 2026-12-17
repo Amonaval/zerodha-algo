@@ -1,5 +1,10 @@
-# Missions — current state and ordered roadmap
-**NOW: M3R founder acceptance FAILED (real Yahoo research unavailable in all four modes). M4.1B engineering retained; M4 activation and further features frozen pending corrective acceptance.** Baseline 8f0fddd, [CI 49846414433](https://github.com/Amonaval/zerodha-algo/actions/runs/49846414433): 8/8 jobs, 103 backend, 107 frontend, 17 browser tests passed. Baseline founder acceptance FAILED: legacy guest/named have rich research, browser/Supabase lack it but have newer private tools; internal links/logout reload. M1–M3 engineering candidates only, not product acceptance.
+# Missions — founder acceptance
+
+Current branch `temp/fcf-integration` is limited to stabilizing the existing product. See [HANDOVER](HANDOVER.md) for R1–R6 evidence and open acceptance checks. Founder acceptance and release remain separate decisions. M4 activation and new capabilities remain on hold.
+
+## Prior mission record
+
+**Earlier result: M3R founder acceptance FAILED (real Yahoo research unavailable in all four modes). M4.1B engineering retained; M4 activation and further features frozen pending corrective acceptance.** Baseline 8f0fddd, [CI 49846414433](https://github.com/Amonaval/zerodha-algo/actions/runs/49846414433): 8/8 jobs, 103 backend, 107 frontend, 17 browser tests passed. Baseline founder acceptance FAILED: legacy guest/named have rich research, browser/Supabase lack it but have newer private tools; internal links/logout reload. M1–M3 engineering candidates only, not product acceptance.
 
 ## M3R — one consolidated batch
 1. Inventory both old/new capabilities, routes and storage; write golden parity scenarios for all four modes first. No feature expansion.

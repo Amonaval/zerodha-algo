@@ -1,5 +1,5 @@
 # EquitySaar — start here
-Work only Amonaval/zerodha-algo / ds01-ds06-ui-transformation. Resolve HEAD and exact CI; read [MISSIONS](MISSIONS.md) current mission and acceptance. Inspect actual source. Only these two files are mandatory startup reading.
+Work only Amonaval/zerodha-algo / temp/fcf-integration. Resolve HEAD and exact CI; read [MISSIONS](MISSIONS.md) and [HANDOVER](HANDOVER.md) for the current acceptance boundary. Inspect actual source. Use the conditional references below.
 
 | Conditional task | Read |
 |---|---|

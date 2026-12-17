@@ -1,5 +1,5 @@
 # Setup — conditional
-Active branch ds01-ds06-ui-transformation, Node 26.15.0 primary (24.24.0 compatibility), npm 11.21.3. Preserve existing .env/data; copy .env.example only if absent. Use disposable fixtures.
+Active branch temp/fcf-integration, Node 26.15.0 primary (24.24.0 compatibility), npm 11.21.3. Preserve existing .env/data; copy .env.example only if absent. Use disposable fixtures.
 
 ```sh
 npm ci
