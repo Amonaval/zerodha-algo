@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {reconcileHoldings} from './reconciliation';
-import {effectiveInvestments,ownershipReviewKey} from './effectiveInvestments';
+import {effectiveInvestments,ownershipReviewKey,reportedBrokerValuation} from './effectiveInvestments';
 import {summarizePortfolio,summarizeValuation,analyzePortfolio} from './portfolioCostMath';
 import {buildToday} from './todayBriefModel';
 import {buildPulse} from './marketPulseMath';
@@ -84,4 +84,17 @@ it('accepts actual six-decimal Zerodha costs without premature per-share roundin
   const separate=effectiveInvestments([saved],[reviewed[1]],{[key]:'separate'});
   expect(summarizePortfolio(separate.combined,[]).total).toBe(1696919999200n);
   expect(effectiveInvestments([saved],[{...reviewed[1],averagePrice:853.844445}],{[key]:'separate'}).complete.combined).toBe(false);
+});
+
+it('reports undated BSE broker marks separately and withholds incomplete broker gain',()=>{
+  const rows=report([{...infy,exchange:'BSE',lastPrice:590,quantity:82,realisedQuantity:82,averagePrice:654.758536}]);
+  const model=effectiveInvestments([],rows),mark=reportedBrokerValuation(model,rows,true);
+  expect(mark.value).toBe(4838000000000n);
+  expect(mark.profit).toBe(-531019995200n);
+  expect(mark.complete).toBe(true);
+  expect(reportedBrokerValuation(model,rows,false)).toBeNull();
+  expect(summarizeValuation(model.combined,[],market).value).toBeNull();
+  const partial=reportedBrokerValuation(model,[...rows,{...infy,symbol:'OTHER'}],true);
+  expect(partial.complete).toBe(false);
+  expect(partial.profit).toBeNull();
 });

@@ -624,7 +624,7 @@ function WhatChangedCard({model,load}) {
 // Reuse the existing briefing within the original route, scoped to the active identity.
 export default function IntelligenceHome(){
   const scope=usePrivateScope();
-  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
+  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market,reviewRequired,refreshBroker,brokerRefreshing,brokerValuation}=useInvestmentResearch(scope);
   const complete=ownership?.complete.combined===true&&brokerConfirmed;
   const model=ownership?{...data,...scopedResearchModel({holdings:ownership.combined,watchlist:data.watchlist,market},
     {effective:!!snapshot,complete})}:null;
@@ -650,7 +650,7 @@ export default function IntelligenceHome(){
     {reviewRequired&&<Alert severity="info" sx={{mb:2}} action={<Button component={Link} to="/settings">Review holdings</Button>}>Zerodha is connected. Review holdings once in this tab to include them in Today and your portfolio.</Alert>}
     {brokerPending&&<Alert severity="info" sx={{mb:2}}>Checking the reviewed Zerodha connection. Combined totals are withheld.</Alert>}
     {brokerError&&<Alert severity="warning" sx={{mb:2}} action={<Button component={Link} to="/settings">Review in Settings</Button>}>Zerodha refresh or connection review is incomplete. Last reviewed rows are not a confirmed current portfolio; combined totals are withheld. Review the connection in Settings.</Alert>}
-    {model?<TodayBrief embedded holdings={model.holdings} watchlist={model.watchlist} market={model.market} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
+    {model?<TodayBrief embedded holdings={model.holdings} watchlist={model.watchlist} market={model.market} brokerValuation={brokerValuation} effective={!!snapshot} complete={complete} receivedAt={query.dataUpdatedAt} disabled={busy||query.isFetching} onTrack={symbol=>void trackStock(symbol)}/>:<StatePanel kind={query.isError?'error':'loading'} title="Today" detail={query.isError?'Saved research is unavailable.':'Loading your personal briefing.'}/>}
     {model&&<MarketDetail model={model} refresh={query.refetch} />}
     <AdvancedTools />
   </Box>;

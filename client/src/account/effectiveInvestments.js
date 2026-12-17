@@ -62,3 +62,20 @@ export function effectiveInvestments(saved,rows=[],decisions={}){
     complete:{manual:validSaved,zerodha:!unresolved.some(item=>item.scope==='broker')&&summarizePortfolio(zerodha,[]).available,
       combined:validSaved&&!unresolved.length&&summarizePortfolio(combined,[]).available}};
 }
+
+// An independent broker-mark view, never a dated market valuation or a
+// combined-portfolio total. Valid delivery rows only, with explicit coverage.
+export function reportedBrokerValuation(ownership,rows,confirmed){
+  if(!ownership||!Array.isArray(rows)||!rows.length||!confirmed)return null;
+  const reports=new Map(rows.map(row=>[instrumentKey(row),row]));
+  let value=0n,cost=0n,covered=0;
+  for(const holding of ownership.zerodha){
+    const row=reports.get(instrumentKey(holding));
+    if(!row||row.isin!==holding.isin||row.instrumentToken!==holding.instrumentToken)continue;
+    const q=units(holding.quantity),mark=brokerCost(q,row.lastPrice),basis=brokerCost(q,holding.brokerAvgPrice);
+    if(mark===null||basis===null)continue;
+    value+=mark;cost+=basis;covered++;
+  }
+  const complete=ownership.complete.zerodha&&covered===rows.length;
+  return {value:covered?value:null,profit:complete?value-cost:null,covered,total:rows.length,complete};
+}

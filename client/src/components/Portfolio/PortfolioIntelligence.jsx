@@ -21,6 +21,7 @@ import { PageHeader, MetricCard, PriceDisplay, PercentChange, StockIdentity } fr
 import HoldingsEditor from './HoldingsEditor';
 import VirtualPortfolios from './VirtualPortfolios';
 import PortfolioSummary from '../../account/PortfolioSummary.jsx';
+import BrokerValue from '../../account/BrokerValue';
 import { usePrivateScope } from '../../services/PrivateQueryProvider';
 
 const HEALTH_CONFIG = {
@@ -114,7 +115,7 @@ function HoldingRow({ h }) {
 
 export default function PortfolioIntelligence() {
   const scope=usePrivateScope();
-  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market:combinedMarket,reviewRequired,refreshBroker,brokerRefreshing}=useInvestmentResearch(scope);
+  const {query,data,ownership,snapshot,brokerError,brokerPending,brokerConfirmed,market:combinedMarket,reviewRequired,refreshBroker,brokerRefreshing,brokerValuation}=useInvestmentResearch(scope);
   const [view,setView]=useState('combined');
   const [,setReviewVersion]=useState(0);
   const loading = query.isFetching;
@@ -171,10 +172,7 @@ export default function PortfolioIntelligence() {
         <Box component="details"><Typography component="summary" sx={{cursor:'pointer'}}>See affected holdings and reasons</Typography>{unresolved.map(({row,reason},index)=><Typography key={index} variant="body2">{row.exchange??'Unknown'}:{row.symbol??'Unknown'} · Qty {row.quantity??'—'} · Reported avg. cost ₹{row.averagePrice??'—'}{Number.isFinite(row.lastPrice)?` · Zerodha last price ₹${row.lastPrice} (undated)`:''} · {reason}</Typography>)}</Box>
       </Alert>}
       {ownership&&(view!=='zerodha'||snapshot)&&<Box sx={{mb:2}}><PortfolioSummary embedded holdings={selected} watchlist={data.watchlist} market={market} complete={complete} sourceLabel={view==='manual'?'Manual and CSV':view==='zerodha'?'Reviewed Zerodha':snapshot?'Combined':'Saved workspace'}/></Box>}
-      <Typography variant="h6" sx={{mt:2}}>Manage saved manual and CSV holdings</Typography>
-      <HoldingsEditor />
-      <HoldingsExchange holdings={data?.holdings} />
-      <VirtualPortfolios/>
+      {view!=='manual'&&brokerValuation?.value!==null&&brokerValuation&&<Paper variant="outlined" sx={{p:2,mb:2}}><BrokerValue valuation={brokerValuation}/></Paper>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {loading && !data && (
@@ -326,6 +324,10 @@ export default function PortfolioIntelligence() {
           )}
         </>
       )}
+      <Box component="details" sx={{my:2}}><Typography component="summary" variant="h6" sx={{cursor:'pointer'}}>Manage saved manual and CSV holdings</Typography>
+        <HoldingsEditor/><HoldingsExchange holdings={data?.holdings}/>
+      </Box>
+      <VirtualPortfolios/>
     </Box>
   );
 }
