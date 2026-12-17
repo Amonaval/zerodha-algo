@@ -12,7 +12,7 @@ const BASE = __EQUITYSAAR_API_BASE__;
 
 /**
  * Name + invite code sign-up / sign-in (trusted-tester scope, no password).
- * Existing names sign in; new names create a profile (paper trading, empty or sample watchlist).
+ * New names create a profile; existing profiles require their original browser token.
  */
 export default function SignIn({ onDone, inline = false }) {
   const [name, setName] = useState('');
@@ -57,7 +57,7 @@ export default function SignIn({ onDone, inline = false }) {
       <Typography variant="h4" component="h1">{APP_TAGLINE}</Typography>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         Sign in with your name{needsCodeText}{cfg.guestEnabled ? ', or explore as a guest' : ''}.
-        New name = new account; an existing name signs you back in.
+        An invite creates a new profile. Existing profiles require their original browser session; verified accounts support sign-in across devices.
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
       <TextField label="Your name" value={name} onChange={e => setName(e.target.value)} size="small" required

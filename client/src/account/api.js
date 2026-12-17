@@ -37,6 +37,7 @@ export const accountApi = {
   admin: session => call('/admin', undefined, session),
   controls: (session,signal) => call('/control-center',undefined,session,signal),
   saveControls: (session,body) => call('/control-center',body,session),
+  diagnostics: session=>call('/control-center/diagnostics',undefined,session),
   accessRegistry: session=>call('/control-center/access',undefined,session),
   accessAction: (session,body)=>call('/control-center/access',body,session),
   workspace: (session,signal) => call('/workspace', undefined, session,signal),

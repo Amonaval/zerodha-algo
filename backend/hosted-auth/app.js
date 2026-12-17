@@ -210,6 +210,7 @@ function createHostedAuthApp({ provider = null, origin = 'http://127.0.0.1:5000'
     }));
     app.get('/api/account/control-center',(req,res)=>control(req,res,subject=>adminRuntime.read(subject)));
     app.post('/api/account/control-center',(req,res)=>control(req,res,(subject,body)=>adminRuntime.update(subject,body)));
+    app.get('/api/account/control-center/diagnostics',(req,res)=>control(req,res,()=>require('../utils/provider-audit').recentAudit()));
     app.get('/api/account/control-center/access',(req,res)=>control(req,res,subject=>adminRuntime.access.read(subject)));
     app.post('/api/account/control-center/access',(req,res)=>control(req,res,(subject,body)=>adminRuntime.access.action(subject,body)));
   }

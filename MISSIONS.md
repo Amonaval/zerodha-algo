@@ -53,3 +53,8 @@ S2 source candidate: explicit identity failure messages, Vite startup discovery,
 S3 candidate: local verified UUID-bound Admin Control Center, versioned allowlisted runtime switches persisted outside source, backend checks for request/schedule/provider and registration gates. Secrets, provider permissions and bootstrap identity are not writable. No Supabase mutation. Integrated verification pending.
 
 S4 candidate: three reserved isolated browser sample workspaces use existing portable storage, seeded holdings/paper/virtual/rules, explicit reset, and the shared synthetic observation engine without switching server mode. Verified accounts must sign out first. Sample broker connections remain disabled. Browser verification pending.
+
+
+S5 source candidate: one-time name-bound invitations, persistent explicit per-user broker grants, separate provider approval and own broker ID verification. No real member access granted by implementation alone.
+
+S6 integrated source review: admin HTTP authorization regression, browser sample reset journey, bounded founder diagnostics view, sanitized workspace provider calls, setup and acceptance runbook. All six commits are candidate implementation; full pinned local execution is blocked in the connector environment. CI and founder acceptance remain required before activation. No real provider requests, deployment, cloud mutation or orders.

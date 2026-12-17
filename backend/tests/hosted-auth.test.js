@@ -235,3 +235,28 @@ test('recovery expiry and wrong subject cannot create a reset grant',async t=>{
   start=await f.post('/api/account/recovery',{email:'fixture@example.invalid'});wrong=true;
   assert.match((await f.request('/account/recovery/callback?code=wrong',{headers:{cookie:cookie(start,'es_account_flow')}})).headers.get('location'),/status=failed/);
 });
+
+test('real local control center rejects anonymous, wrong-session and non-founder requests',async t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'es-admin-http-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const {createRuntimeControls}=require('../config/runtime-controls');
+ const adminRuntime=createRuntimeControls({file:path.join(dir,'controls.json'),env:{EQUITYSAAR_ADMIN_UUID:subject,HOSTED_KITE_API_SECRET:'never-expose-secret'}});
+ const f=await fixture(t,fake(),{section:true,adminRuntime});
+ const login=async fixture=>{const start=await fixture.post('/api/account/email',{email:'fixture@example.invalid'});const done=await fixture.post('/api/account/email/verify',{code:'123456'},cookie(start,'es_account_flow'));assert.equal(done.status,200);return cookie(done,'es_account_session');};
+ const route='/api/account/control-center';
+ assert.notEqual((await f.request(route)).status,200);
+ const session=await login(f);
+ const identity=await (await f.request('/api/account/identity',{headers:{cookie:session}})).json();
+ assert.equal(identity.admin,true);
+ assert.equal((await f.request(route,{headers:{cookie:session}})).status,409);
+ const headers={cookie:session,'x-workspace-session':identity.sessionKey};
+ const res=await f.request(route,{headers});assert.equal(res.status,200);
+ const data=await res.json();assert.ok(!JSON.stringify(data).includes('never-expose-secret'));
+ assert.equal((await f.request(route+'/access',{headers})).status,200);
+ assert.equal((await f.request(route+'/diagnostics',{headers})).status,200);
+ const other=await fixture(t,fake({getUser:async()=>({data:{user:{...valid.data.user,id:'22345678-1234-4234-8234-123456789abc'}}})}),{section:true,adminRuntime});
+ const otherSession=await login(other);
+ const otherIdentity=await (await other.request('/api/account/identity',{headers:{cookie:otherSession}})).json();
+ assert.equal(otherIdentity.admin,undefined);
+ assert.equal((await other.request(route,{headers:{cookie:otherSession,'x-workspace-session':otherIdentity.sessionKey}})).status,403);
+});

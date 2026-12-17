@@ -35,7 +35,7 @@ export default function Account({ api = accountApi, renderWorkspace = null, onVe
           const session = await api.session();
           if (active) { await acceptSession(session); if (active) setStatus(session.verified === true ? 'verified' : 'unavailable'); }
         } catch (error) {
-          if (active) setStatus(error.message === 'signed_out' ? 'entry' : 'unavailable');
+          if (active) {setStatus(error.message === 'signed_out' ? 'entry' : 'unavailable');if(error.message!=='signed_out')setNotice(error.message==='identity_unavailable'?'The identity provider could not verify this session. Retry or sign out and sign in again.':error.message==='wrong_origin'?'Open the configured local application address consistently.':'The account service did not respond successfully. Check backend availability and retry.');}
         }
       } catch { if (active) setStatus('unavailable'); }
       if (active && new URLSearchParams(window.location.search).get('status') === 'failed') {

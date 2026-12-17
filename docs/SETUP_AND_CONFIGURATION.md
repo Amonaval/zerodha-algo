@@ -30,3 +30,18 @@ npm run test:e2e:install --prefix client
 npm run test:e2e --prefix client
 ```
 [Prior detailed setup/diagnostics](../archive/2026-12-16/docs/SETUP_AND_CONFIGURATION.md) historical; check source before use. No real provider/cloud tests without approval.
+
+
+## S1–S6 local founder acceptance
+
+Keep the existing root .env, profiles/ and data/ directories. Use the canonical address http://127.0.0.1:3000 throughout. The founder UUID is the verified user's ID from Supabase Authentication > Users, not an email or a key.
+
+- Set EQUITYSAAR_ADMIN_UUID to that UUID and restart. Sign in through the verified account, then open Admin Control Center. Open controls, change a toggle, save and restart; persisted settings live in data/admin-controls.json. Member registration and broker grants live in data/admin-access.json; back up both server-only files. Do not put them in source control. Provider rights, secrets, admin UUID and schema approval remain protected bootstrap settings.
+- In authorized real mode retain DEMO_MODE=false and LOCAL_DAILY_PERSONAL_ACK=true. Today should show useful prices first; expand Data coverage and review details for methodology. Sector snapshots are timestamped observations, not guaranteed live quotes or aligned adjusted returns. A missing adjustment pair must not hide a valid valuation or volume observation.
+- Enable Provider diagnostics in Admin Control Center or bootstrap MARKET_DATA_AUDIT=true before first creation of control settings. Refresh diagnostics; logs/market-data.log and its single rotated backup contain allowlisted provider operations and cache events only. Repeated requests for a successfully cached symbol in the same window must not produce another Yahoo request. Inspect timestamps and actual provider failures.
+- From signed-out entry or local Settings open Sample playground. Edit each of the three profiles, switch between them, reset one and confirm other profiles and real holdings are unchanged. Samples always use synthetic data and no real broker.
+- In Admin Control Center create an invitation for a unique name. In another browser enter the exact name and one-time code. Wrong name, reuse and revoked invitation must be rejected (legacy generic invite codes remain separately supported). Keep the issued browser token private; named sign-up is not a password recovery system.
+- For the founder's authorized Kite app configure HOSTED_KITE_PERSONAL_ENABLED=true, HOSTED_KITE_PERSONAL_USE_ACK=true, HOSTED_KITE_OWNER_UUID (same verified UUID), HOSTED_KITE_CLIENT_ID, HOSTED_KITE_API_KEY and HOSTED_KITE_API_SECRET. Use the registered loopback callback from the broker guide. Connect and read holdings, then disconnect. No order placement. Member broker access also requires a separately approved app configuration and explicit individual grant; leave it off without actual provider approval. See BROKER_MULTI_USER.md.
+- Check ordinary verified user cannot see/open the founder route, and requests with missing/wrong workspace session fail. Navigate through Today, My Stocks, Portfolio, Scanner, Sector Heatmap and Settings without internal document reloads. Sign out and re-enter; OAuth/Kite external consent redirects are intentional. Restart backend and sign in again if its local in-memory session expired.
+
+Run npm run verify:local and npm run test:e2e --prefix client using the pinned runtime. No production deployment, Supabase schema mutation or provider test is implied by these source changes.

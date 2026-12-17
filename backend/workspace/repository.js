@@ -1,4 +1,5 @@
 'use strict';
+const {auditedRequest}=require('../utils/provider-audit');
 const { randomUUID } = require('node:crypto');
 const { UUID, MAX_HOLDINGS, MAX_WATCHLIST, fail, symbol, decimal, revision } = require('./contract');
 const { personalRepository } = require('./personal-repository');
@@ -28,6 +29,8 @@ function decode(table, row, subject) {
 function createWorkspaceRepository({ url, key, request = fetch } = {}) {
   if (typeof url !== 'string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) ||
       typeof key !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) throw new Error('Invalid workspace configuration');
+  const send=request;
+  request=(address,options)=>auditedRequest('supabase','workspace-'+options.method,()=>send(address,options));
   return Object.freeze({
     forIdentity({ subject, token }) {
       if (typeof subject !== 'string' || !UUID.test(subject) || subject !== subject.toLowerCase() ||

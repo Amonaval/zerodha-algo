@@ -32,7 +32,7 @@ export async function resolveIdentity(api = accountApi) {
     return { kind: 'unavailable' };
   } catch (error) {
     if(error.message!=='signed_out'&&!hasAccountMarker()&&selectedBrowserProfile()&&!window.location.pathname.startsWith('/account'))return browserIdentity();
-    return { kind: error.message === 'signed_out' ? 'entry' : 'unavailable',reason:error.message };
+    return error.message==='signed_out'?{kind:'entry'}:{kind:'unavailable',reason:error.message};
   }
 }
 

@@ -33,7 +33,7 @@ export default function AdminControlCenter({session}){
   <Paper variant="outlined" sx={{p:2}}><Typography variant="h6">Integration configuration</Typography>
   {Object.entries(data.bootstrap).map(([key,value])=><Typography key={key} variant="body2">{key.replace(/([A-Z])/g,' $1')}: {value?'Configured / acknowledged':'Not configured / not acknowledged'}</Typography>)}
   <Typography sx={{mt:1}}>Refresh windows: {data.refreshWindows.join(' and ')} IST</Typography>
-  <Typography color="text.secondary" variant="body2">These statuses describe configuration, not successful connections. Credentials are never returned to the browser.</Typography></Paper><AccessPanel session={session}/></>}
+  <Typography color="text.secondary" variant="body2">These statuses describe configuration, not successful connections. Credentials are never returned to the browser.</Typography></Paper><AccessPanel session={session}/><DiagnosticsPanel session={session}/></>}
  </Stack></Box>;
 }
 
@@ -54,5 +54,19 @@ function AccessPanel({session}){
  <TextField label="Profile name or UUID" value={target} onChange={e=>setTarget(e.target.value)}/><TextField label="Member's Kite user ID" value={brokerUserId} onChange={e=>setBrokerUserId(e.target.value)}/>
  <Button disabled={busy||!target.trim()||!brokerUserId.trim()} onClick={()=>run({action:'grant',kind,target:target.trim().toLowerCase(),brokerUserId:brokerUserId.trim().toUpperCase()})}>Grant access</Button>
  {data.grants.map(row=><Stack key={row.kind+':'+row.target} direction="row" alignItems="center" justifyContent="space-between"><Typography sx={{overflowWrap:'anywhere'}}>{row.target} ({row.kind}) · {row.brokerUserId}</Typography><Button disabled={busy} onClick={()=>run({action:'revokeGrant',kind:row.kind,target:row.target})}>Revoke</Button></Stack>)}</>}
+ </Stack></Paper>;
+}
+
+function DiagnosticsPanel({session}){
+ const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function load(){
+  setBusy(true);setError('');
+  try{setData(await accountApi.diagnostics(session));}catch{setError('Could not read diagnostics.');}finally{setBusy(false);}
+ }
+ return <Paper variant="outlined" sx={{p:2}}><Stack spacing={1.5}><Typography variant="h6">Provider and cache diagnostics</Typography>
+ <Typography variant="body2" color="text.secondary">Sanitized events from logs/market-data.log. Enable diagnostics above. No request credentials, portfolio contents or response payloads are shown.</Typography>
+ <Button disabled={busy} onClick={load}>Refresh diagnostics</Button>{error&&<Alert severity="warning">{error}</Alert>}
+ {data&&<><Typography variant="caption">{data.scope}</Typography><Box sx={{display:'flex',flexWrap:'wrap',gap:2}}>{Object.entries(data.counts).map(([key,count])=><Box key={key}><Typography variant="caption">{key}</Typography><Typography variant="h6">{count}</Typography></Box>)}</Box>
+ {data.records.length===0?<Typography>No events recorded yet.</Typography>:<Box sx={{maxHeight:320,overflow:'auto'}}>{data.records.map((row,i)=><Box key={i} sx={{py:.75,borderBottom:1,borderColor:'divider'}}><Typography variant="body2">{row.provider} · {row.event} · {row.operation}</Typography><Typography variant="caption">{new Date(row.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST {row.status??''} {row.durationMs==null?'':row.durationMs+' ms'}</Typography></Box>)}</Box>}</>}
  </Stack></Paper>;
 }

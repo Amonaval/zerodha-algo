@@ -202,3 +202,23 @@ test('an explicit copy preserves the browser source and prevents account replay'
   await expect(button('Remove WIPRO')).toBeVisible();
   expect(documents).toEqual([origin+'/']);
 });
+
+test('sample profile edit and reset stay inside the browser workspace',async({page,context})=>{
+ const external=[];
+ await context.route('**/*',route=>{if(new URL(route.request().url()).origin!==origin){external.push(route.request().url());return route.abort();}return route.continue();});
+ await page.addInitScript(()=>localStorage.setItem('signedOut','1'));
+ await page.goto(origin);
+ await page.getByRole('button',{name:'Explore The beginner',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+ await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+ await page.getByRole('button',{name:'Remove INFY'}).click();
+ await expect(page.getByRole('button',{name:'Remove INFY'})).toHaveCount(0);
+ await page.getByRole('navigation').getByRole('link',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:'Reset',exact:true}).first().click();
+ await page.getByRole('button',{name:'Confirm reset'}).click();
+ await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+ await page.getByRole('navigation').getByRole('link',{name:'My Stocks',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove INFY'})).toBeVisible();
+ expect(external).toEqual([]);
+});
