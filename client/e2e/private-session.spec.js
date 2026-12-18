@@ -193,3 +193,22 @@ test('ambiguous mode switch fails closed without contacting a live provider', as
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 });
+
+test('Today remembers independent mobile and desktop layouts through resize and reload',async({page})=>{
+  await guest(page);
+  const layout=page.getByRole('combobox',{name:/^(Desktop|Mobile) layout$/});
+  const resize=width=>page.setViewportSize({width,height:844});
+  await expect(layout).toHaveValue('Detailed');
+  await layout.selectOption('Classic');
+  await resize(390);
+  await expect(layout).toHaveValue('Focus');
+  await layout.selectOption('Detailed');
+  await page.reload();
+  await expect(layout).toHaveValue('Detailed');
+  await resize(900);
+  await expect(layout).toHaveValue('Classic');
+  await page.reload();
+  await expect(layout).toHaveValue('Classic');
+  await resize(899);
+  await expect(layout).toHaveValue('Detailed');
+});

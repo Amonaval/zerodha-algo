@@ -13,6 +13,20 @@ import { HELP } from '../components/Help/helpContent';
 
 const layouts=['Focus','Classic','Detailed'];
 const layoutKey='equitysaar.today.layout';
+function readLayouts(){
+  // Keep the old browser-wide choice until a screen size gets its own preference.
+  function read(key){
+    try{
+      const value=localStorage.getItem(key);
+      return layouts.includes(value)?value:null;
+    }catch{return null;}
+  }
+  const previous=read(layoutKey);
+  return {
+    mobile:read(layoutKey+'.mobile')??previous??'Focus',
+    desktop:read(layoutKey+'.desktop')??previous??'Detailed',
+  };
+}
 const filters=[['all','All stocks'],['owned','Holdings only'],['untracked','Not followed'],['watch','Watchlist only']];
 const sourceText={manual:'Saved manual holding',csv:'Saved CSV holding',unknown:'Saved holding (source unknown)',broker:'Reviewed Zerodha',combined:'Manual and Zerodha',watchlist:'Saved watchlist'};
 function matches(row,filter){
@@ -24,16 +38,15 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
   const [showDetails,setShowDetails]=useState(false);
   const [section,setSection]=useState(null);
   const small=useMediaQuery('(max-width:899px)');
-  const [layout,setLayout]=useState(()=>{
-    try{return localStorage.getItem(layoutKey);}catch{return null;}
-  });
-  const current=layouts.includes(layout)?layout:small?'Focus':'Detailed';
+  const screen=small?'mobile':'desktop';
+  const [preferences,setPreferences]=useState(readLayouts);
+  const current=preferences[screen];
   const focus=current==='Focus';
   function selectLayout(next){
     setSection(null);
     setShowDetails(false);
-    setLayout(next);
-    try{localStorage.setItem(layoutKey,next);}catch{/* Keep the in-memory choice. */}
+    setPreferences(prev=>({...prev,[screen]:next}));
+    try{localStorage.setItem(layoutKey+'.'+screen,next);}catch{/* Keep the in-memory choice. */}
   }
   const [quickSymbol,setQuickSymbol]=useState('');
   const brief=useMemo(()=>buildToday(holdings,watchlist,{effective,complete}),[holdings,watchlist,effective,complete]);
@@ -43,17 +56,15 @@ export default function TodayBrief({holdings,watchlist,market,receivedAt,disable
   const briefKey=useMemo(()=>JSON.stringify([holdings,watchlist,market]),[holdings,watchlist,market]);
   const loaded=Number.isFinite(receivedAt)?new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(receivedAt):null;
   if(embedded)return <Box component="section" aria-labelledby="account-today-heading"><Stack spacing={1.5}>
-    <Stack direction="row" sx={{alignItems:'center',justifyContent:'space-between',gap:1,flexWrap:'wrap'}}>
-      <Typography id="account-today-heading" component="h1" sx={{fontSize:{xs:26,md:32},fontWeight:750}}>Today</Typography>
-      <TextField select size="small" label="Layout" value={current} onChange={event=>selectLayout(event.target.value)}
-        slotProps={{select:{native:true}}} sx={{minWidth:132}}>
+    <Box sx={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:1}}>
+      <Typography id="account-today-heading" component="h1" sx={{mr:"auto",fontSize:{xs:26,md:32},fontWeight:750}}>Today</Typography>
+      <TextField select size="small" label={small?'Mobile layout':'Desktop layout'} value={current} onChange={event=>selectLayout(event.target.value)}
+        slotProps={{select:{native:true}}} sx={{minWidth:138,'& .MuiInputBase-root':{minHeight:44}}}>
         {layouts.map(label=><option key={label} value={label}>{label}</option>)}
       </TextField>
-    </Stack>
-    <Stack direction="row" sx={{alignItems:'center',justifyContent:'space-between',gap:1}}>
-      <Typography variant="caption" color="text.secondary">{market?.session?(market.synthetic?'Synthetic demo · '+market.source+' · ':'Market close · ')+market.session:'Your investment briefing'}</Typography>
-      {actions}
-    </Stack>
+      <Typography variant="caption" color="text.secondary" sx={{order:1,width:'100%',overflowWrap:'anywhere'}}>{market?.session?(market.synthetic?'Synthetic demo · '+market.source+' · ':'Market close · ')+market.session:'Your investment briefing'}</Typography>
+      <Box sx={{display:'flex',justifyContent:'flex-end'}}>{actions}</Box>
+    </Box>
     <CompactOverview focus={focus} classic={current==='Classic'} holdings={holdings} watchlist={watchlist} market={market} brief={brief} pulse={pulse} complete={complete} brokerValuation={brokerValuation}/>
     {brief.available&&brief.uniqueCount===0&&<Stack component="form" direction={{xs:'column',sm:'row'}} sx={{gap:1}} onSubmit={e=>{e.preventDefault();if(/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)&&!disabled)onTrack(quickSymbol);}}><TextField label="First NSE stock" size="small" value={quickSymbol} onChange={e=>setQuickSymbol(e.target.value.toUpperCase())}/><Button type="submit" variant="contained" disabled={disabled||!/^[A-Z0-9&-]{1,20}$/.test(quickSymbol)}>Track first stock</Button></Stack>}
     {focus&&<Button sx={{minHeight:44}} aria-expanded={!!section} onClick={()=>setSection(section?null:'Prices & filings')}>{section?'Hide review':'View prices, filings & tools →'}</Button>}
@@ -181,19 +192,25 @@ function CompactOverview({focus,classic,holdings,watchlist,market,brief,pulse,co
         <Typography component="h2" sx={{fontWeight:600,fontSize:15}}>{full?'Portfolio value':'Priced investments'}</Typography>
         <Button component={Link} to="/portfolio" size="small" sx={{color:'#b6f9eb'}}>View portfolio →</Button>
       </Stack>
-      <Box sx={{display:'flex',alignItems:'baseline',flexWrap:'wrap',columnGap:2}}>
-        <Typography sx={{...metricNumber,fontSize:{xs:34,sm:42}}}>{knownValue===null?'—':rupees(knownValue)}</Typography>
-        <Typography sx={{color:tone(change),fontWeight:650}}>
-          {change===null?'Daily move unavailable':<><span>{signedMoney(change)}</span> · <span>{signedPct(changePct)}</span> {fullChange===null?'on covered holdings':'since prior close'}</>}
-        </Typography>
-      </Box>
-      <Typography variant="caption" sx={{color:'#c4d7ed'}}>{valuation.covered}/{valuation.total} holdings priced{!full&&holdings.length>0?' · Partial coverage':''}
-        {change!==null&&(' · '+pulse.observedOwnedCovered+'/'+holdings.length+(pulse.ownedCovered===pulse.observedOwnedCovered?' comparable moves':' moves including unadjusted closes'))}</Typography>
-      <Box sx={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:1,borderTop:'1px solid #ffffff38',mt:1.5,pt:1.5}}>
+      <Box sx={{display:'grid',gridTemplateColumns:{lg:'minmax(0,1fr) minmax(0,1fr)'},alignItems:'center'}}>
+        <Box>
+        <Box sx={{display:'flex',alignItems:'baseline',flexWrap:'wrap',columnGap:2}}>
+          <Typography sx={{...metricNumber,fontSize:{xs:34,sm:42}}}>{knownValue===null?'—':rupees(knownValue)}</Typography>
+          <Typography sx={{color:tone(change),fontWeight:650}}>
+            {change===null?'Daily move unavailable':<><span>{signedMoney(change)}</span> · <span>{signedPct(changePct)}</span> {fullChange===null?'on covered holdings':'since prior close'}</>}
+          </Typography>
+        </Box>
+        <Typography variant="caption" sx={{color:'#c4d7ed'}}>{valuation.covered}/{valuation.total} holdings priced{!full&&holdings.length>0?' · Partial coverage':''}
+          {change!==null&&(' · '+pulse.observedOwnedCovered+'/'+holdings.length+(pulse.ownedCovered===pulse.observedOwnedCovered?' comparable moves':' moves including unadjusted closes'))}</Typography>
+        </Box>
+      <Box sx={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:1,
+        borderTop:{xs:'1px solid #ffffff38',lg:0},borderLeft:{lg:'1px solid #ffffff38'},
+        mt:{xs:1.5,lg:0},pt:{xs:1.5,lg:0},pl:{lg:3}}}>
         <Box><Typography variant="body2" sx={{color:'#c4d7ed'}}>{complete?'Invested amount':'Known invested amount'}</Typography>
           <Typography sx={{...metricNumber,fontSize:{xs:17,sm:22}}}>{cost.available&&holdings.length?rupees(cost.total):'—'}</Typography></Box>
         <Box><Typography variant="body2" sx={{color:'#c4d7ed'}}>{full?'Unrealised gain / loss':'Covered gain / loss'}</Typography>
           <Typography sx={{...metricNumber,fontSize:{xs:17,sm:22},color:tone(gain)}}>{gain===null?'—':<><span>{signedMoney(gain)}</span> <Typography component="span" variant="caption">{signedPct(gainPct)}</Typography></>}</Typography></Box>
+      </Box>
       </Box>
     </Box>}
     {brokerValuation?.value!==null&&brokerValuation&&<Paper variant="outlined" sx={panel}>

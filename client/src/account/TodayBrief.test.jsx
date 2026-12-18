@@ -44,7 +44,7 @@ it('preserves the chosen layout and only attributes a complete comparable move',
       .map(([symbol,close,previousClose])=>({symbol,close,previousClose,comparable:true}))}};
   const view=values=><MemoryRouter><TodayBrief {...values}/></MemoryRouter>;
   const {rerender,unmount}=render(view(props));
-  const layout=()=>screen.getByRole('combobox',{name:'Layout'});
+  const layout=()=>screen.getByRole('combobox',{name:'Desktop layout'});
   fireEvent.change(layout(),{target:{value:'Focus'}});
   expect(screen.getByText(/Your other holdings lost ₹68.00 combined/)).toBeTruthy();
   rerender(view({...props,complete:false}));
@@ -57,5 +57,22 @@ it('preserves the chosen layout and only attributes a complete comparable move',
   fireEvent.change(layout(),{target:{value:'Detailed'}});
   fireEvent.click(screen.getByRole('button',{name:'Expand all'}));
   expect(screen.getByRole('list',{name:'Personal stock review list'})).toBeTruthy();
-  localStorage.removeItem('equitysaar.today.layout');
+  localStorage.removeItem('equitysaar.today.layout.desktop');
+});
+
+it('respects an existing browser preference until the user changes it',()=>{
+  const key='equitysaar.today.layout';
+  localStorage.setItem(key,'Focus');
+  try{
+    render(<MemoryRouter><TodayBrief embedded holdings={[]} watchlist={[]}/></MemoryRouter>);
+    const layout=screen.getByRole('combobox',{name:'Desktop layout'});
+    expect(layout.value).toBe('Focus');
+    fireEvent.change(layout,{target:{value:'Detailed'}});
+    expect(localStorage.getItem(key+'.desktop')).toBe('Detailed');
+    expect(localStorage.getItem(key+'.mobile')).toBeNull();
+    expect(localStorage.getItem(key)).toBe('Focus');
+  }finally{
+    localStorage.removeItem(key);
+    localStorage.removeItem(key+'.desktop');
+  }
 });

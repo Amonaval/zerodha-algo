@@ -651,9 +651,9 @@ export default function IntelligenceHome(){
   const research=(model?.market?.rankings?.opportunities||[]).filter(row=>!trackedSymbols.has(row.symbol)).slice(0,3)
     .map(row=>({symbol:row.symbol,score:row.totalScore,reasons:Object.values(row.breakdown)
       .filter(f=>f.score/f.max>=0.6).map(f=>f.reason).slice(0,2)}));
-  const actions=<Box sx={{flexShrink:0,maxWidth:"50%",display:'flex',justifyContent:'flex-end',gap:1,flexWrap:'wrap'}}>
+  const actions=<Box sx={{display:'flex',justifyContent:'flex-end',gap:1,flexWrap:'wrap'}}>
       {snapshot&&<Button size="small" disabled={brokerRefreshing} onClick={()=>void refreshBroker()}>Refresh holdings</Button>}
-      <Button variant="outlined" aria-label="Refresh market" size="small" sx={{minWidth:40,minHeight:40,'& .MuiButton-startIcon':{m:{xs:0,sm:1}}}} startIcon={<Refresh/>} disabled={query.isFetching||busy||brokerPending} onClick={()=>{setError(null);void query.refetch();}}><Box component="span" sx={{display:{xs:"none",sm:"inline"}}}>Refresh market</Box></Button>
+      <Button variant="outlined" aria-label="Refresh market" size="small" sx={{minWidth:44,minHeight:44,'& .MuiButton-startIcon':{m:{xs:0,md:1}}}} startIcon={<Refresh/>} disabled={query.isFetching||busy||brokerPending} onClick={()=>{setError(null);void query.refetch();}}><Box component="span" sx={{display:{xs:"none",md:"inline"}}}>Refresh market</Box></Button>
     </Box>;
   return <Box>
     {!model&&actions}
